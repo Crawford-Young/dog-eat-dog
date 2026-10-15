@@ -100,6 +100,9 @@ var _tally := {
 	"sick_days": 0,
 	"retired_day": 0,
 	"freetime_games": 0,
+	## Every league season that ended (#19): run day, role, seat of seats, and
+	## what it settled to, read off the league once per day at the summary.
+	"seasons": [],
 }
 
 
@@ -192,6 +195,7 @@ func _observe() -> void:
 		_summary_frames += 1
 		if not _summary_pending:
 			_summary_pending = true
+			_record_season()
 			if _game.state.day >= _args.days:
 				_finish()
 				return
@@ -200,6 +204,22 @@ func _observe() -> void:
 		_summary_frames = 0
 		_summary_pending = false
 	_idle_frames = _idle_frames + 1 if hosted == null and not _summary.visible else 0
+
+
+## The day's league close, if it ended a season. The summary is up once per
+## day, after the close (work_pm's, or the sick day's).
+func _record_season() -> void:
+	var close: Dictionary = _game.state.league.last_close
+	if close.is_empty() or close.run_day != _game.state.day or not close.season_end:
+		return
+	_tally.seasons.append({
+		"day": close.run_day,
+		"role": League.role_name(close.role),
+		"seat": close.seat,
+		"of": close.rows.size(),
+		# A mid-table season under a capped title settles no event.
+		"event": close.events[0] if not close.events.is_empty() else "none",
+	})
 
 
 func _open(node: Node) -> void:
@@ -324,7 +344,8 @@ func _final_tally() -> Dictionary:
 		"days": _args.days,
 		"skips": _player.skips.duplicate(),
 		"final_day": _game.state.day,
-		"final_rank": RankLadder.RANK_NAMES[_game.state.rank],
+		"final_rank": League.role_name(_game.state.rank),
+		"final_standing": "#%d of %d" % [_game.state.league.seat, _game.state.league.seats()],
 		"final_savings": _game.state.wallet.savings,
 		"retirement_target": _game.cfg.retirement_target,
 		"frames": _frame,

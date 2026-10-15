@@ -76,8 +76,8 @@ func _ready() -> void:
 	for preset in DEBT_PRESETS:
 		_debt_option.add_item(preset.capitalize())
 	_debt_option.selected = 0
-	for rank_name in RankLadder.RANK_NAMES:
-		_rank_option.add_item(rank_name.capitalize())
+	for role in League.ROLES:
+		_rank_option.add_item(String(role.name).capitalize())
 	_rank_option.selected = 0
 	_add_progress_row()
 	_result_panel.visible = false

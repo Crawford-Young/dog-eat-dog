@@ -27,6 +27,15 @@ func next_rng() -> RandomNumberGenerator:
 	return rng
 
 
+## A stream of its own for a system that must not move the slots' stream (the
+## league's coworkers, #19). It is seeded from the run's seed and `salt`, never
+## drawn from the master, so it follows the seed and shifts no slot's rolls.
+func derived(salt: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_master.seed, salt])
+	return rng
+
+
 ## What a minigame calls in setup(): the host's rng, or a fresh unseeded one
 ## when it is hosted without a game (the lab, unit tests).
 static func from_params(params: Dictionary) -> RandomNumberGenerator:
