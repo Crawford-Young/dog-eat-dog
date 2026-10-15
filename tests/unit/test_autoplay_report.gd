@@ -149,3 +149,13 @@ func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
 	]
 	assert_string_contains(Report.markdown(tally),
 			"- season ends: 2 (promoted 0, relegated 0, title 1, none 1)")
+
+
+## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
+## says how many games the bot lets through and that the pull takes one more.
+func test_the_free_time_policy_row_counts_the_game_the_pull_takes() -> void:
+	var profiles := preload("res://scripts/dev/autoplay/profiles.gd")
+	assert_has(profiles.policy_rows(profiles.PROFILES.sharp),
+			"free-time games per night: logs off at once; the pull takes one")
+	assert_has(profiles.policy_rows(profiles.PROFILES.sloppy),
+			"free-time games per night: lets 2 through, then logs off; the pull takes one more")

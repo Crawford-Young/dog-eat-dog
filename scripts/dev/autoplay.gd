@@ -32,7 +32,9 @@ extends SceneTree
 ##                    coffee, else water (the first it can afford)
 ##   dinner           always cook      cook every 3rd day, else takeout
 ##                                     (cook when takeout is unaffordable)
-##   free-time games  0                2 per night
+##   free-time games  logs off at      lets 2 through,
+##                    once             then logs off
+##                    (the pull takes one more either way)
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
