@@ -138,7 +138,7 @@ static func _bands_text(bands: Dictionary) -> String:
 
 
 ## How many seasons ended, and how: up, down, a title, a title stripped, or
-## none (a mid-table season under a capped title).
+## none (plain mailroom's bottom 2, or a mid-table season under a capped title).
 static func _season_counts(seasons: Array) -> String:
 	var counts := {
 		"promoted": 0, "relegated": 0, "title_inflation": 0, "title_stripped": 0, "none": 0,

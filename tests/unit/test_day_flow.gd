@@ -54,12 +54,16 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 
 
 ## A walk scores every game 1.0, which tops a one-day mailroom season and pays
-## the junior salary at that close; coworkers who post a perfect day keep the
-## dog in the mailroom, last on the tie, so its close makes it senior mailroom
-## and the day pays that rung (evening ride ruling 2026-10-15).
+## the junior salary at that close; five coworkers who post a perfect day keep
+## the dog in the mailroom, sixth on the tie and mid-table, so its close makes
+## it senior mailroom and the day pays that rung (evening ride ruling
+## 2026-10-15; the bottom 2 would earn nothing).
 func _mailroom_main() -> Control:
 	var main := _fresh_main()
 	_seat_coworkers(main, 1.0)
+	for coworker in main.state.league.coworkers.slice(5):
+		coworker.skill = 0.0
+		coworker.reputation = 0.0
 	return main
 
 
@@ -1650,15 +1654,17 @@ func test_a_season_won_announces_at_the_office_before_the_summary() -> void:
 	assert_string_starts_with(_rank_text(main), "junior · #", "the HUD is in the new table")
 
 
-## Ride ruling 2026-10-15: the mailroom is the floor. Its last seat earns a
-## title, and the next morning carries no office talk.
-func test_the_mailroom_floor_is_mid_table_with_no_talk_tomorrow() -> void:
+## Ride rulings 2026-10-15: the mailroom is the floor, and its bottom 2 earn
+## nothing ("Nothing (Recommended)"): no title, and no office talk tomorrow.
+func test_the_mailroom_floor_earns_nothing_with_no_talk_tomorrow() -> void:
 	var main := _fresh_main()
 	_seat_coworkers(main, 0.9)
 	main.state.reputation = 0.1
 	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
 	assert_eq(main.state.league.last_close.seat, 8, "precondition: the last seat")
-	assert_eq(main.state.league.last_close.events, ["title_inflation"])
+	assert_eq(main.state.league.last_close.events, [])
+	assert_eq(main._league_news(main.state.league.last_close), "", "no office stamp")
+	assert_eq(main.state.league.title_words, 0, "still plain")
 	assert_eq(main.state.rank, 0, "never fired")
 	var host: Control = main.get_node("%MinigameHost")
 	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
@@ -1698,7 +1704,7 @@ func test_a_sick_day_is_a_league_day_and_the_dog_falls_behind() -> void:
 	var close: Dictionary = main.state.league.last_close
 	assert_eq(close.run_day, 1, "the sick day closed a league day")
 	assert_eq(close.seat, 8, "the coworkers' day passed the dog in bed")
-	assert_eq(close.events, ["title_inflation"], "the mailroom floor holds")
+	assert_eq(close.events, [], "the mailroom floor earns nothing")
 	assert_eq(main.state.reputation, 0.6, "the dog posted nothing")
 	assert_true((main.get_node("%Summary") as Panel).visible, "and the day still closes")
 
@@ -1795,7 +1801,10 @@ func test_reaching_the_top_role_adds_the_senior_tease() -> void:
 func test_a_sick_days_season_news_lands_before_the_summary() -> void:
 	var main := _reading(_fresh_main())
 	_seat_coworkers(main, 0.9)
-	main.state.reputation = 0.1
+	for coworker in main.state.league.coworkers.slice(4):
+		coworker.skill = 0.1
+		coworker.reputation = 0.1
+	main.state.reputation = 0.5
 	main.state.energy = 5.0
 	_reseed(main)
 	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
