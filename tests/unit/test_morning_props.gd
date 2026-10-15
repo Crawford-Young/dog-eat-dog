@@ -70,6 +70,14 @@ func _motion(at: Vector2) -> InputEventMouseMotion:
 	return event
 
 
+func _left_button(pressed: bool, at: Vector2) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	return event
+
+
 func test_each_slot_draws_its_placeholder_through_the_game_folder(
 		p = use_parameters(SLOTS)) -> void:
 	var node := _host(p[0], p[1])
@@ -203,16 +211,20 @@ func test_a_dropped_item_wobbles_its_icon_but_lands_home() -> void:
 	var node := _host(CLOTHES, CLOTHES_PARAMS)
 	var shirt: Control = node.get_node("%Items/Shirt")
 	var home := shirt.position
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = shirt.get_global_rect().get_center()
-	node._unhandled_input(press)
+	node._unhandled_input(_left_button(true, shirt.get_global_rect().get_center()))
 	shirt.position = Vector2(900.0, 600.0)  # dragged far off the dog
-	var release := InputEventMouseButton.new()
-	release.button_index = MOUSE_BUTTON_LEFT
-	release.pressed = false
-	node._unhandled_input(release)
+	node._unhandled_input(_left_button(false, shirt.get_global_rect().get_center()))
 	assert_eq(shirt.position, home, "the item itself snaps home at once")
 	await wait_seconds(0.05)
 	assert_ne(_art(shirt).rotation, 0.0, "its icon wobbles")
+
+
+func test_it_tells_whether_an_item_is_in_hand() -> void:
+	var node := _host(CLOTHES, CLOTHES_PARAMS)
+	var shirt: Control = node.get_node("%Items/Shirt")
+	var at := shirt.get_global_rect().get_center()
+	assert_false(node.is_holding(), "empty-handed at the start")
+	node._unhandled_input(_left_button(true, at))
+	assert_true(node.is_holding(), "the shirt is in hand")
+	node._unhandled_input(_left_button(false, at))
+	assert_false(node.is_holding(), "let go off the dog, it went home")

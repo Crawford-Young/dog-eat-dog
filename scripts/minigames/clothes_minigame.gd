@@ -47,6 +47,12 @@ func setup(params: Dictionary) -> void:
 	_status.text = "get dressed!"
 
 
+## True while an item is in hand, read-only by contract: the autoplay bot
+## stops dragging once a fumble drops it.
+func is_holding() -> bool:
+	return _held != null
+
+
 func _item_nodes() -> Array:
 	return get_node("%Items").get_children()
 
