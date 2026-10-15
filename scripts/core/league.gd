@@ -6,14 +6,15 @@ extends RefCounted
 ## never shown). Each day every coworker posts a day of their own, their skill
 ## give or take league_day_drift, and rolls toward it by the weight a whole work
 ## day moves the dog, so both sides of the table share one recency. At a
-## season's end the top seats go up a role, the bottom seats go down (at the
-## mailroom floor that is a PIP, never a firing) and the middle earns a longer
-## title with no raise. Pure: its randomness is the RNG handed to start().
+## season's end the top seats go up a role, the bottom seats go down (the
+## mailroom is the floor, so nobody goes down from it) and the middle earns a
+## longer title with no raise. Pure: its randomness is the RNG handed to start().
 
 ## The roles, bottom up, as data (user rulings 2026-10-14 and 2026-10-15).
-## GameState.rank indexes it; salaries[rank] is the role's pay.
+## GameState.rank indexes it; salaries[rank] is the role's pay. The mailroom
+## relegates nobody (ride ruling 2026-10-15: "thats the lowest you can go").
 const ROLES: Array[Dictionary] = [
-	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 2},
+	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0},
 	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2},
 	{"name": "associate", "seats": 4, "season_days": 3, "promote": 0, "relegate": 2},
 ]
@@ -92,8 +93,8 @@ func seat_of(reputation: float) -> int:
 
 ## Ends one league day: the coworkers post theirs, the dog's reputation stands
 ## as today left it (a sick day posts nothing), and the seats are counted. On a
-## season's last day the season settles: up a role, down a role, a PIP or a
-## longer title. Sets state.warning for tomorrow morning. Returns the close.
+## season's last day the season settles: up a role, down a role or a longer
+## title. Sets state.warning for tomorrow morning. Returns the close.
 func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 	var weight := cfg.reputation_day_weight()
 	for coworker in coworkers:
@@ -125,8 +126,8 @@ func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 		day += 1
 		# The telegraph (ruling 2026-10-15): the morning of a season's last
 		# day warns a dog sitting in the relegation zone. The mailroom has no
-		# relegation, and its one-day season no morning before its last.
-		state.warning = role > 0 and day == season_days() and _relegated(seat)
+		# zone, and its one-day season no morning before its last.
+		state.warning = day == season_days() and _relegated(seat)
 	last_close = close
 	return close
 
@@ -142,11 +143,6 @@ func _settle(state: GameState, cfg: BalanceConfig) -> String:
 		return "promoted"
 	day = 1
 	if _relegated(seat):
-		if role == 0:
-			# No floor below the mailroom, and no firing: a PIP, talked
-			# through tomorrow morning in the warning slot.
-			state.warning = true
-			return "pip"
 		state.rank = role - 1
 		_seat_in(state.rank, state.reputation, cfg)
 		return "relegated"

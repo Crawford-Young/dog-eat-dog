@@ -114,7 +114,7 @@ func test_the_report_logs_every_season_end() -> void:
 		{"day": 3, "role": "junior", "seat": 6, "of": 6, "event": "relegated"},
 	]
 	var markdown := Report.markdown(tally)
-	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, pip 0, title 0)")
+	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, title 0, none 0)")
 	assert_string_contains(markdown,
 			"- season log: d1 mailroom #1/8 promoted, d3 junior #6/6 relegated")
 	var parsed: Dictionary = JSON.parse_string(Report.json(tally))
@@ -123,18 +123,29 @@ func test_the_report_logs_every_season_end() -> void:
 
 func test_a_tally_without_seasons_still_prints() -> void:
 	var markdown := Report.markdown(_tally())
-	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, pip 0, title 0)")
+	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, title 0, none 0)")
 	assert_string_contains(markdown, "- season log: none")
 
 
-## Office talk (#19 step 3b): each profile replies-all to a share of its
-## sorts, and the report states that share beside the rest of its policy.
-func test_each_profile_replies_all_to_a_share_of_its_sorts() -> void:
+## Ride ruling 2026-10-15 cut reply-all: no profile has a rate, and the report
+## prints no reply-all row.
+func test_no_profile_replies_all() -> void:
 	var profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 	for name in profiles.names():
-		var rate: float = profiles.PROFILES[name].reply_all
-		assert_true(rate > 0.0 and rate < 1.0, "%s: %s" % [name, rate])
+		assert_false(profiles.PROFILES[name].has("reply_all"), name)
 		var tally := _tally()
 		tally.profile = name
-		assert_string_contains(Report.markdown(tally),
-				"reply-all: %d%% of sorts" % roundi(rate * 100.0), name)
+		assert_false(Report.markdown(tally).contains("reply-all"), name)
+
+
+## A mid-table season under a capped title settles no event and logs "none".
+## With the mailroom as the floor (ride ruling 2026-10-15) a weak dog reaches
+## the cap in five days, so the count names those seasons too.
+func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 8, "of": 8, "event": "title_inflation"},
+		{"day": 2, "role": "mailroom", "seat": 8, "of": 8, "event": "none"},
+	]
+	assert_string_contains(Report.markdown(tally),
+			"- season ends: 2 (promoted 0, relegated 0, title 1, none 1)")

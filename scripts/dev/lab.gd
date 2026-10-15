@@ -133,7 +133,7 @@ func _launch_day(preset: String) -> void:
 	node.cfg = _preset_cfg(preset)
 	node.start_from_slot = _preset_start_slot(preset)
 	_host.add_child(node)
-	if preset == "season_end":
+	if preset in ["season_end", "on_warning"]:
 		# The day seats its league in _ready, on day 1 of a season, so the
 		# season's last day can only be set once it is hosted. Nothing reads
 		# the season's day before work PM's close.
@@ -195,6 +195,9 @@ func _preset_state(preset: String) -> GameState:
 			state.wallet.savings = cfg.retirement_target \
 					- (cfg.salaries[state.rank] - cfg.daily_living_cost)
 		"on_warning":
+			# The review telegraph, the one warning left (the mailroom is the
+			# floor): a junior in the bottom two on the season's last day.
+			state.rank = 1
 			state.warning = true
 			state.reputation = 0.2
 		"wreck_morning":

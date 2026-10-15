@@ -3,12 +3,9 @@ extends RefCounted
 
 ## Work PM's inbox triage (issue #18): emails land in an inbox at a ramped
 ## rate, oldest on top. Each shows a subject icon, 3 work (reply) and 3 junk
-## (trash); the top one is sorted reply or trash, right or wrong, or replied-all,
-## and the next moves up. Reply-all (#19 step 3b) is never the right bin: it
-## files any email as a wrong sort and is counted in reply_alls, which the
-## result carries to StatEffects for a capped visibility bump. The email on
-## top has `window` seconds, from reaching the top, to be sorted; left past
-## it, it expires, shown and not correct. The inbox holds
+## (trash); the top one is sorted reply or trash, right or wrong, and the next
+## moves up. The email on top has `window` seconds, from reaching the top, to
+## be sorted; left past it, it expires, shown and not correct. The inbox holds
 ## `capacity` emails: one landing on a full inbox is buried, shown and not
 ## correct — the avalanche, so falling behind the arrival rate costs score.
 ## Score = correct sorts / emails shown, where shown counts only resolved
@@ -26,7 +23,7 @@ extends RefCounted
 ## eyes, not the inbox, so play speed does not shorten it.
 
 ## What the dog does with the email on top.
-enum Action { REPLY, TRASH, REPLY_ALL }
+enum Action { REPLY, TRASH }
 
 ## Icons 0..WORK_ICONS-1 are work (reply); the rest are junk (trash).
 const ICON_COUNT := 6
@@ -46,8 +43,6 @@ var correct: int = 0
 var wrong: int = 0
 var expired: int = 0
 var buried: int = 0
-## Reply-alls, every one also counted in wrong.
-var reply_alls: int = 0
 
 var _window: float
 var _gap: float
@@ -154,12 +149,10 @@ func focus_fraction() -> float:
 
 
 ## Files the top email by `action` once it reads, and says how that went;
-## IGNORED with nothing legible on top. A reply-all is always WRONG.
+## IGNORED with nothing legible on top.
 func sort(action: Action) -> int:
 	if not is_legible():
 		return IGNORED
-	if action == Action.REPLY_ALL:
-		reply_alls += 1
 	var right := action == right_action(_inbox[0].icon)
 	if right:
 		correct += 1
@@ -202,10 +195,9 @@ func score() -> float:
 
 ## The probe detail (#18 step 12): every resolved email, sorted right or not,
 ## and the seconds from reaching the top to sorted (null if it expired or was
-## buried), and the shift's reply-alls. The emails still waiting are left out,
-## as score() leaves them out.
+## buried). The emails still waiting are left out, as score() leaves them out.
 func probe_detail() -> Dictionary:
-	return {"emails": _resolved.duplicate(true), "reply_alls": reply_alls}
+	return {"emails": _resolved.duplicate(true)}
 
 
 func _resolve(right: bool, seconds: Variant) -> void:
