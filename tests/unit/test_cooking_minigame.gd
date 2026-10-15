@@ -251,3 +251,146 @@ func test_a_timeout_scores_zero_even_after_clean_steps() -> void:
 	var result := _result(node)
 	assert_true(result.failed)
 	assert_eq(result.score, 0.0)
+
+
+# --- the rebuilt pan (#19 step 4): the recipe, the accessors, the cues ---------
+
+
+## A dish with step names the pan scene has never heard of, in a different
+## order: the scene draws every step from its verb, so it needs no code.
+const OMELETTE := [
+	{"name": "whisk", "verb": "circle", "turns": 2.0, "band": 0.5, "prompt": "whisk it"},
+	{"name": "crack", "verb": "tap", "presses": 3, "prompt": "crack three eggs"},
+	{"name": "serve", "verb": "hold", "fill": 1.0, "band": 0.5, "prompt": "serve it"},
+]
+
+
+func test_the_pan_cooks_the_one_pan_recipe_by_default() -> void:
+	var node := _pan(FRESH)
+	assert_eq(node.session().step_count(), Recipe.ONE_PAN.size())
+	assert_eq(node.session().step().name, "drop")
+
+
+func test_any_recipe_cooks_without_scene_code() -> void:
+	var node := _pan(FRESH, {"recipe": OMELETTE})
+	assert_eq(node.session().step_count(), 3)
+	_stir(node, 1.0)  # 1 of 2 turns: the band's centre
+	assert_eq(node.session().step().name, "crack")
+	assert_eq(node.get_node("%TapRow").get_child_count(), 3, "one piece of art per press")
+	for i in 3:
+		_tap(node, true)
+	_hold(node, 0.5)  # fills 0.6 at the beat speed, inside the band at 0.5
+	assert_signal_emit_count(node, "finished", 1)
+	assert_eq(_result(node), {"score": 1.0, "skipped": false, "failed": false, "spoiled": 0})
+
+
+## The spoil limit defaults to past the recipe it cooks, whatever its length.
+func test_the_default_spoil_limit_follows_the_recipe() -> void:
+	var params := Difficulty.cooking_params(FRESH, cfg)
+	params.erase("spoil_limit")
+	params.erase("time_limit")
+	params.recipe = OMELETTE
+	var node: Minigame = COOKING.instantiate()
+	node.props_root = NO_ART_ROOT
+	add_child_autofree(node)
+	watch_signals(node)
+	node.setup(params)
+	_quarter = 0
+	_stir(node, 0.2)
+	_tap(node, false)
+	_tap(node, false)
+	_tap(node, false)
+	_hold(node, 0.01)
+	assert_true(_result(node).spoiled == 3 and not _result(node).failed,
+			"three spoils of three finish the dish, they never lose it")
+
+
+## The bot reads the live session and the live verb driver, never a private
+## field (CLAUDE.md: public accessors only).
+func test_the_session_and_the_verb_are_readable_through_accessors() -> void:
+	var node := _pan(FRESH)
+	var verb: CookingVerbs.Verb = node.verb()
+	assert_not_null(verb.beat(), "the drop is a tap on the live beat")
+	_tap_step(node)
+	assert_eq(node.session().step().name, "flip")
+	assert_ne(node.verb(), verb, "each step gets a fresh driver")
+	_tap_step(node)
+	_stir(node, CLEAN_STIR_TURNS)
+	assert_almost_eq(node.verb().band_center(), HOLD_BAND_CENTER, 0.0001)
+	_hold(node, _clean_hold_seconds())
+	assert_null(node.verb(), "a finished pan has no verb")
+
+
+## Each verb has its stage over the pan, shown only while a step of that verb
+## cooks: the tap row and the sizzle, the spoon, the plate.
+func test_each_verb_shows_its_own_stage() -> void:
+	var node := _pan(FRESH)
+	var stages := {
+		"tap": [node.get_node("%TapRow"), node.get_node("%PanGlow")],
+		"circle": [node.get_node("%StirSpot")],
+		"hold": [node.get_node("%Plate"), node.get_node("%HoldArt")],
+	}
+	for step in Recipe.ONE_PAN:
+		assert_eq(node.session().step().name, step.name)
+		for verb in stages:
+			for stage in stages[verb]:
+				assert_eq((stage as CanvasItem).visible, verb == step.verb,
+						"%s during %s" % [stage.name, step.name])
+		match step.verb:
+			"tap":
+				_tap_step(node)
+			"circle":
+				_stir(node, CLEAN_STIR_TURNS)
+
+
+## A step's art comes from its own slot, assets/props/cooking/<step>.png, and
+## falls back to the step's placeholder, else its verb's.
+func test_each_step_draws_its_art_slot_or_a_placeholder() -> void:
+	var node := _pan(FRESH)
+	var row: Node = node.get_node("%TapRow")
+	assert_eq(row.get_child_count(), Recipe.ONE_PAN[0].presses, "a piece for every press")
+	assert_eq((row.get_child(0) as Label).text, node.VERB_PLACEHOLDERS["tap"],
+			"the drop has no placeholder of its own")
+	_tap_step(node)
+	assert_eq((row.get_child(0) as Label).text, Recipe.ONE_PAN[1].placeholder,
+			"the flip brings its own")
+
+
+## Each tap drops one piece of the row, so every press shows.
+func test_each_tap_drops_one_piece() -> void:
+	var node := _pan(FRESH)
+	var row: Node = node.get_node("%TapRow")
+	var shown := func() -> int:
+		return row.get_children().filter(func(b: CanvasItem) -> bool: return b.visible).size()
+	var before: int = shown.call()
+	_tap(node, false)
+	assert_eq(shown.call(), before - 1, "a missed press still drops one")
+
+
+## A tap's art rides the beat down to the pan, and the sizzle peaks at the
+## beat's centre: the press-now cue is the fiction itself.
+func test_the_tap_row_meets_the_pan_and_the_sizzle_peaks_on_the_beat() -> void:
+	var node := _pan(FRESH)
+	var row: Control = node.get_node("%TapRow")
+	var glow: ColorRect = node.get_node("%PanGlow")
+	node._process(0.0)
+	var raised := row.position.y
+	var cold := glow.color.a
+	node._process(0.5 / cfg.cook_beat_speed)
+	assert_gt(row.position.y, raised, "lowest at the beat's centre")
+	assert_gt(glow.color.a, cold, "the sizzle peaks at the beat's centre")
+
+
+## The plate's line is drawn where its band is, not where the scene guessed.
+func test_the_plate_line_sits_at_the_hold_band() -> void:
+	var node := _pan(FRESH)
+	_tap_step(node)
+	_tap_step(node)
+	_stir(node, CLEAN_STIR_TURNS)
+	var line: Control = node.get_node("%FillLine")
+	assert_almost_eq(line.anchor_top, 1.0 - HOLD_BAND_CENTER, 0.0001)
+	node._unhandled_input(_space(true))
+	node._process(1.0)
+	var fill: Control = node.get_node("%PlateFill")
+	assert_almost_eq(fill.anchor_top, 1.0 - node.verb().meter().value, 0.0001,
+			"the plate fills as the hold does")

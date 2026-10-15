@@ -4,8 +4,9 @@ extends RefCounted
 ## to decide WHAT to press (lane state, the word on screen, spot positions, beat
 ## timing) and then presses it through Hands, as real InputEvents. It reads a
 ## game through public accessors where the game has them (the session() of the
-## burst, the triage and the lunch talk; a card's buttons), and never calls a
-## method that acts, a button's pressed signal or a game.gd handler.
+## burst, the triage, the lunch talk and the pan, and the pan's verb(); a
+## card's buttons), and never calls a method that acts, a button's pressed
+## signal or a game.gd handler.
 ##
 ## Every coroutine re-checks that its node is still hosted after each await,
 ## so a node that finished mid-gesture is simply abandoned.
@@ -472,33 +473,32 @@ func _listen(node: Node) -> void:
 			return
 
 
-## The four verbs: chop and transfer on the beat, stir by circling the pan
-## until it shines, pour by holding SPACE until the line.
+## The recipe's steps by their verbs: a tap presses SPACE on the beat, a circle
+## stirs the pan until it shines, a hold holds SPACE until the line. Reads the
+## pan's public session() and verb() only.
 func _cook(node: Node) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return  # finished, or lost and playing its gag
-		var session: CookingSession = node.get("_session")
-		var verb := CookingSession.VERBS[session.index]
 		var ok := true
-		match verb:
-			"chop", "transfer":
-				var frames := _beat_frames(node.get("_beat"), _react_frames(), _passes())
+		match node.session().step().verb:
+			"tap":
+				var frames := _beat_frames(node.verb().beat(), _react_frames(), _passes())
 				ok = await _wait(node, frames)
 				if ok:
 					hands.tap(KEY_SPACE)
-			"stir":
+			"circle":
 				ok = await _stir(node)
-			"pour":
-				ok = await _pour(node)
+			"hold":
+				ok = await _plate(node)
 		if not ok or not await _wait(node, 1):
 			return
 
 
-## Where the player lets go of a hold meter: the scene's own release band
-## centre, plus the profile's release error.
+## Where the player lets go of a meter: the step's own band centre, plus the
+## profile's release error.
 func _hold_target(node: Node) -> float:
-	var center: float = node.get_script().get_script_constant_map()["HOLD_BAND_CENTER"]
+	var center: float = node.verb().band_center()
 	return clampf(center + _rng.randfn(0.0, profile.hold_sd), 0.5, 0.99)
 
 
@@ -519,8 +519,7 @@ func _stir(node: Node) -> bool:
 		if not await _wait(node, 1):
 			hands.button(false)
 			return false
-		var meter: HoldMeter = node.get("_meter")
-		if meter == null or meter.value >= target:
+		if _meter_reached(node, target):
 			break
 		angle += step
 		hands.move_to(center + Vector2(radius, 0.0).rotated(angle))
@@ -528,7 +527,7 @@ func _stir(node: Node) -> bool:
 	return true
 
 
-func _pour(node: Node) -> bool:
+func _plate(node: Node) -> bool:
 	if not await _think(node):
 		return false
 	var target := _hold_target(node)
@@ -537,11 +536,16 @@ func _pour(node: Node) -> bool:
 		if not await _wait(node, 1):
 			hands.key(KEY_SPACE, false)
 			return false
-		var meter: HoldMeter = node.get("_meter")
-		if meter == null or meter.value >= target:
+		if _meter_reached(node, target):
 			break
 	hands.key(KEY_SPACE, false)
 	return true
+
+
+## True once the step's meter is at the target, or the step has moved on.
+func _meter_reached(node: Node, target: float) -> bool:
+	var verb: CookingVerbs.Verb = node.verb()
+	return verb == null or verb.meter() == null or verb.meter().value >= target
 
 
 ## Let the pull win `freetime_games` times and sit out the last game's card,
