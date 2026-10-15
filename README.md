@@ -32,7 +32,7 @@ Override the Godot binary with the `GODOT` env var.
 
 ## Losing a Game
 
-Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and performance (drive, drive home, work and free time are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
+Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and reputation (drive, drive home, work and free time are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
 
 | Slot | Lost when |
 |---|---|
@@ -73,7 +73,9 @@ The commute is about ten seconds of driving for a clean run, and it is still the
 
 The morning is meant to be a mad dash you can just barely make. A clean, fast one gets in early. One dawdle, one skipped chore, or a bad run of traffic does not.
 
-The clock's colour is the warning: **calm → amber → red** as 8:00 closes in, so arriving late always begins from a visibly red clock. But red is a telegraph, not a promise — the traffic on any given morning is rolled fresh when the commute starts, and a bad roll can show you the red with nothing left to do about it. Some mornings you are late just because. Skipping a chore does not buy time back either: it costs a flat time penalty on top of its stat penalty, so ducking out is never a shortcut. However late the dog is, it is cashed out at the end of the commute — the dog slinks in and the day's performance takes a capped debit.
+The clock's colour is the warning: **calm → amber → red** as 8:00 closes in, so arriving late always begins from a visibly red clock. But red is a telegraph, not a promise — the traffic on any given morning is rolled fresh when the commute starts, and a bad roll can show you the red with nothing left to do about it. Some mornings you are late just because. Skipping a chore does not buy time back either: it costs a flat time penalty on top of its stat penalty, so ducking out is never a shortcut. However late the dog is, it is cashed out at the end of the commute — the dog slinks in and its reputation takes a capped debit. Get in with two minutes or more to spare and you were in before the boss, a small reputation bump.
+
+**Reputation** is the one job stat. Morning work, lunch and afternoon work each pull it toward how that game went (afternoon and morning work count most, lunch a little), and the latest days count most, so a bad week is forgotten in about three good days. The rank ladder reads it.
 
 ## The Evening Clock
 

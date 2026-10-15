@@ -464,6 +464,8 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 		# The commute is the morning's till: whatever the clock overran by is
 		# stamped on the result here, and StatEffects charges it below.
 		result["overrun"] = clock.overrun()
+		# And whatever it had to spare, for the in-before-the-boss bump (#19).
+		result["slack"] = clock.remaining()
 		# Late is the drive's MISS (issue #17). Stamped, never charged again:
 		# StatEffects leaves drive out of the loss cost, the debit is the bill.
 		if clock.overrun() > 0.0:
@@ -671,7 +673,7 @@ func _show_summary() -> void:
 	else:
 		lines.append("paid %d bone-bucks" % report.pay)
 	lines.append("rent and kibble took %d" % report.cost)
-	lines.append("work felt: %s" % _performance_word())
+	lines.append("work felt: %s" % _reputation_word())
 	lines.append("dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)])
 	if not state.showered_today and not state.sick_today:
 		lines.append(STINK_COPY)
@@ -716,12 +718,12 @@ func _show_ending() -> void:
 	)
 
 
-func _performance_word() -> String:
-	if state.performance >= 0.75:
+func _reputation_word() -> String:
+	if state.reputation >= 0.75:
 		return "genuinely great"
-	if state.performance >= 0.5:
+	if state.reputation >= 0.5:
 		return "solid"
-	if state.performance >= 0.3:
+	if state.reputation >= 0.3:
 		return "shaky"
 	return "like a fog"
 

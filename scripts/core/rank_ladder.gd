@@ -11,7 +11,7 @@ const RANK_NAMES := ["mailroom", "junior", "associate"]
 
 static func evaluate(state: GameState, cfg: BalanceConfig) -> Array[String]:
 	var events: Array[String] = []
-	if state.performance >= cfg.promote_threshold and state.rank < MAX_RANK:
+	if state.reputation >= cfg.promote_threshold and state.rank < MAX_RANK:
 		state.promote_streak += 1
 		if state.promote_streak >= cfg.promote_sustain_days:
 			state.rank += 1
@@ -19,7 +19,7 @@ static func evaluate(state: GameState, cfg: BalanceConfig) -> Array[String]:
 			events.append("promoted")
 	else:
 		state.promote_streak = 0
-	if state.performance < cfg.demote_threshold:
+	if state.reputation < cfg.demote_threshold:
 		if not state.warning:
 			state.warning = true
 			events.append("warned")

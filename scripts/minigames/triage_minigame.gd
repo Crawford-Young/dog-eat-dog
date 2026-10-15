@@ -4,7 +4,7 @@ extends Minigame
 ## A (or Left) replies to the one on top and D (or Right) trashes it, by its
 ## subject icon. The shift timer ends the triage. Score = correct sorts /
 ## emails shown; a triage under fail_score is an inbox-avalanche MISS that
-## keeps its real score, because the work EMA reads it (#17).
+## keeps its real score, because the reputation feed reads it (#17).
 
 ## The inbox avalanche.
 const FAIL_GAG := "📨"

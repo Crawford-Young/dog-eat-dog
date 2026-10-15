@@ -52,7 +52,7 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## How long a game's HIT/MISS/SKIP stamp holds before the next slot mounts, in
 ## real seconds. The DayClock holds still through it, as it does for the gag.
 @export var stamp_hold_seconds: float = 0.8
-@export var fail_performance_cost: float = 0.01
+@export var fail_reputation_cost: float = 0.01
 @export var fail_energy_cost: float = 3.0
 ## Per-game time limits in real seconds, and the score floors that make a game
 ## a MISS (issue #17). Difficulty hands each one to its game as a param.
@@ -115,6 +115,13 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 # salary tally — rent + kibble, taken every close_day. The margin over this is
 # the only real saving. Margins at defaults: 15 / 45 / 85 per rank.
 @export var daily_living_cost: int = 45
+## Reputation (#19) is the one job stat. Each job slot rolls it toward the
+## slot's score by the slot's weight, so it is recency-weighted by
+## construction: a work day at these weights keeps 0.7 x 0.9 x 0.7 = 44% of
+## yesterday's, and a 3-day season has mostly forgotten its first day.
+@export var reputation_weight_work_am: float = 0.3
+@export var reputation_weight_lunch: float = 0.1
+@export var reputation_weight_work_pm: float = 0.3
 @export var promote_threshold: float = 0.7
 @export var promote_sustain_days: int = 3
 @export var demote_threshold: float = 0.25
@@ -160,6 +167,10 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var clock_red_fraction: float = 0.05
 @export var lateness_debit_per_min: float = 0.004
 @export var lateness_debit_cap: float = 0.12
+## In before the boss (#19): arriving with boss_slack_minutes or more to spare
+## before 8:00 bumps reputation by boss_bump. A late arrival never earns it.
+@export var boss_slack_minutes: float = 2.0
+@export var boss_bump: float = 0.02
 @export var shower_spots_base: int = 2
 @export var shower_spots_max: int = 5
 @export var shower_revolutions: float = 2.0

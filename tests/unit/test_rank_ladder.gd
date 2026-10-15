@@ -3,23 +3,23 @@ extends GutTest
 const Cfg := preload("res://scripts/core/balance_config.gd")
 
 
-func _state(perf: float, rank: int = 0, warning: bool = false, streak: int = 0) -> GameState:
+func _state(rep: float, rank: int = 0, warning: bool = false, streak: int = 0) -> GameState:
 	var s := GameState.new()
-	s.performance = perf
+	s.reputation = rep
 	s.rank = rank
 	s.warning = warning
 	s.promote_streak = streak
 	return s
 
 
-func test_high_performance_builds_streak_quietly() -> void:
+func test_high_reputation_builds_streak_quietly() -> void:
 	var s := _state(0.8)
 	assert_eq(RankLadder.evaluate(s, Cfg.new()), [])
 	assert_eq(s.promote_streak, 1)
 	assert_eq(s.rank, 0)
 
 
-func test_sustained_performance_promotes_on_day_three() -> void:
+func test_sustained_reputation_promotes_on_day_three() -> void:
 	var s := _state(0.8, 0, false, 2)
 	assert_eq(RankLadder.evaluate(s, Cfg.new()), ["promoted"])
 	assert_eq(s.rank, 1)
@@ -38,7 +38,7 @@ func test_no_promotion_past_associate_this_wave() -> void:
 	assert_eq(s.rank, 2)
 
 
-func test_low_performance_warns_first() -> void:
+func test_low_reputation_warns_first() -> void:
 	var s := _state(0.1, 1)
 	assert_eq(RankLadder.evaluate(s, Cfg.new()), ["warned"])
 	assert_true(s.warning)
