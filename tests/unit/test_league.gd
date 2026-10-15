@@ -4,7 +4,8 @@ extends GutTest
 ## threshold ladder. These pin the rules the user ruled on (2026-10-14 and
 ## 2026-10-15): seats and season lengths per role, top seats up, bottom 2 down
 ## (except the mailroom, the floor, which relegates nobody: ride ruling
-## 2026-10-15), title inflation mid-table,
+## 2026-10-15), title words mid-table as rungs with a raise, the bottom 2 of a
+## titled rung stripping its newest word (evening ride ruling 2026-10-15),
 ## promotion keeping reputation against a tougher league, the telegraph on the
 ## morning of a season's last day, and coworkers who move on days the dog posts
 ## nothing.
@@ -51,6 +52,7 @@ func test_the_pyramid() -> void:
 	assert_eq(_field("season_days"), [1, 2, 3], "the quicker cycle (ruling 2026-10-15)")
 	assert_eq(_field("promote"), [2, 1, 0])
 	assert_eq(_field("relegate"), [0, 2, 2], "the mailroom is the floor")
+	assert_eq(_field("strip"), [2, 2, 2], "every titled rung has a drop zone")
 
 
 func test_starting_seeds_every_other_seat_with_a_named_coworker() -> void:
@@ -164,7 +166,7 @@ func test_the_mailroom_is_the_floor_and_its_last_seat_is_mid_table() -> void:
 			"the same office, not a new one")
 
 
-func test_mid_table_earns_a_longer_title_and_no_raise() -> void:
+func test_mid_table_earns_a_longer_title_and_its_raise() -> void:
 	var league := _league(0)
 	var values := [0.9, 0.9, 0.9, 0.1, 0.1, 0.1, 0.1]
 	for i in values.size():
@@ -174,9 +176,10 @@ func test_mid_table_earns_a_longer_title_and_no_raise() -> void:
 	var close := league.close_day(state, cfg)
 	assert_eq(close.seat, 4)
 	assert_eq(close.events, ["title_inflation"])
-	assert_eq(state.rank, 0, "a title, not a role, so salaries[rank] is unchanged")
+	assert_eq(state.rank, 0, "a title, not a role")
 	assert_eq(league.title_words, 1)
 	assert_eq(League.title(0, league.title_words), "senior mailroom")
+	assert_eq(League.pay(state.rank, league.title_words, cfg), 65, "a promotion with a raise")
 	assert_false(state.warning)
 
 
@@ -346,3 +349,103 @@ func test_a_capped_title_settles_with_no_event() -> void:
 	assert_eq(close.events, [])
 	assert_eq(league.title_words, League.TITLE_WORDS.size())
 	assert_eq(league.day, 1, "the next season starts all the same")
+
+
+## Evening ride ruling 2026-10-15: "every time you are promoted you get a raise
+## even within mailroom. doesnt make sense that a normal vs senior would get
+## paid the same". Each word adds a slice of the gap to the next role, so the
+## next role still pays more than any title; the top role's notional next is
+## the gap below it.
+func test_each_title_word_pays_a_slice_of_the_gap_to_the_next_role() -> void:
+	var shipped := BalanceConfig.new()
+	var pays := []
+	for role in League.ROLES.size():
+		var row := []
+		for words in League.TITLE_WORDS.size() + 1:
+			row.append(League.pay(role, words, shipped))
+		pays.append(row)
+	assert_eq(pays, [
+		[60, 65, 70, 75, 80, 85],
+		[90, 96, 103, 110, 116, 123],
+		[130, 136, 143, 150, 156, 163],
+	])
+
+
+func test_a_plain_role_pays_its_salary() -> void:
+	for role in League.ROLES.size():
+		assert_eq(League.pay(role, 0, cfg), cfg.salaries[role])
+
+
+## The drop zone is the rung's: a plain role's relegation seats, a titled
+## one's strip seats, so plain mailroom alone has none.
+func test_every_rung_above_plain_mailroom_has_a_drop_zone() -> void:
+	assert_eq(League.drop_zone(0, 0), 0, "plain mailroom is the floor")
+	assert_eq(League.drop_zone(0, 1), 2)
+	assert_eq(League.drop_zone(1, 0), 2)
+	assert_eq(League.drop_zone(2, 3), 2)
+
+
+## Evening ride ruling 2026-10-15: "Yes, bottom 2 strips a word". A titled
+## rung's bottom 2 loses its newest word and its raise, and stays in the table.
+func test_the_bottom_two_of_a_titled_rung_lose_the_newest_word() -> void:
+	var league := _league(1)
+	league.title_words = 2
+	_flatten(league, 0.9)
+	var names := league.coworkers.map(func(c: Dictionary) -> String: return c.name)
+	var state := _state(league, 0.1)
+	league.close_day(state, cfg)
+	var close := league.close_day(state, cfg)
+	assert_eq(close.events, ["title_stripped"])
+	assert_eq(league.title_words, 1, "the newest word goes")
+	assert_eq(state.rank, 1, "a strip, not a relegation")
+	assert_eq(league.coworkers.map(func(c: Dictionary) -> String: return c.name), names,
+			"the same office")
+	assert_eq(league.day, 1, "the next season starts")
+
+
+func test_senior_mailroom_has_a_drop_zone_and_lands_plain() -> void:
+	var league := _league(0)
+	league.title_words = 1
+	_flatten(league, 0.9)
+	var state := _state(league, 0.1)
+	var close := league.close_day(state, cfg)
+	assert_eq(close.seat, 8, "precondition: the last seat")
+	assert_eq(close.events, ["title_stripped"])
+	assert_eq(league.title_words, 0)
+	assert_eq(state.rank, 0)
+	assert_eq(League.pay(state.rank, league.title_words, cfg), cfg.salaries[0], "the raise goes too")
+
+
+func test_senior_mailrooms_drop_zone_starts_at_seat_seven() -> void:
+	var seats := {}
+	for at_seat in [6, 7]:
+		var league := _league(0)
+		league.title_words = 1
+		for i in league.coworkers.size():
+			var value := 0.9 if i < at_seat - 1 else 0.1
+			league.coworkers[i].skill = value
+			league.coworkers[i].reputation = value
+		seats[at_seat] = league.close_day(_state(league, 0.5), cfg).events
+	assert_eq(seats, {6: ["title_inflation"], 7: ["title_stripped"]})
+
+
+## The close carries the rung the season was played on, from before the
+## settle, so the summary draws that rung's zone.
+func test_the_close_carries_the_title_it_was_played_under() -> void:
+	var league := _league(0)
+	league.title_words = 1
+	_flatten(league, 0.9)
+	var close := league.close_day(_state(league, 0.1), cfg)
+	assert_eq(close.title_words, 1, "the rung played, not the one the strip left")
+	assert_eq(league.title_words, 0)
+
+
+## The telegraph reads the rung's zone: a titled junior in its bottom 2 is
+## warned of the strip as a plain one is of relegation.
+func test_a_titled_rung_is_telegraphed_from_its_drop_zone() -> void:
+	var league := _league(1)
+	league.title_words = 1
+	_flatten(league, 0.9)
+	var state := _state(league, 0.1)
+	league.close_day(state, cfg)
+	assert_true(state.warning)

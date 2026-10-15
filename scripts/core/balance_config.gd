@@ -119,7 +119,8 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var salaries: Array[int] = [60, 90, 130]
 # QA ruling (issue #8): retirement pacing is a living-costs drain, not a raw
 # salary tally — rent + kibble, taken every close_day. The margin over this is
-# the only real saving. Margins at defaults: 15 / 45 / 85 per rank.
+# the only real saving. Margins at defaults: 15 / 45 / 85 per plain role; each
+# title word adds a slice of the gap to the next role (League.pay).
 @export var daily_living_cost: int = 45
 ## Reputation (#19) is the one job stat. Each job slot rolls it toward the
 ## slot's score by the slot's weight, so it is recency-weighted by

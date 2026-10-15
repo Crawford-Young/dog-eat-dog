@@ -115,7 +115,7 @@ func test_the_report_logs_every_season_end() -> void:
 		{"day": 3, "role": "junior", "seat": 6, "of": 6, "event": "relegated"},
 	]
 	var markdown := Report.markdown(tally)
-	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, title 0, none 0)")
+	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, title 0, stripped 0, none 0)")
 	assert_string_contains(markdown,
 			"- season log: d1 mailroom #1/8 promoted, d3 junior #6/6 relegated")
 	var parsed: Dictionary = JSON.parse_string(Report.json(tally))
@@ -124,7 +124,7 @@ func test_the_report_logs_every_season_end() -> void:
 
 func test_a_tally_without_seasons_still_prints() -> void:
 	var markdown := Report.markdown(_tally())
-	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, title 0, none 0)")
+	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, title 0, stripped 0, none 0)")
 	assert_string_contains(markdown, "- season log: none")
 
 
@@ -148,7 +148,7 @@ func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
 		{"day": 2, "role": "mailroom", "seat": 8, "of": 8, "event": "none"},
 	]
 	assert_string_contains(Report.markdown(tally),
-			"- season ends: 2 (promoted 0, relegated 0, title 1, none 1)")
+			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 0, none 1)")
 
 
 ## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
@@ -165,3 +165,16 @@ func test_the_free_time_policy_row_counts_the_game_the_pull_takes() -> void:
 func test_sharp_cooks_every_other_day_and_takes_out_between() -> void:
 	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
 			"dinner: cook every 2 days, takeout otherwise (cook when takeout is unaffordable)")
+
+
+## Evening ride ruling 2026-10-15: the bottom 2 of a titled rung strips a word.
+func test_the_season_count_includes_the_strips() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 8, "of": 8, "event": "title_inflation"},
+		{"day": 2, "role": "mailroom", "seat": 7, "of": 8, "event": "title_stripped"},
+	]
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown,
+			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 1, none 0)")
+	assert_string_contains(markdown, "d2 mailroom #7/8 title_stripped")

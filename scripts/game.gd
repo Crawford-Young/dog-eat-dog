@@ -55,14 +55,16 @@ const SLOT_LABELS := {
 	"sick": "in bed",
 }
 ## The warning slot's talk (#19): the telegraph on the morning of a season's
-## last day, above the mailroom, which is the floor.
+## last day, to a dog in its rung's drop zone, so it reads true for a strip as
+## for a relegation. The mailroom's one-day season has no such morning.
 const REVIEW_COPY := "per my last email: the review period closes today. you are currently in the bottom two. no pressure. circling back at five."
-## A season's end as the office's news (the role or the title fills the %s),
+## A season's end as the office's news (the role or the new title fills the %s),
 ## and the sick day's summary line.
 const EVENT_COPY := {
 	"promoted": "per my last email: please welcome our newest %s. your old desk has already been reassigned.",
 	"relegated": "per my last email: effective immediately, you will be supporting the %s team. from a lower floor.",
-	"title_inflation": "per my last email: your title is now %s. compensation is unchanged. congratulations.",
+	"title_inflation": "per my last email: your title is now %s. a modest raise has been approved. congratulations.",
+	"title_stripped": "per my last email: following a review, your title is now %s. the raise has been reversed. no further action is needed.",
 	"sick_no_pay": "no pay today. the blanket understood.",
 }
 ## The league's glyphs (#19). ▲ ▼ ─ draw in neither bundled font (tofu on the
@@ -664,7 +666,7 @@ func _league_news(close: Dictionary) -> String:
 	if close.events.is_empty():
 		return ""
 	var event: String = close.events[0]
-	if event == "title_inflation":
+	if event in ["title_inflation", "title_stripped"]:
 		return EVENT_COPY[event] % League.title(state.rank, state.league.title_words)
 	var moved_to: String = EVENT_COPY[event] % League.role_name(state.rank)
 	if event == "promoted" and state.rank == League.ROLES.size() - 1:
@@ -762,12 +764,14 @@ func _show_ending() -> void:
 
 
 ## The league table a close left, as the summary prints it (ruling
-## 2026-10-15): the role (and the season's day, when it runs longer than one),
-## then every seat, best first, with no reputation number. The zones are
-## divider lines, and the dog's row carries the seats it moved.
+## 2026-10-15): the rung played, its title from before the settle (and the
+## season's day, when it runs longer than one), then every seat, best first,
+## with no reputation number. The zones are divider lines, the drop zone the
+## rung's own, and the dog's row carries the seats it moved.
 func _table_lines(close: Dictionary) -> Array[String]:
 	var spec: Dictionary = League.ROLES[close.role]
-	var header := League.role_name(close.role).to_upper()
+	var drop := League.drop_zone(close.role, close.title_words)
+	var header := League.title(close.role, close.title_words).to_upper()
 	if close.days > 1:
 		header += " · day %d of %d" % [close.day, close.days]
 	var lines: Array[String] = [header]
@@ -779,7 +783,7 @@ func _table_lines(close: Dictionary) -> Array[String]:
 		lines.append(line if move == "" else "%s   %s" % [line, move])
 		if i + 1 == spec.promote:
 			lines.append(ZONE_LINE % "promotion")
-		if spec.relegate > 0 and i + 1 == rows.size() - spec.relegate:
+		if drop > 0 and i + 1 == rows.size() - drop:
 			lines.append(ZONE_LINE % "relegation")
 	return lines
 

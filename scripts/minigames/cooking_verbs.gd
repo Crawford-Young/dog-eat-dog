@@ -33,6 +33,22 @@ static func for_step(step: Dictionary, beat_speed: float, width: float,
 	return null
 
 
+## The step's input in words, from its verb and params, naming only the inputs
+## its driver takes (evening ride ruling 2026-10-15, of the pan: "Unclear what
+## to do"). The pan shows it whole, ahead of the recipe's prompt.
+static func instruction(step: Dictionary) -> String:
+	match step.verb:
+		"tap":
+			var words := "PRESS SPACE or CLICK on the beat"
+			return words if step.presses <= 1 else "%s, %d times" % [words, step.presses]
+		"circle":
+			return "HOLD CLICK and CIRCLE the mouse, let go when it shines"
+		"hold":
+			return "HOLD SPACE or CLICK, let go at the line"
+	push_error("CookingVerbs: no verb %s" % step.verb)
+	return ""
+
+
 ## A step's gesture. `by_key` says a press or release came from SPACE rather
 ## than the left mouse button.
 class Verb:

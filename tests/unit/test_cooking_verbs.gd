@@ -30,6 +30,47 @@ func test_every_step_has_a_prompt() -> void:
 		assert_false((step.prompt as String).is_empty(), step.name)
 
 
+# --- the instructions (#19 step 7) --------------------------------------------
+
+## Evening ride ruling 2026-10-15, of the pan: "Unclear what to do". Each step
+## says its input in words, from its verb and params alone, so a new recipe
+## gets its instructions for free.
+
+
+func test_a_tap_says_press_on_the_beat() -> void:
+	assert_eq(CookingVerbs.instruction({"verb": "tap", "presses": 1}),
+			"PRESS SPACE or CLICK on the beat")
+	assert_eq(CookingVerbs.instruction({"verb": "tap", "presses": 3}),
+			"PRESS SPACE or CLICK on the beat, 3 times")
+
+
+func test_a_circle_says_hold_click_and_circle_the_mouse() -> void:
+	assert_eq(CookingVerbs.instruction({"verb": "circle", "turns": 3.0, "band": 0.75}),
+			"HOLD CLICK and CIRCLE the mouse, let go when it shines")
+
+
+func test_a_hold_says_hold_and_let_go_at_the_line() -> void:
+	assert_eq(CookingVerbs.instruction({"verb": "hold", "fill": 0.5, "band": 0.75}),
+			"HOLD SPACE or CLICK, let go at the line")
+
+
+func test_every_one_pan_step_has_an_instruction() -> void:
+	for step in Recipe.ONE_PAN:
+		assert_false(CookingVerbs.instruction(step).is_empty(), step.name)
+
+
+## The words are the driver's truth: an instruction names SPACE exactly when
+## the verb grades a SPACE gesture, and every one names the click.
+func test_an_instruction_names_space_only_when_the_verb_takes_it() -> void:
+	for step in Recipe.ONE_PAN:
+		var verb := CookingVerbs.for_step(step, SPEED, WIDTH, CENTER)
+		var takes_space := verb.press(true) != CookingVerbs.NONE \
+				or verb.release(true) != CookingVerbs.NONE
+		var words := CookingVerbs.instruction(step)
+		assert_eq(words.contains("SPACE"), takes_space, step.name)
+		assert_true(words.contains("CLICK"), step.name)
+
+
 # --- tap ----------------------------------------------------------------------
 
 
