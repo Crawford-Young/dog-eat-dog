@@ -138,7 +138,8 @@ func test_no_profile_replies_all() -> void:
 		assert_false(Report.markdown(tally).contains("reply-all"), name)
 
 
-## A mid-table season under a capped title settles no event and logs "none".
+## A season that settles no event (plain mailroom's bottom 2, or mid-table
+## under a capped title) logs "none".
 ## With the mailroom as the floor (ride ruling 2026-10-15) a weak dog reaches
 ## the cap in five days, so the count names those seasons too.
 func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:

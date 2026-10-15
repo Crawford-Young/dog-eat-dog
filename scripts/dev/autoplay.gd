@@ -220,7 +220,8 @@ func _record_season() -> void:
 		"role": League.role_name(close.role),
 		"seat": close.seat,
 		"of": close.rows.size(),
-		# A mid-table season under a capped title settles no event.
+		# Plain mailroom's bottom 2, or a mid-table season under a capped
+		# title, settles no event.
 		"event": close.events[0] if not close.events.is_empty() else "none",
 	})
 
