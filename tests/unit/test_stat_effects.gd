@@ -248,6 +248,29 @@ func test_cooking_pays_energy_by_how_well_it_went() -> void:
 	assert_gt(clean.energy, burnt.energy, "a good meal is worth more than a bad one")
 
 
+## The cooking pin (#19 step 4): the pan's energy is a straight lerp of
+## cook_energy_min..max by its score, between the ends as well as at them.
+func test_cooking_energy_is_a_straight_lerp_of_the_score() -> void:
+	for score in [0.25, 0.5, 0.75]:
+		var s := GameState.new()
+		s.energy = 50.0
+		StatEffects.apply("cooking", {"score": score, "skipped": false}, s, cfg)
+		assert_almost_eq(s.energy, 50.0 + lerpf(cfg.cook_energy_min, cfg.cook_energy_max, score),
+				0.0001, "score %.2f" % score)
+
+
+## A spoil-limit MISS carries its real score: the pan pays that score's energy,
+## then the loss cost.
+func test_a_lost_pan_pays_its_real_score_then_the_loss_cost() -> void:
+	var s := GameState.new()
+	s.energy = 50.0
+	StatEffects.apply("cooking", {"score": 0.25, "failed": true, "spoiled": 3}, s, cfg)
+	assert_almost_eq(s.energy,
+			50.0 + lerpf(cfg.cook_energy_min, cfg.cook_energy_max, 0.25) - cfg.fail_energy_cost,
+			0.0001)
+	assert_almost_eq(s.reputation, 0.5 - cfg.fail_reputation_cost, 0.0001)
+
+
 func test_takeout_costs_money_and_cooking_costs_none() -> void:
 	# The first time the wallet buys TIME. The morning has no equivalent —
 	# skipping a chore costs clock there, never saves it.
