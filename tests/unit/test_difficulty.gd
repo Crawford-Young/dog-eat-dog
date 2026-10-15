@@ -343,6 +343,13 @@ func test_the_time_limit_bases_are_the_measured_bot_limits() -> void:
 	assert_almost_eq(cfg.cook_time_limit_base, 10.1, 0.0001)
 
 
+## The pan's accept width, tuned by the bot (#19 step 5): a sharp cook's median
+## spoils a step and still beats takeout; a sloppy cook's does not.
+func test_the_cook_window_is_the_bot_tuned_one() -> void:
+	assert_almost_eq(cfg.cook_window_base, 0.09, 0.0001)
+	assert_almost_eq(cfg.cook_window_min, 0.045, 0.0001)
+
+
 func test_the_time_limit_maxes_are_the_full_deficit_p90() -> void:
 	assert_almost_eq(cfg.wake_time_limit_max, 17.0, 0.0001)
 	assert_almost_eq(cfg.brush_time_limit_max, 3.3, 0.0001)

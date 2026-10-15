@@ -4,6 +4,7 @@ extends GutTest
 ## markdown table and the JSON dump, so the loss rules can be tuned.
 
 const Report := preload("res://scripts/dev/autoplay/report.gd")
+const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 
 
 func _tally() -> Dictionary:
@@ -130,9 +131,8 @@ func test_a_tally_without_seasons_still_prints() -> void:
 ## Ride ruling 2026-10-15 cut reply-all: no profile has a rate, and the report
 ## prints no reply-all row.
 func test_no_profile_replies_all() -> void:
-	var profiles := preload("res://scripts/dev/autoplay/profiles.gd")
-	for name in profiles.names():
-		assert_false(profiles.PROFILES[name].has("reply_all"), name)
+	for name in Profiles.names():
+		assert_false(Profiles.PROFILES[name].has("reply_all"), name)
 		var tally := _tally()
 		tally.profile = name
 		assert_false(Report.markdown(tally).contains("reply-all"), name)
@@ -154,8 +154,14 @@ func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
 ## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
 ## says how many games the bot lets through and that the pull takes one more.
 func test_the_free_time_policy_row_counts_the_game_the_pull_takes() -> void:
-	var profiles := preload("res://scripts/dev/autoplay/profiles.gd")
-	assert_has(profiles.policy_rows(profiles.PROFILES.sharp),
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
 			"free-time games per night: logs off at once; the pull takes one")
-	assert_has(profiles.policy_rows(profiles.PROFILES.sloppy),
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sloppy),
 			"free-time games per night: lets 2 through, then logs off; the pull takes one more")
+
+
+## #19 step 6: sharp cooks every other day, so the gate plays takeout nights
+## too (it never did while sharp always cooked).
+func test_sharp_cooks_every_other_day_and_takes_out_between() -> void:
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
+			"dinner: cook every 2 days, takeout otherwise (cook when takeout is unaffordable)")

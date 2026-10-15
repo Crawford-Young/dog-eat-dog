@@ -62,6 +62,7 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## any energy. Base = sharp p90 from the #11 baseline. Max = sharp p90 at full
 ## deficit: autoplay sharp, seeds 1-5 x 30 days (n=137), on 6c6d8bd with
 ## Difficulty._deficit pinned to 1.0 in a throwaway copy, rounded to 0.1 s.
+## Cooking is the exception: its limit is the sloppy bot's p90 (#19 step 5).
 @export var wake_time_limit_base: float = 3.7  # sharp p90, #11 baseline
 @export var wake_time_limit_max: float = 17.0  # sharp p90 at d=1 (16.98), #17
 @export var brush_time_limit_base: float = 2.0  # sharp ~10% misses (2.1 was 0%, 1.9 46%), #18 step 10

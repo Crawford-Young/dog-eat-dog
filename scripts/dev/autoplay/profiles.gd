@@ -72,7 +72,7 @@ const PROFILES := {
 		"misdrop": 0.0,
 		"shoes_first": 0.0,
 		"coffee": ["both", "coffee", "water"],
-		"cook_every": 1,
+		"cook_every": 2,
 		"freetime_games": 0,
 	},
 	"sloppy": {

@@ -30,8 +30,9 @@ extends SceneTree
 ##   orient           0.8-1.0 s        1.2-1.6 s (every hosted screen)
 ##   coffee           both, else       water
 ##                    coffee, else water (the first it can afford)
-##   dinner           always cook      cook every 3rd day, else takeout
-##                                     (cook when takeout is unaffordable)
+##   dinner           cook every 2nd   cook every 3rd day, else takeout
+##                    day, else        (cook when takeout is unaffordable,
+##                    takeout          either profile)
 ##   free-time games  logs off at      lets 2 through,
 ##                    once             then logs off
 ##                    (the pull takes one more either way)
