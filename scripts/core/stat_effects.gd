@@ -4,7 +4,8 @@ class_name StatEffects
 ##
 ## Reputation is the one job stat (#19): work_am, lunch and work_pm roll it
 ## toward their scores by their own weights, the drive debits lateness and
-## bumps an arrival in before the boss, and a lost game pays the loss cost.
+## bumps an arrival in before the boss, work PM's reply-alls bump it for being
+## seen, and a lost game pays the loss cost.
 ## D1 is closed: lunch was the last unconsumed score.
 ##
 ## Wake and brush have no par times: each game has its own time limit that
@@ -84,6 +85,12 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 				state.apply_energy(-cfg.coffee_crash_drain)
 		"work_pm":
 			state.record_score(result.score, cfg.reputation_weight_work_pm)
+			# Reply-all (#19 step 3b): the triage already scored each one as a
+			# wrong sort; being seen pays a flat bump, capped per shift. After
+			# the roll, so the roll cannot shrink it, and on a MISS too: work
+			# pays no loss cost, and visibility is not output.
+			var seen := mini(result.get("reply_alls", 0), cfg.reply_all_cap)
+			state.bump_reputation(seen * cfg.reply_all_bump)
 			state.apply_energy(-cfg.work_drain)
 		"lunch":
 			state.record_score(result.get("score", 0.0), cfg.reputation_weight_lunch)

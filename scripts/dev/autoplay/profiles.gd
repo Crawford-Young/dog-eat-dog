@@ -40,6 +40,8 @@ extends RefCounted
 ##                   1 = always cook. Cooks when takeout is greyed out (not
 ##                   enough savings)
 ##   freetime_games  games let through each night before logging off
+##   reply_all       chance a triage sort is a reply-all instead (W): a wrong
+##                   sort that bumps reputation, capped per shift (#19 step 3b)
 ##   retire          always take the retire offer (ends the run)
 
 const PROFILES := {
@@ -71,6 +73,7 @@ const PROFILES := {
 		"coffee": ["both", "coffee", "water"],
 		"cook_every": 1,
 		"freetime_games": 0,
+		"reply_all": 0.08,
 	},
 	"sloppy": {
 		"orient": Vector2(1.2, 1.6),
@@ -100,6 +103,7 @@ const PROFILES := {
 		"coffee": ["water"],
 		"cook_every": 3,
 		"freetime_games": 2,
+		"reply_all": 0.04,
 	},
 }
 
@@ -119,6 +123,7 @@ static func policy_rows(profile: Dictionary) -> Array[String]:
 		"coffee: %s" % ", else ".join(PackedStringArray(profile.coffee)),
 		"dinner: %s (cook when takeout is unaffordable)" % dinner,
 		"free-time games per night: %d" % profile.freetime_games,
+		"reply-all: %d%% of sorts" % roundi(profile.reply_all * 100.0),
 		"skippable chores skipped: %d%%" % roundi(profile.skip * 100.0),
 		"retire: take the offer the first morning it appears",
 	]
