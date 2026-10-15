@@ -58,8 +58,8 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 					state.coffee_today = true
 				if choice in ["snack", "both"]:
 					state.snack_today = true
-		"retire_offer", "warning":
-			pass  # beats — flow control lives in game.gd
+		"retire_offer":
+			pass  # a choice card — flow control lives in game.gd
 		"sick":
 			state.sick_today = true
 			state.sick_recovery = lerpf(cfg.sick_reset_min, cfg.sick_reset_max,

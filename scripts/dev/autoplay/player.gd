@@ -48,7 +48,7 @@ func play(slot: String, node: Node, day: int) -> void:
 		"wake":
 			_mash(node, func() -> bool: return _is_live(node))
 		"sick":
-			_mash(node, func() -> bool: return node.get("_mashing"))
+			_mash(node, func() -> bool: return node.is_mashing())
 		"brush":
 			_brush(node, slot)
 		"shower":
@@ -77,7 +77,7 @@ func play(slot: String, node: Node, day: int) -> void:
 		"freetime":
 			_freetime(node)
 		_:
-			pass  # narration beats and sleep take no input
+			pass  # a text beat (sleep) is read out in full, never clicked past
 
 
 ## The summary's "next day" button — not a minigame, but clicked the same way.
@@ -187,8 +187,8 @@ func _passes() -> int:
 # --- drivers ----------------------------------------------------------------
 
 
-## True while a Minigame is live; a node without `is_running` (a beat, a card)
-## counts as not live.
+## True while a Minigame is live: a game in play, or a text beat with its line
+## up. A choice card never starts, so it never counts as live.
 func _is_live(node: Node) -> bool:
 	return node.has_method("is_running") and node.is_running()
 

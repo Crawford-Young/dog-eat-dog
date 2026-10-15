@@ -77,7 +77,7 @@ func test_the_dinner_card_lets_the_mouse_reach_its_buttons() -> void:
 func test_sleep_scene_instantiates() -> void:
 	var node = load("res://scenes/minigames/sleep.tscn").instantiate()
 	add_child_autofree(node)
-	node.setup({"bedtime": "late", "text_speed": 30.0, "hold": 1.4})
+	node.setup({"bedtime": "late"})
 	assert_not_null(node)
 
 
@@ -134,18 +134,21 @@ func test_retire_offer_scene_instantiates() -> void:
 	assert_not_null(node)
 
 
-func test_warning_scene_instantiates() -> void:
-	var node = load("res://scenes/minigames/warning.tscn").instantiate()
-	add_child_autofree(node)
-	node.setup({"text": "x", "text_speed": 30.0, "hold": 0.0})
-	assert_not_null(node)
-
-
 func test_sick_scene_instantiates() -> void:
 	var node = load("res://scenes/minigames/sick.tscn").instantiate()
 	add_child_autofree(node)
-	node.setup({"burrow_target": 4, "burrow_time": 0.5, "text_speed": 0.0})
+	node.setup({"burrow_target": 4, "burrow_time": 0.5})
 	assert_not_null(node)
+
+
+## A click moves a text beat on through _unhandled_input, which never sees a
+## click a Control already ate.
+func test_the_text_beats_let_a_click_through() -> void:
+	for scene in ["sleep", "sick"]:
+		var node: Minigame = load("res://scenes/minigames/%s.tscn" % scene).instantiate()
+		add_child_autofree(node)
+		var blockers: Array = _mouse_blockers(node)
+		assert_eq(blockers.size(), 0, "%s: these nodes eat the click: %s" % [scene, str(blockers)])
 
 
 func test_shower_scene_instantiates() -> void:
@@ -339,10 +342,7 @@ func test_the_sleep_beat_states_the_real_bed_time_and_the_ledger() -> void:
 		"bedtime": "late",
 		"bed_clock": "23:41",
 		"ledger": "7h19 tonight. running short.",
-		"text_speed": 99999.0,
-		"hold": 0.01,
 	})
-	await wait_physics_frames(2)
 	var text: String = node.get_node("%Line").text
 	assert_string_contains(text, "23:41")
 	assert_string_contains(text, "running short")
