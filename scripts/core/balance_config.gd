@@ -76,9 +76,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## random phase, so the unlimited sharp run is 2.5 s median, p90 3.0 s at ramp
 ## 1.0 and 2.9 s at the shipped 1.3 (the old fixed start was 2.2 s, p90 2.25).
 @export var breakfast_time_limit_max: float = 2.9  # = base, measured, #18 step 10
-@export var cook_time_limit_base: float = 6.4  # sharp p90, #11 baseline
-## The verbs run at a fixed speed too (d=1 p90 6.43).
-@export var cook_time_limit_max: float = 6.4  # = base, measured, #17
+## The pan's limit is the sloppy bot's p90 on the one-pan recipe, measured with
+## no limit (#19 step 5 ruling): a slow player who keeps trying finishes, and
+## the spoils grade them. It is the p90 of the sloppy pans that cook through
+## (58 of 180 cooks over seeds 1-40, days 10); the rest are lost at the 3rd
+## spoil, sooner. An idle dog still times out.
+@export var cook_time_limit_base: float = 10.1  # sloppy p90, one pan, #19 step 5
+## The verbs run at a fixed speed, so the duration does not scale.
+@export var cook_time_limit_max: float = 10.1  # = base, #19 step 5
 @export var work_fail_score: float = 0.5  # MISS below it; ruling, #17
 ## MISS below it, and lunch scores in thirds (hits / 3 cues), so 0.01 misses
 ## exactly the no-hit lunch with the same "score < floor" rule as work.
@@ -349,9 +354,13 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_tolerance_base: float = 0.2
 @export var cook_tolerance_max: float = 0.55
 ## The timing axis: the rhythm window narrows when tired, while tolerance
-## (above) widens to forgive what the narrower window costs.
-@export var cook_window_base: float = 0.3
-@export var cook_window_min: float = 0.15
+## (above) widens to forgive what the narrower window costs. It is every
+## verb's accept width, the beat window and the meter band alike. Bot-tuned
+## (#19 step 5) so a sharp cook spoils a step and still beats takeout (median
+## score 0.75) while a sloppy cook does not (median 0.25); at 0.12 sharp's
+## median was a clean 1.0.
+@export var cook_window_base: float = 0.09
+@export var cook_window_min: float = 0.045
 @export var cook_beat_speed: float = 1.2
 ## The drive home: the morning's road and car (top speed, accel, traffic
 ## rolls), shorter and with one wall fewer at every energy (test_difficulty).
