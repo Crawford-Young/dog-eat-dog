@@ -10,14 +10,16 @@ extends RefCounted
 ## you are promoted you get a raise even within mailroom"). At a season's end
 ## the top seats go up a role, the middle earns the next word and its raise,
 ## and the rung's drop zone loses the newest word and its raise, or, with no
-## word to lose, goes down a role. Plain mailroom is the floor, with no zone.
+## word to lose, goes down a role. Plain mailroom is the floor: its bottom
+## seats earn nothing (re-ride ruling 2026-10-15, "Nothing (Recommended)").
 ## Pure: its randomness is the RNG handed to start().
 
 ## The roles, bottom up, as data (user rulings 2026-10-14 and 2026-10-15).
 ## GameState.rank indexes it; pay() is the rung's pay. A season's bottom
 ## `relegate` seats go down a role, and a titled rung's bottom `strip` seats
 ## lose a word instead. The mailroom relegates nobody (ride ruling 2026-10-15:
-## "thats the lowest you can go"), so only its titled rungs have a zone.
+## "thats the lowest you can go"), so only its titled rungs have a drop zone;
+## plain mailroom's bottom `strip` seats just earn nothing.
 const ROLES: Array[Dictionary] = [
 	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0, "strip": 2},
 	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2, "strip": 2},
@@ -158,9 +160,10 @@ func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 
 
 ## A season's end, from the seat the dog finished in, as its event; "" for a
-## mid-table finish under a title already at its last word, which changes
-## nothing to announce. The drop zone strips a word, with its raise, and the
-## dog stays at the table; with no word to lose it goes down a role.
+## mid-table finish under a title already at its last word, or a plain floor
+## rung's bottom seats, which change nothing to announce. The drop zone
+## strips a word, with its raise, and the dog stays at the table; with no word
+## to lose it goes down a role.
 func _settle(state: GameState, cfg: BalanceConfig) -> String:
 	var spec: Dictionary = ROLES[role]
 	if seat <= spec.promote and role < ROLES.size() - 1:
@@ -175,6 +178,8 @@ func _settle(state: GameState, cfg: BalanceConfig) -> String:
 		state.rank = role - 1
 		_seat_in(state.rank, state.reputation, cfg)
 		return "relegated"
+	if title_words == 0 and spec.relegate == 0 and seat > seats() - spec.strip:
+		return ""
 	if title_words == TITLE_WORDS.size():
 		return ""
 	title_words += 1

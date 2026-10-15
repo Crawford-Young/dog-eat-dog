@@ -151,15 +151,17 @@ func test_a_promotion_keeps_reputation_and_lands_near_the_bottom() -> void:
 
 
 ## Ride ruling 2026-10-15: "doesnt do anything. thats the lowest you can go".
-## The mailroom's last seat is mid-table: a longer title, no talk tomorrow.
-func test_the_mailroom_is_the_floor_and_its_last_seat_is_mid_table() -> void:
+## Re-ride ruling 2026-10-15, "Nothing (Recommended)" for what plain
+## mailroom's bottom 2 earn: no title and no event, no talk tomorrow.
+func test_plain_mailroom_is_the_floor_and_its_last_seat_earns_nothing() -> void:
 	var league := _league(0)
 	_flatten(league, 0.9)
 	var names := league.coworkers.map(func(c: Dictionary) -> String: return c.name)
 	var state := _state(league, 0.1)
 	var close := league.close_day(state, cfg)
 	assert_eq(close.seat, league.seats(), "precondition: the last seat")
-	assert_eq(close.events, ["title_inflation"])
+	assert_eq(close.events, [], "no title and no event")
+	assert_eq(league.title_words, 0, "still plain, nothing stamped")
 	assert_eq(state.rank, 0, "there is no floor below the mailroom")
 	assert_false(state.warning, "nothing is talked through tomorrow")
 	assert_eq(league.coworkers.map(func(c: Dictionary) -> String: return c.name), names,
@@ -311,10 +313,12 @@ func _season_from(role: int, at_seat: int) -> Dictionary:
 	return close
 
 
-func test_the_mailroom_promotes_its_top_two_and_the_rest_are_mid_table() -> void:
+func test_the_mailroom_promotes_its_top_two_and_only_mid_table_earns_a_title() -> void:
 	assert_eq(_season_from(0, 2).events, ["promoted"], "the last seat up")
 	assert_eq(_season_from(0, 3).events, ["title_inflation"], "the first seat mid-table")
-	assert_eq(_season_from(0, 8).events, ["title_inflation"], "the last seat, still mid-table")
+	assert_eq(_season_from(0, 6).events, ["title_inflation"], "the last mid-table seat")
+	assert_eq(_season_from(0, 7).events, [], "the bottom 2 earn nothing")
+	assert_eq(_season_from(0, 8).events, [], "the last seat earns nothing")
 
 
 func test_the_junior_zones_end_at_seats_one_and_four() -> void:
