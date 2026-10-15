@@ -96,3 +96,32 @@ func test_the_report_prints_the_bed_band_of_every_night() -> void:
 
 func test_a_tally_without_bands_still_prints() -> void:
 	assert_string_contains(Report.markdown(_tally()), "- bed bands: early 0, mid 0, late 0")
+
+
+## The league (#19): where the run ended in its table, and every season's end.
+func test_the_report_prints_the_final_standing() -> void:
+	var tally := _tally()
+	tally["final_rank"] = "junior"
+	tally["final_standing"] = "#3 of 6"
+	assert_string_contains(Report.markdown(tally),
+			"- final: day 2, rank junior #3 of 6, savings 10 / 4000")
+
+
+func test_the_report_logs_every_season_end() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 1, "of": 8, "event": "promoted"},
+		{"day": 3, "role": "junior", "seat": 6, "of": 6, "event": "relegated"},
+	]
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, pip 0, title 0)")
+	assert_string_contains(markdown,
+			"- season log: d1 mailroom #1/8 promoted, d3 junior #6/6 relegated")
+	var parsed: Dictionary = JSON.parse_string(Report.json(tally))
+	assert_eq(parsed.seasons.size(), 2)
+
+
+func test_a_tally_without_seasons_still_prints() -> void:
+	var markdown := Report.markdown(_tally())
+	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, pip 0, title 0)")
+	assert_string_contains(markdown, "- season log: none")

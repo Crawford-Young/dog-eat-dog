@@ -66,3 +66,26 @@ func test_drive_given_identically_seeded_rngs_builds_identical_traffic() -> void
 
 func test_drive_given_different_seeds_builds_different_traffic() -> void:
 	assert_ne(_drive_cars(99), _drive_cars(100))
+
+
+## The league's coworkers (#19) draw on a stream of their own, so adding them
+## shifts no slot's randomness.
+func test_a_derived_stream_never_moves_the_slots_stream() -> void:
+	var plain := RngSource.seeded(9)
+	var forked := RngSource.seeded(9)
+	forked.derived("league").randi()
+	assert_eq(_draws(forked, 5), _draws(plain, 5))
+
+
+func test_a_derived_stream_follows_the_run_seed_and_its_salt() -> void:
+	var a := RngSource.seeded(9).derived("league").randi()
+	assert_eq(RngSource.seeded(9).derived("league").randi(), a, "same seed, same salt")
+	assert_ne(RngSource.seeded(10).derived("league").randi(), a, "another seed differs")
+	assert_ne(RngSource.seeded(9).derived("other").randi(), a, "another salt differs")
+
+
+func test_a_derived_stream_ignores_how_far_the_slots_have_drawn() -> void:
+	var early := RngSource.seeded(9)
+	var late := RngSource.seeded(9)
+	_draws(late, 4)
+	assert_eq(late.derived("league").randi(), early.derived("league").randi())
