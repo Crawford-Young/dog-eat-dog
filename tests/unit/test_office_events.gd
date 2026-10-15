@@ -270,7 +270,7 @@ func _triage_score(params: Dictionary, seconds: float) -> float:
 	while clock < params.shift_time:
 		session.tick(seconds)
 		clock += seconds
-		session.sort(TriageSession.is_work(session.front_icon()))
+		session.sort(TriageSession.right_action(session.front_icon()))
 	return session.score()
 
 

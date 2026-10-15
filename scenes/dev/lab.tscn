@@ -139,6 +139,9 @@ text = "in debt (60% of the cap — running short, one late night from fumes, no
 [node name="Post_work" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "post work (starts at drive home — the evening, no morning ride)"
 
+[node name="Season_End" type="Button" parent="Menu/MenuBox/DayPresets"]
+text = "season end (junior, the season's last day — lunch talk, reply-all, then the close)"
+
 [node name="Host" type="Control" parent="."]
 unique_name_in_owner = true
 anchor_right = 1.0

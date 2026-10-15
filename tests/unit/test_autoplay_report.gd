@@ -125,3 +125,16 @@ func test_a_tally_without_seasons_still_prints() -> void:
 	var markdown := Report.markdown(_tally())
 	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, pip 0, title 0)")
 	assert_string_contains(markdown, "- season log: none")
+
+
+## Office talk (#19 step 3b): each profile replies-all to a share of its
+## sorts, and the report states that share beside the rest of its policy.
+func test_each_profile_replies_all_to_a_share_of_its_sorts() -> void:
+	var profiles := preload("res://scripts/dev/autoplay/profiles.gd")
+	for name in profiles.names():
+		var rate: float = profiles.PROFILES[name].reply_all
+		assert_true(rate > 0.0 and rate < 1.0, "%s: %s" % [name, rate])
+		var tally := _tally()
+		tally.profile = name
+		assert_string_contains(Report.markdown(tally),
+				"reply-all: %d%% of sorts" % roundi(rate * 100.0), name)

@@ -133,6 +133,11 @@ func _launch_day(preset: String) -> void:
 	node.cfg = _preset_cfg(preset)
 	node.start_from_slot = _preset_start_slot(preset)
 	_host.add_child(node)
+	if preset == "season_end":
+		# The day seats its league in _ready, on day 1 of a season, so the
+		# season's last day can only be set once it is hosted. Nothing reads
+		# the season's day before work PM's close.
+		node.state.league.day = node.state.league.season_days()
 
 
 ## T11 round-1 instrument: a live readout of the evening clock while a day
@@ -209,6 +214,12 @@ func _preset_state(preset: String) -> GameState:
 			# An ordinary after-work energy — the point of this preset is
 			# measuring an ORDINARY evening, not an engineered one.
 			state.energy = 55.0
+		"season_end":
+			# The office-talk ride (#19 step 3b): a junior level with its
+			# table's skill, so the day's lunch talk and triage decide the
+			# season — promoted, a title or relegated.
+			state.rank = 1
+			state.reputation = cfg.league_skill_base[state.rank]
 	return state
 
 

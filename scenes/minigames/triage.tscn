@@ -77,6 +77,23 @@ mouse_filter = 2
 text = "D  TRASH"
 horizontal_alignment = 1
 
+[node name="ReplyAllSlot" type="Control" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.425
+anchor_top = 0.74
+anchor_right = 0.575
+anchor_bottom = 0.88
+mouse_filter = 2
+
+[node name="ReplyAllLabel" type="Label" parent="."]
+anchor_left = 0.35
+anchor_top = 0.89
+anchor_right = 0.65
+anchor_bottom = 0.94
+mouse_filter = 2
+text = "W  REPLY ALL"
+horizontal_alignment = 1
+
 [node name="Prompt" type="Label" parent="."]
 anchor_left = 0.25
 anchor_top = 0.65

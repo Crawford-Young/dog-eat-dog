@@ -2,12 +2,21 @@ extends Minigame
 
 ## Work PM's inbox triage (issue #18): TriageSession lands emails in an inbox;
 ## A (or Left) replies to the one on top and D (or Right) trashes it, by its
-## subject icon. The shift timer ends the triage. Score = correct sorts /
+## subject icon; W (or Up) replies all, a wrong sort that gets the dog seen
+## (#19 step 3b). The shift timer ends the triage. Score = correct sorts /
 ## emails shown; a triage under fail_score is an inbox-avalanche MISS that
-## keeps its real score, because the reputation feed reads it (#17).
+## keeps its real score, because the reputation feed reads it (#17). Either
+## way the result carries the shift's reply_alls for the visibility bump.
 
 ## The inbox avalanche.
 const FAIL_GAG := "📨"
+## The keys for each action; the player presses them and the autoplay bot taps
+## the first. The bins' labels in triage.tscn name the first.
+const ACTION_KEYS := {
+	TriageSession.Action.REPLY: [KEY_A, KEY_LEFT],
+	TriageSession.Action.TRASH: [KEY_D, KEY_RIGHT],
+	TriageSession.Action.REPLY_ALL: [KEY_W, KEY_UP],
+}
 ## The subject icons by TriageSession icon index: [art slot, placeholder].
 ## The first TriageSession.WORK_ICONS are work (reply), the rest junk (trash).
 const ICONS := [
@@ -18,16 +27,19 @@ const ICONS := [
 const MONITOR_PLACEHOLDER := "🖥️"
 const REPLY_PLACEHOLDER := "📤"
 const TRASH_PLACEHOLDER := "🗑️"
+const REPLY_ALL_PLACEHOLDER := "📢"
 const MONITOR_FONT_SIZE := 260
 const EMAIL_FONT_SIZE := 110
 const BIN_FONT_SIZE := 90
 const PILE_FONT_SIZE := 40
 ## How faint the top email is while it is still out of focus.
 const BLUR_ALPHA := 0.15
-## How long a bin shows green (right) or red (wrong) after a sort.
+## How long a bin shows green (right), red (wrong) or gold (a reply-all: wrong,
+## but seen) after a sort.
 const FLASH_SECONDS := 0.2
 const RIGHT_FLASH := Color(0.5, 1.0, 0.5)
 const WRONG_FLASH := Color(1.0, 0.4, 0.4)
+const SEEN_FLASH := Color(1.0, 0.85, 0.3)
 
 var _session: TriageSession
 ## A triage scoring under this is a MISS; 0 (no param) never misses.
@@ -43,6 +55,12 @@ var _drawn: Array = []
 @onready var _pile: HBoxContainer = %PileRow
 @onready var _reply_slot: Control = %ReplySlot
 @onready var _trash_slot: Control = %TrashSlot
+@onready var _reply_all_slot: Control = %ReplyAllSlot
+@onready var _bins := {
+	TriageSession.Action.REPLY: _reply_slot,
+	TriageSession.Action.TRASH: _trash_slot,
+	TriageSession.Action.REPLY_ALL: _reply_all_slot,
+}
 @onready var _shift_bar: ProgressBar = %ShiftBar
 @onready var _tally: Label = %TallyLabel
 
@@ -65,6 +83,7 @@ func _ready() -> void:
 	_monitor_slot.add_child(_prop("monitor", MONITOR_PLACEHOLDER, MONITOR_FONT_SIZE))
 	_reply_slot.add_child(_prop("reply", REPLY_PLACEHOLDER, BIN_FONT_SIZE))
 	_trash_slot.add_child(_prop("trash", TRASH_PLACEHOLDER, BIN_FONT_SIZE))
+	_reply_all_slot.add_child(_prop("reply_all", REPLY_ALL_PLACEHOLDER, BIN_FONT_SIZE))
 
 
 func setup(params: Dictionary) -> void:
@@ -88,31 +107,33 @@ func _process(delta: float) -> void:
 
 ## The shift timer is the base countdown: the triage ends when it runs out.
 func _on_timeout() -> void:
-	var score := _session.score()
-	if score < _fail_score:
-		_fail(FAIL_GAG, {"score": score})
+	var result := {"score": _session.score(), "reply_alls": _session.reply_alls}
+	if result.score < _fail_score:
+		_fail(FAIL_GAG, result)
 	else:
-		_finish(score)
+		_finish_with(result)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not _running or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	match event.physical_keycode:
-		KEY_A, KEY_LEFT:
-			_sort(true)
-		KEY_D, KEY_RIGHT:
-			_sort(false)
+	for action in ACTION_KEYS:
+		if event.physical_keycode in ACTION_KEYS[action]:
+			_sort(action)
+			return
 
 
-func _sort(reply: bool) -> void:
-	var outcome := _session.sort(reply)
+func _sort(action: TriageSession.Action) -> void:
+	var outcome := _session.sort(action)
 	if outcome == TriageSession.IGNORED:
 		return
 	if _flash_bin:
 		_flash_bin.modulate = Color.WHITE
-	_flash_bin = _reply_slot if reply else _trash_slot
-	_flash_bin.modulate = RIGHT_FLASH if outcome == TriageSession.CORRECT else WRONG_FLASH
+	_flash_bin = _bins[action]
+	if action == TriageSession.Action.REPLY_ALL:
+		_flash_bin.modulate = SEEN_FLASH
+	else:
+		_flash_bin.modulate = RIGHT_FLASH if outcome == TriageSession.CORRECT else WRONG_FLASH
 	_flash_left = FLASH_SECONDS
 	_render()
 

@@ -144,7 +144,7 @@ func test_the_triage_finishes_once_at_shift_end_scoring_correct_over_shown() -> 
 	await wait_for_signal(node.finished, 5.0)
 	await wait_process_frames(5)
 	assert_signal_emit_count(node, "finished", 1)
-	assert_eq(get_signal_parameters(node, "finished"), [{"score": 0.5, "skipped": false, "failed": false}])
+	assert_eq(get_signal_parameters(node, "finished"), [{"score": 0.5, "skipped": false, "failed": false, "reply_alls": 0}])
 
 
 func test_the_triage_ignores_keys_after_the_shift_ends() -> void:
