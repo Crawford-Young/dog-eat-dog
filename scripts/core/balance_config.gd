@@ -30,8 +30,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var temptation_dwell_time: float = 0.25
 @export var temptation_pull_growth: float = 90.0
 ## The game-shaped hole in the evening — what one more round actually costs
-## in clock minutes. game.gd spends this per game_played signal.
+## in clock minutes. game.gd spends this per game_played signal, at the end of
+## the game's card.
 @export var freetime_game_minutes: float = 45.0
+## How long each game the pull plays holds the screen as its title card, in
+## real seconds (#19). The cursor, the pull and the clock wait it out.
+@export var freetime_card_seconds: float = 1.0
+## How long the clock label stays red after a game's minutes land, in real
+## seconds, so the jump reads as the cost it is.
+@export var freetime_jump_red_seconds: float = 0.75
 # Hard ceiling on the drift, in px/sec. Logoff is the loop's only exit, so an
 # uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
 # just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well

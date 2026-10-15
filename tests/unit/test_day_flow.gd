@@ -822,39 +822,43 @@ func test_the_debt_never_shows_up_as_a_number_outside_the_sleep_beat() -> void:
 		)
 
 
-func test_playing_a_game_costs_the_evening_clock_its_price() -> void:
-	# issue #12: each game costs the evening clock its price, so more games
-	# move the bed minute. game.gd spends the clock — the minigame only
-	# reports that a game finished.
+func test_a_game_is_charged_when_its_card_ends_and_shown_red() -> void:
+	# issue #12: each game costs the evening clock its price, so more games move
+	# the bed minute. #19 step 2: the scene reports a game only when its card
+	# ends, and game.gd spends the price then, all at once, with the clock label
+	# forced red for the jump. The real-time clock holds while the card is up.
 	var main := _fresh_main()
 	main.schedule.set_slots(["freetime"] as Array[String])
 	main._start_slot()
-	var host: Control = main.get_node("%MinigameHost")
-	var node := _current_minigame(host)
+	var node := _current_minigame(main.get_node("%MinigameHost"))
+	node.set_process(false)
+	node._process(0.0)
+	node._cursor_pos = node.get_node("%GameButton").get_rect().get_center()
+	node._process(main.cfg.temptation_dwell_time)
 	var before: float = main.clock.elapsed
-	node.emit_signal("game_played")
-	node.emit_signal("game_played")
+	main._process(0.5)
+	assert_eq(main.clock.elapsed, before, "no real time is spent while the card is up")
+	node._process(main.cfg.freetime_card_seconds)
 	assert_eq(
 		main.clock.elapsed,
-		before + 2 * main.cfg.freetime_game_minutes,
-		"two games played costs two game_played charges, no more no less",
+		before + main.cfg.freetime_game_minutes,
+		"the card's end charges one game, no more no less",
 	)
-
-
-func test_a_finished_game_announces_itself() -> void:
-	var scene: PackedScene = load("res://scenes/minigames/freetime.tscn")
-	var node := scene.instantiate()
-	add_child_autofree(node)
-	node.setup({
-		"pull_strength": 60.0,
-		"dwell_time": 0.25,
-		"pull_growth": 90.0,
-		"pull_ceiling": 600.0,
-	})
-	watch_signals(node)
-	node._cursor_pos = node._game_btn.get_rect().get_center()
-	node._tick_dwell(10.0)
-	assert_signal_emitted(node, "game_played")
+	var clock_label: Label = main.get_node("%ClockLabel")
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["red"],
+			"the jump shows red, though the band has time left")
+	assert_string_contains(clock_label.text, DayClock.format_minutes(
+			main.cfg.evening_start_minutes + int(before + main.cfg.freetime_game_minutes)))
+	main._process(0.1)
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["red"],
+			"the red holds through its window, not just the jump's frame")
+	var resumed: float = main.clock.elapsed
+	main._process(0.5)
+	assert_almost_eq(main.clock.elapsed, resumed + 0.5 * main.cfg.clock_scale, 0.0001,
+			"with the card gone the clock runs on real time again")
+	main._process(main.cfg.freetime_jump_red_seconds - 0.6 + 0.01)
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["calm"],
+			"then the label drains back to its zone")
 
 
 ## T11 round-1 instrument (user request): a lab preset that starts the day at

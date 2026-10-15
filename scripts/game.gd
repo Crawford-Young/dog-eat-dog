@@ -110,6 +110,8 @@ var cfg: BalanceConfig = preload("res://resources/balance_default.tres")
 var clock: DayClock
 var _clock_running := false
 var _evening := false
+## Seconds left on the red that marks a free-time game's minutes landing.
+var _jump_red_left := 0.0
 ## Dev/lab-only fast-forward — the day is still built by DaySchedule.build in
 ## full (the schedule invariant holds); this only skips INTO it, never
 ## reshapes it. "" starts from the morning as normal.
@@ -185,6 +187,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_timer_bar()
 	_clock_label.visible = _clock_running
+	_jump_red_left = maxf(_jump_red_left - delta, 0.0)
 	# The stamp is presentation, like the gag: no clock is spent while it
 	# holds, nor on the frame it lets the next slot in.
 	if _after_stamp.is_valid():
@@ -192,24 +195,33 @@ func _process(delta: float) -> void:
 		return
 	if not _clock_running:
 		return
-	# A lost game's gag is presentation; the loss cost is the penalty, so the
-	# clock holds still while it plays (user revision, issue #17).
-	if not _hosted_is_gagging():
+	if not _hosted_holds_clock():
 		clock.spend(delta * cfg.clock_scale)
+	_refresh_clock_label()
+
+
+## The clock label's time and colour. The colour is the clock's zone, or red
+## while a free-time game's minutes land.
+func _refresh_clock_label() -> void:
 	_clock_label.text = _evening_hud() if _evening else "%s · in by %s" % [
 		clock.clock_text(cfg.morning_start_minutes),
 		DayClock.format_minutes(cfg.work_start_minutes),
 	]
-	_clock_label.add_theme_color_override(
-		"font_color",
-		ZONE_COLORS[clock.zone(cfg.clock_amber_fraction, cfg.clock_red_fraction)],
-	)
+	var zone := "red" if _jump_red_left > 0.0 \
+			else clock.zone(cfg.clock_amber_fraction, cfg.clock_red_fraction)
+	_clock_label.add_theme_color_override("font_color", ZONE_COLORS[zone])
 
 
-## True while the hosted game is playing its loss gag.
-func _hosted_is_gagging() -> bool:
-	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
-			and _hosted.is_gagging()
+## True while the hosted game shows something the real-time clock waits out as
+## presentation: a lost game's gag (the loss cost is the penalty; user
+## revision, issue #17), or a free-time game's card (its minutes are charged
+## whole when the card ends, #19).
+func _hosted_holds_clock() -> bool:
+	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion():
+		return false
+	if _hosted.is_gagging():
+		return true
+	return _hosted is FreetimeMinigame and (_hosted as FreetimeMinigame).is_showing_game()
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.
@@ -295,10 +307,7 @@ func _start_slot() -> void:
 	var node := _mount(slot)
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
 	if slot == "freetime":
-		# String form: node is typed Minigame here, and game_played lives only
-		# on the freetime subclass, so a typed `node.game_played.connect(...)`
-		# would not resolve against the base class.
-		node.connect("game_played", _on_game_played)
+		(node as FreetimeMinigame).game_played.connect(_on_game_played)
 	_setup_hosted(node, slot)
 
 
@@ -423,12 +432,15 @@ func _params_for(slot: String) -> Dictionary:
 			return {}
 
 
-## The minigame only reports that a game finished — game.gd is the single
-## spender of any DayClock (wave-3a invariant), same shape as skip_time_cost
-## charging the fixed penalty for a ducked chore. Each game costs the clock
-## freetime_game_minutes, so more games move the bed minute (issue #12).
+## The minigame only reports that a game finished, when its card ends —
+## game.gd is the single spender of any DayClock (wave-3a invariant), same
+## shape as skip_time_cost charging the fixed penalty for a ducked chore. Each
+## game costs the clock freetime_game_minutes in one jump, so more games move
+## the bed minute (issue #12), and the label shows the jump red (#19).
 func _on_game_played() -> void:
 	clock.spend(cfg.freetime_game_minutes)
+	_jump_red_left = cfg.freetime_jump_red_seconds
+	_refresh_clock_label()
 
 
 func _on_finished(result: Dictionary, slot: String, node: Node) -> void:

@@ -177,6 +177,7 @@ func test_temptation_params_carry_the_loop_tunables() -> void:
 	assert_almost_eq(p.dwell_time, cfg.temptation_dwell_time, 0.001)
 	assert_almost_eq(p.pull_growth, cfg.temptation_pull_growth, 0.001)
 	assert_almost_eq(p.pull_ceiling, cfg.temptation_pull_ceiling, 0.001)
+	assert_almost_eq(p.card_seconds, cfg.freetime_card_seconds, 0.001)
 
 
 func test_temptation_ceiling_clears_the_worst_starting_pull() -> void:
