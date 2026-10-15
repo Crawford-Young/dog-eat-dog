@@ -65,3 +65,24 @@ func test_a_start_phase_wraps_round_the_two_leg_cycle() -> void:
 	assert_almost_eq(BeatTimer.new(1.0, 0.3, 2.25).position, 0.25, 0.001)
 	assert_almost_eq(BeatTimer.new(1.0, 0.3, -0.25).position, 0.25, 0.001,
 			"-0.25 is 1.75: on the way down at 0.25")
+
+
+func test_a_copy_moves_and_judges_exactly_as_the_beat_does() -> void:
+	var beat := BeatTimer.new(1.3, 0.1, 1.25)  # falling from 0.75
+	beat.tick(0.1)
+	var twin := beat.copy()
+	assert_eq(twin.position, beat.position, "it starts where the beat is")
+	for i in 30:
+		beat.tick(0.1)
+		twin.tick(0.1)
+		assert_eq(twin.position, beat.position, "tick %d: same speed, same way" % i)
+		assert_eq(twin.press(), beat.press(), "tick %d: same window" % i)
+
+
+func test_ticking_a_copy_leaves_the_beat_where_it_was() -> void:
+	var beat := BeatTimer.new(1.0, 0.3, 0.25)
+	var twin := beat.copy()
+	twin.tick(0.5)
+	assert_almost_eq(beat.position, 0.25, 0.001)
+	beat.tick(0.25)
+	assert_almost_eq(beat.position, 0.5, 0.001, "and still rising")

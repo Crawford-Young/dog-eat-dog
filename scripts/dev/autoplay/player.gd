@@ -1,12 +1,11 @@
 extends RefCounted
 
-## The oracle player. One coroutine per hosted node reads the node's internals
-## to decide WHAT to press (lane state, the word on screen, spot positions, beat
+## The oracle player. One coroutine per hosted node reads the node's state to
+## decide WHAT to press (lane state, the word on screen, spot positions, beat
 ## timing) and then presses it through Hands, as real InputEvents. It reads a
-## game through public accessors where the game has them (the session() of the
-## burst, the triage, the lunch talk and the pan, and the pan's verb(); a
-## card's buttons), and never calls a method that acts, a button's pressed
-## signal or a game.gd handler.
+## game only through its public accessors and nodes (CLAUDE.md lists them),
+## never a private field, and never calls a method that acts, a button's
+## pressed signal or a game.gd handler.
 ##
 ## Every coroutine re-checks that its node is still hosted after each await,
 ## so a node that finished mid-gesture is simply abandoned.
@@ -157,13 +156,11 @@ func _skip_chore(node: Node, slot: String) -> bool:
 
 ## Frames from now until pressing would land the cursor on the beat's centre,
 ## no sooner than `min_frames`, `passes` crossings late, plus a gaussian
-## timing error. Simulates a copy of the live BeatTimer, frame by frame: the
+## timing error. Simulates a copy() of the live BeatTimer, frame by frame: the
 ## press is delivered before the node's next _process, so pressing after t
 ## waits judges the position after t ticks.
 func _beat_frames(beat: BeatTimer, min_frames: int, passes: int) -> int:
-	var sim := BeatTimer.new(beat.get("_speed"), beat.get("_window"))
-	sim.position = beat.position
-	sim.set("_dir", beat.get("_dir"))
+	var sim := beat.copy()
 	var prev := sim.position
 	var crossings := 0
 	var best := min_frames
@@ -288,7 +285,7 @@ func _drag(node: Node, to: Vector2) -> bool:
 	var n := _rng.randi_range(span.x, span.y)
 	var from := hands.mouse
 	for i in n:
-		if node.get("_held") == null:
+		if not node.is_holding():
 			return true
 		hands.move_to(from.lerp(to, float(i + 1) / n))
 		if not await _wait(node, 1):
@@ -303,8 +300,7 @@ func _breakfast(node: Node, slot: String) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return
-		var beat: BeatTimer = node.get("_beat")
-		var frames := _beat_frames(beat, _react_frames(), _passes())
+		var frames := _beat_frames(node.beat(), _react_frames(), _passes())
 		if not await _wait(node, frames):
 			return
 		hands.tap(KEY_SPACE)

@@ -70,6 +70,12 @@ func setup(params: Dictionary) -> void:
 	_start(params)
 
 
+## The live beat, read-only by contract: the autoplay bot times its press off
+## a copy() of it.
+func beat() -> BeatTimer:
+	return _beat
+
+
 func _start_beat() -> void:
 	# A random start phase: from a fixed one the first centre crossing lands at
 	# one instant, so a ramp moving it past a reaction time flipped sharp from
