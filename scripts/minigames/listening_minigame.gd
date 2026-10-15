@@ -3,13 +3,13 @@ extends Minigame
 ## Nod = 2+ vertical strokes, shake = 2+ horizontal strokes, judged per short
 ## gesture window. Bubble renders text at tier >= 3, emoji placeholder below.
 ## A lunch scoring under fail_score is a MISS that keeps its real score
-## (issue #17).
+## (issue #17). The coworker talks in corporate buzzwords (#19 step 3b).
 
 const BEATS := [
-	{"t": 1.5, "cue": "nod", "emoji": "😃 ❗❗", "text": "the deadline moved up... wild right?"},
-	{"t": 4.0, "cue": "none", "emoji": "😩 💨", "text": "honestly i just need to vent for a second"},
-	{"t": 6.5, "cue": "shake", "emoji": "🤯 ?!", "text": "and THEN he replied-all again. can you believe it?"},
-	{"t": 9.0, "cue": "nod", "emoji": "😊 ...", "text": "anyway. lunch again tomorrow?"},
+	{"t": 1.5, "cue": "nod", "emoji": "😃 ❗❗", "text": "we moved the needle on synergy! wild right?"},
+	{"t": 4.0, "cue": "none", "emoji": "😩 💨", "text": "honestly i have zero bandwidth to unpack this"},
+	{"t": 6.5, "cue": "shake", "emoji": "🤯 ?!", "text": "he replied-all to circle back on a circle back?!"},
+	{"t": 9.0, "cue": "nod", "emoji": "😊 ...", "text": "anyway. let's take this offline at lunch tomorrow?"},
 ]
 const STROKES_FOR_GESTURE := 2
 const GESTURE_AMPLITUDE := 30.0
@@ -30,6 +30,12 @@ var _shake_tracker: GestureTracker
 
 func _art_folder() -> String:
 	return "lunch"
+
+
+## The live talk, read-only by contract: the autoplay bot reads the beat being
+## spoken from it and answers through real mouse motion.
+func session() -> ListeningSession:
+	return _session
 
 
 func _ready() -> void:

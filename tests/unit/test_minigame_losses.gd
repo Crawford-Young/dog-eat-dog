@@ -272,7 +272,23 @@ func test_a_triage_under_the_fail_score_is_an_avalanche_miss_that_keeps_its_scor
 func test_a_triage_at_the_fail_score_is_not_a_miss() -> void:
 	var node := _triage(0.5, 1, 1)
 	await wait_seconds(WAIT + 0.2)
-	assert_eq(_result(node), {"score": 0.5, "skipped": false, "failed": false})
+	assert_eq(_result(node), {"score": 0.5, "skipped": false, "failed": false, "reply_alls": 0})
+
+
+## The visibility bump reads the count off the result, so a MISS keeps it.
+func test_a_triage_miss_still_reports_its_reply_alls() -> void:
+	var node := _triage(0.5, 0, 0)
+	var session: TriageSession = node.session()
+	for i in 2:
+		if session.inbox_size() == 0:
+			session.tick(session.gap())
+		var event := InputEventKey.new()
+		event.pressed = true
+		event.physical_keycode = KEY_W
+		node._unhandled_key_input(event)
+	await wait_seconds(WAIT + 0.2)
+	assert_true(_result(node).failed, "two wrong sorts of two is an avalanche")
+	assert_eq(_result(node).reply_alls, 2)
 
 
 func test_the_triage_runs_on_the_shift_timer_not_a_time_limit() -> void:

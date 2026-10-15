@@ -291,3 +291,30 @@ func test_the_progress_slider_sits_in_the_menu_after_the_rank_row() -> void:
 	var row: Node = lab._progress_slider.get_parent()
 	assert_eq(row.get_parent(), rank_row.get_parent(), "a row of the same menu")
 	assert_eq(row.get_index(), rank_row.get_index() + 1)
+
+
+## The office-talk ride (#19 step 3b): one full office day, morning through the
+## summary, on the last day of a junior season, so the ride crosses a season
+## end with the buzzword lunch and the reply-all key in it.
+func test_preset_state_season_end_seats_a_junior_mid_pack() -> void:
+	var lab := _fresh_lab()
+	var state: GameState = lab._preset_state("season_end")
+	assert_eq(state.rank, 1, "junior")
+	assert_almost_eq(state.reputation, lab.cfg.league_skill_base[1], 0.0001,
+			"level with the junior table's skill, so the day decides the season")
+
+
+func test_the_season_end_preset_rides_a_whole_day_on_the_seasons_last_day() -> void:
+	var lab := _fresh_lab()
+	assert_eq(lab._preset_start_slot("season_end"), "", "from the morning, not a fast-forward")
+	lab._launch_day("season_end")
+	var day: Control = lab.get_node("%Host").get_child(0)
+	var league: League = day.state.league
+	assert_eq(league.role, 1, "seated at the junior table")
+	assert_gt(league.season_days(), 1, "precondition: a season longer than a day")
+	assert_eq(league.day, league.season_days(), "today is the season's last day")
+	assert_eq(day.schedule.current(), "wake", "the ride starts at the morning")
+	assert_true("lunch" in day.schedule.slots() and "work_pm" in day.schedule.slots(),
+			"the day has the lunch talk and the triage")
+	var close: Dictionary = league.close_day(day.state, lab.cfg)
+	assert_true(close.season_end, "the day's close settles the season")

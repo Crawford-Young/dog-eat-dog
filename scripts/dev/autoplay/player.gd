@@ -4,8 +4,8 @@ extends RefCounted
 ## to decide WHAT to press (lane state, the word on screen, spot positions, beat
 ## timing) and then presses it through Hands, as real InputEvents. It reads a
 ## game through public accessors where the game has them (the session() of the
-## burst and the triage; a card's buttons), and never calls a method that
-## acts, a button's pressed signal or a game.gd handler.
+## burst, the triage and the lunch talk; a card's buttons), and never calls a
+## method that acts, a button's pressed signal or a game.gd handler.
 ##
 ## Every coroutine re-checks that its node is still hosted after each await,
 ## so a node that finished mid-gesture is simply abandoned.
@@ -405,8 +405,9 @@ func _burst(node: Node) -> void:
 
 ## Sort each email that reaches the top: wait for it to come into focus, take
 ## it in for one reaction, then press A (reply) for work or D (trash) for junk —
-## the other key with chance `typo`. Reads only the minigame's public
-## session(); the shift timer ends the slot.
+## the other key with chance `typo` — or, with chance `reply_all`, W (reply
+## all). Reads only the minigame's public session() and ACTION_KEYS; the shift
+## timer ends the slot.
 func _triage(node: Node) -> void:
 	var handled := -1
 	for i in LOOP_CAP_FRAMES:
@@ -426,7 +427,10 @@ func _triage(node: Node) -> void:
 		var reply := TriageSession.is_work(session.front_icon())
 		if _chance(profile.typo):
 			reply = not reply
-		hands.tap(KEY_A if reply else KEY_D)
+		var action := TriageSession.Action.REPLY if reply else TriageSession.Action.TRASH
+		if _chance(profile.reply_all):
+			action = TriageSession.Action.REPLY_ALL
+		hands.tap(node.ACTION_KEYS[action][0])
 		if not await _wait(node, 1):
 			return
 
@@ -449,7 +453,7 @@ func _listen(node: Node) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return
-		var session: ListeningSession = node.get("_session")
+		var session: ListeningSession = node.session()
 		var beat := session.active_beat()
 		if not beat.is_empty() and not handled.has(beat.t):
 			handled[beat.t] = true

@@ -1,6 +1,6 @@
 extends GutTest
 
-## Node-level coverage for work PM's inbox triage (issue #18): the A/D key
+## Node-level coverage for work PM's inbox triage (issue #18): the A/D/W key
 ## filter in front of TriageSession, the session ticking with the frame, the
 ## shift timer ending it, the art slots and the public accessor the autoplay
 ## bot reads. The session's own rules are test_triage_session.gd; the
@@ -89,6 +89,37 @@ func test_the_arrow_keys_sort_too() -> void:
 	assert_eq(node.session().correct, 1)
 
 
+func test_w_and_up_reply_all_the_top_email() -> void:
+	for key in [KEY_W, KEY_UP]:
+		var node := _minigame()
+		_key(node, key)
+		assert_eq(node.session().reply_alls, 1, OS.get_keycode_string(key))
+		assert_eq(node.session().wrong, 1, "a reply-all is a wrong sort")
+		assert_eq(node.session().inbox_size(), 0)
+
+
+## A reply-all is a wrong sort, but it flashes its own bin gold, not red: the
+## dog was seen.
+func test_a_reply_all_flashes_its_bin_gold_and_a_wrong_sort_red() -> void:
+	var node := _minigame()
+	_key(node, KEY_W)
+	assert_eq(node.get_node("%ReplyAllSlot").modulate, node.SEEN_FLASH)
+	var wrong := _minigame()
+	var key := _wrong_key(wrong)
+	_key(wrong, key)
+	var bin := "%ReplySlot" if key == KEY_A else "%TrashSlot"
+	assert_eq(wrong.get_node(bin).modulate, wrong.WRONG_FLASH)
+
+
+## The keys the player presses and the bot taps are one table.
+func test_each_action_has_its_keys_and_the_first_one_sorts() -> void:
+	for action in TriageSession.Action.values():
+		var node := _minigame()
+		assert_eq(node.ACTION_KEYS.size(), TriageSession.Action.size(), "every action has keys")
+		_key(node, node.ACTION_KEYS[action][0])
+		assert_eq(node.session().emails_shown(), 1, "action %d files the email" % action)
+
+
 func test_echoes_releases_and_other_keys_do_not_sort() -> void:
 	var node := _minigame()
 	_key(node, _right_key(node), true, true)
@@ -139,6 +170,7 @@ func test_the_desk_props_draw_through_their_art_slots() -> void:
 	assert_eq(_label_text(node.get_node("%MonitorSlot")), node.MONITOR_PLACEHOLDER)
 	assert_eq(_label_text(node.get_node("%ReplySlot")), node.REPLY_PLACEHOLDER)
 	assert_eq(_label_text(node.get_node("%TrashSlot")), node.TRASH_PLACEHOLDER)
+	assert_eq(_label_text(node.get_node("%ReplyAllSlot")), node.REPLY_ALL_PLACEHOLDER)
 	assert_lt(node.get_node("%MonitorSlot").get_index(), node.get_node("%EmailSlot").get_index(),
 			"the email draws over the monitor")
 
