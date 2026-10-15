@@ -213,4 +213,5 @@ static func temptation_params(energy: float, cfg: BalanceConfig, debt_minutes: f
 		"dwell_time": cfg.temptation_dwell_time,
 		"pull_growth": cfg.temptation_pull_growth,
 		"pull_ceiling": cfg.temptation_pull_ceiling,
+		"card_seconds": cfg.freetime_card_seconds,
 	}

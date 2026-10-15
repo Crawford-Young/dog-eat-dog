@@ -543,13 +543,13 @@ func _pour(node: Node) -> bool:
 	return true
 
 
-## Let the pull win `freetime_games` times, then fight the cursor over to
-## log off and click it.
+## Let the pull win `freetime_games` times and sit out the last game's card,
+## then fight the cursor over to log off and click it.
 func _freetime(node: Node) -> void:
+	var freetime := node as FreetimeMinigame
 	var games: int = profile.freetime_games
 	for i in LOOP_CAP_FRAMES:
-		var session: FreetimeSession = node.get("_session")
-		if session.games_played >= games:
+		if freetime.games_played() >= games and not freetime.is_showing_game():
 			break
 		if not await _wait(node, 1):
 			return
@@ -558,7 +558,7 @@ func _freetime(node: Node) -> void:
 	var logoff: Control = node.get_node("%LogoffButton")
 	var flick: float = profile.flick_px
 	for i in LOOP_CAP_FRAMES:
-		var cursor: Vector2 = node.get("_cursor_pos")
+		var cursor := freetime.cursor_position()
 		var rect := logoff.get_rect()
 		if rect.grow(-16.0).has_point(cursor):
 			hands.button(true)

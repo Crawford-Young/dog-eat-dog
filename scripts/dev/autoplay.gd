@@ -183,9 +183,7 @@ func _observe() -> void:
 		if hosted != null:
 			_open(hosted)
 	if _current_slot == "freetime" and is_instance_valid(_current):
-		var session: FreetimeSession = _current.get("_session")
-		if session != null:
-			_freetime_games_seen = session.games_played
+		_freetime_games_seen = (_current as FreetimeMinigame).games_played()
 	if _ending.visible:
 		_tally.retired_day = _game.state.day
 		_finish()
