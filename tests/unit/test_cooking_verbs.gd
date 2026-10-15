@@ -1,0 +1,179 @@
+extends GutTest
+
+## The pan's recipe and its verb drivers (#19 step 4): Recipe holds a dish as
+## data, an ordered list of steps that each name a verb and its params, and
+## CookingVerbs turns raw input into one step's quality on a BeatTimer (tap),
+## a HoldMeter (hold) or a CircleTracker feeding a HoldMeter (circle).
+
+const SPEED := 1.2
+const WIDTH := 0.3
+const CENTER := Vector2(100.0, 100.0)
+
+
+# --- the one pan ---------------------------------------------------------------
+
+
+func test_the_one_pan_drops_flips_stirs_and_plates() -> void:
+	var names := Recipe.ONE_PAN.map(func(s: Dictionary) -> String: return s.name)
+	var verbs := Recipe.ONE_PAN.map(func(s: Dictionary) -> String: return s.verb)
+	assert_eq(names, ["drop", "flip", "stir", "plate"])
+	assert_eq(verbs, ["tap", "tap", "circle", "hold"])
+
+
+func test_the_drop_taps_twice_and_the_flip_once() -> void:
+	assert_eq(Recipe.ONE_PAN[0].presses, 2)
+	assert_eq(Recipe.ONE_PAN[1].presses, 1)
+
+
+func test_every_step_has_a_prompt() -> void:
+	for step in Recipe.ONE_PAN:
+		assert_false((step.prompt as String).is_empty(), step.name)
+
+
+# --- tap ----------------------------------------------------------------------
+
+
+func _tap(presses := 2) -> CookingVerbs.Verb:
+	return CookingVerbs.for_step({"verb": "tap", "presses": presses}, SPEED, WIDTH, CENTER)
+
+
+## Ticks a tap's beat from the left end to its centre.
+func _to_centre(verb: CookingVerbs.Verb) -> void:
+	verb.tick(0.5 / SPEED)
+
+
+func test_a_tap_hits_on_the_beats_centre_and_misses_at_its_ends() -> void:
+	var verb := _tap()
+	assert_eq(verb.press(true), CookingVerbs.MISS, "the beat starts at the left end")
+	_to_centre(verb)
+	assert_eq(verb.press(true), CookingVerbs.HIT)
+
+
+func test_a_tap_takes_clicks_and_keys_alike() -> void:
+	var verb := _tap()
+	_to_centre(verb)
+	assert_eq(verb.press(false), CookingVerbs.HIT, "a click")
+	assert_eq(verb.press(true), CookingVerbs.HIT, "SPACE")
+
+
+func test_a_tap_is_done_after_its_presses_and_scores_their_hit_share() -> void:
+	var verb := _tap(2)
+	verb.press(true)
+	assert_false(verb.is_done())
+	assert_almost_eq(verb.progress(), 0.5, 0.0001, "the gesture bar reads presses made")
+	_to_centre(verb)
+	verb.press(true)
+	assert_true(verb.is_done())
+	assert_almost_eq(verb.quality(), 0.5, 0.0001, "one of two landed")
+	assert_eq(verb.press(true), CookingVerbs.NONE, "a done step takes no more")
+
+
+func test_a_tap_ignores_releases_and_motion() -> void:
+	var verb := _tap()
+	assert_eq(verb.release(true), CookingVerbs.NONE)
+	assert_eq(verb.move(CENTER), CookingVerbs.NONE)
+	assert_almost_eq(verb.progress(), 0.0, 0.0001)
+
+
+func test_a_tap_reads_its_beat_with_the_shipped_window() -> void:
+	var verb := _tap()
+	assert_not_null(verb.beat(), "the bot and the props read the live beat")
+	verb.tick(0.6 / SPEED)
+	assert_eq(verb.press(true), CookingVerbs.HIT, "0.1 off centre, inside a 0.3 window")
+	var narrow := CookingVerbs.for_step({"verb": "tap", "presses": 1}, SPEED, 0.15, CENTER)
+	narrow.tick(0.6 / SPEED)
+	assert_eq(narrow.press(true), CookingVerbs.MISS, "outside a 0.15 window")
+
+
+# --- hold ---------------------------------------------------------------------
+
+
+func _hold() -> CookingVerbs.Verb:
+	return CookingVerbs.for_step({"verb": "hold", "fill": 0.5, "band": 0.75}, SPEED, WIDTH, CENTER)
+
+
+func test_a_hold_fills_at_its_share_of_the_beat_speed_only_while_held() -> void:
+	var verb := _hold()
+	verb.tick(1.0)
+	assert_almost_eq(verb.meter().value, 0.0, 0.0001, "nothing fills before the press")
+	verb.press(true)
+	verb.tick(1.0)
+	assert_almost_eq(verb.meter().value, SPEED * 0.5, 0.0001)
+	assert_almost_eq(verb.progress(), verb.meter().value, 0.0001)
+
+
+func test_a_hold_let_go_in_its_band_is_clean() -> void:
+	var verb := _hold()
+	assert_eq(verb.press(true), CookingVerbs.NONE, "a press starts the gesture, it grades nothing")
+	verb.tick(0.75 / (SPEED * 0.5))
+	assert_eq(verb.release(true), CookingVerbs.HIT)
+	assert_true(verb.is_done())
+	assert_eq(verb.quality(), 1.0)
+	assert_almost_eq(verb.band_center(), 0.75, 0.0001)
+
+
+func test_a_hold_let_go_outside_its_band_is_spoiled() -> void:
+	var verb := _hold()
+	verb.press(false)
+	verb.tick(0.2)
+	assert_eq(verb.release(false), CookingVerbs.MISS)
+	assert_true(verb.is_done())
+	assert_eq(verb.quality(), 0.0)
+
+
+func test_a_release_with_no_hold_is_ignored() -> void:
+	var verb := _hold()
+	assert_eq(verb.release(true), CookingVerbs.NONE)
+	assert_false(verb.is_done())
+
+
+# --- circle -------------------------------------------------------------------
+
+
+func _circle() -> CookingVerbs.Verb:
+	return CookingVerbs.for_step(
+			{"verb": "circle", "turns": 3.0, "band": 0.75}, SPEED, WIDTH, CENTER)
+
+
+## Circles CENTER `turns` times at a 40 px radius.
+func _turn(verb: CookingVerbs.Verb, turns: float) -> void:
+	var per_turn := 24
+	for i in roundi(turns * per_turn) + 1:
+		verb.move(CENTER + Vector2.RIGHT.rotated(TAU * i / per_turn) * 40.0)
+
+
+func test_a_circle_fills_by_turns_while_the_click_is_held() -> void:
+	var verb := _circle()
+	_turn(verb, 1.0)
+	assert_almost_eq(verb.meter().value, 0.0, 0.0001, "circling before the press does nothing")
+	verb.press(false)
+	_turn(verb, 1.5)
+	assert_almost_eq(verb.meter().value, 0.5, 0.0001, "the meter fills over three turns")
+
+
+func test_a_circle_takes_the_mouse_only() -> void:
+	var verb := _circle()
+	verb.press(true)
+	_turn(verb, 2.25)
+	assert_almost_eq(verb.meter().value, 0.0, 0.0001, "SPACE cannot stir a pot")
+	verb.press(false)
+	_turn(verb, 2.25)
+	assert_eq(verb.release(true), CookingVerbs.NONE, "nor let go of the spoon")
+	assert_eq(verb.release(false), CookingVerbs.HIT, "a stir let go at the shine")
+	assert_eq(verb.quality(), 1.0)
+
+
+func test_circling_inside_the_dead_zone_does_not_stir() -> void:
+	var verb := _circle()
+	verb.press(false)
+	for i in 100:
+		verb.move(CENTER + Vector2.RIGHT.rotated(TAU * i / 24.0) * 5.0)
+	assert_almost_eq(verb.meter().value, 0.0, 0.0001)
+
+
+func test_an_overworked_stir_is_spoiled() -> void:
+	var verb := _circle()
+	verb.press(false)
+	_turn(verb, 2.95)
+	assert_eq(verb.release(false), CookingVerbs.MISS)
+	assert_eq(verb.quality(), 0.0)
