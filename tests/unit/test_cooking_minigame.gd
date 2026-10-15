@@ -170,14 +170,15 @@ func test_a_missed_single_tap_spoils_at_any_energy() -> void:
 		assert_eq(_result(node).spoiled, 1, "energy %d" % energy)
 
 
-## The window narrows when tired: a press a tenth of the beat's travel off
-## centre lands for a fresh dog (0.3 wide) and misses for a wrecked one (0.15).
+## The window narrows when tired: a press off centre by halfway between the
+## two half-windows lands for a fresh dog and misses for a wrecked one.
 func test_the_beat_window_narrows_for_a_wrecked_dog() -> void:
+	var offset := (cfg.cook_window_base + cfg.cook_window_min) / 4.0
 	var spoiled := {}
 	for energy in [FRESH, WRECKED]:
 		var node := _pan(energy)
 		_tap_step(node)
-		assert_true(_tap(node, true, 0.1), "the single tap ends its step")
+		assert_true(_tap(node, true, offset), "the single tap ends its step")
 		_stir(node, CLEAN_STIR_TURNS)
 		_hold(node, _clean_hold_seconds())
 		spoiled[energy] = _result(node).spoiled
@@ -279,7 +280,7 @@ func test_any_recipe_cooks_without_scene_code() -> void:
 	assert_eq(node.get_node("%TapRow").get_child_count(), 3, "one piece of art per press")
 	for i in 3:
 		_tap(node, true)
-	_hold(node, 0.5)  # fills 0.6 at the beat speed, inside the band at 0.5
+	_hold(node, 0.5 / cfg.cook_beat_speed)  # fills at the beat speed to the band's centre
 	assert_signal_emit_count(node, "finished", 1)
 	assert_eq(_result(node), {"score": 1.0, "skipped": false, "failed": false, "spoiled": 0})
 
