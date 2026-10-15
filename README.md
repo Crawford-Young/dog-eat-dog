@@ -28,7 +28,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 
 Override the Godot binary with the `GODOT` env var.
 
-`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days and final rank and savings. `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
+`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat and savings, and every season end (a count by outcome and a log). `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
 
 ## Losing a Game
 
@@ -47,7 +47,7 @@ Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a lit
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
 
-The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's rank. The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
+The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
 
 ## Web Export
 
@@ -75,7 +75,9 @@ The morning is meant to be a mad dash you can just barely make. A clean, fast on
 
 The clock's colour is the warning: **calm → amber → red** as 8:00 closes in, so arriving late always begins from a visibly red clock. But red is a telegraph, not a promise — the traffic on any given morning is rolled fresh when the commute starts, and a bad roll can show you the red with nothing left to do about it. Some mornings you are late just because. Skipping a chore does not buy time back either: it costs a flat time penalty on top of its stat penalty, so ducking out is never a shortcut. However late the dog is, it is cashed out at the end of the commute — the dog slinks in and its reputation takes a capped debit. Get in with two minutes or more to spare and you were in before the boss, a small reputation bump.
 
-**Reputation** is the one job stat. Morning work, lunch and afternoon work each pull it toward how that game went (afternoon and morning work count most, lunch a little), and the latest days count most, so a bad week is forgotten in about three good days. The rank ladder reads it.
+**Reputation** is the one job stat. Morning work, lunch and afternoon work each pull it toward how that game went (afternoon and morning work count most, lunch a little), and the latest days count most, so a bad week is forgotten in about three good days.
+
+**The league.** Each role is a league table: the dog against its coworkers, ranked by reputation. The mailroom seats 8 and settles every evening, junior seats 6 over a 2-day season, associate 4 over 3. The coworkers post a day of their own every day, so standing still is falling behind. At a season's end the top seats go up a role (2 from the mailroom, 1 from junior) and keep their reputation against a tougher table; the bottom 2 go down a role, except in the mailroom, where it means a performance improvement plan talked through the next morning and nothing more. Everyone in between gets a longer title and no raise. Above the mailroom, a dog in the bottom 2 on the morning of a season's last day gets a "per my last email" warning. A sick day counts as a league day: the dog posts nothing while the coworkers post theirs. The season's news lands as a stamp right after afternoon work, and the day summary lists the whole table, ranks only, between its promotion and relegation lines.
 
 ## The Evening Clock
 
@@ -105,7 +107,7 @@ Late nights go on a sleep ledger. A bedtime that leaves less than a full night a
 | Sleep | No input needed — the line shows whole and moves on by itself; click or `Space` moves on sooner. Bedtime is the evening clock's reading at log-off, with the night's ledger line |
 | Coffee cart | A breather: an untimed card. Coffee ($5) sharpens morning work, then crashes; a snack ($3) sharpens afternoon work, no crash; both is $8; water is free, and the money you keep is the score. Whatever you can't pay for is greyed out |
 | Retire offer | Choice card, first thing in the morning once savings hit the target — retire ends the run |
-| Warning / rank news / late arrival | No input needed — a stamp mid-screen, held for its reading time; click or `Space` moves on sooner (the warning lands before work, rank news right after afternoon work, a late arrival when you park past 8:00) |
+| Warning / rank news / late arrival | No input needed — a stamp mid-screen, held for its reading time; click or `Space` moves on sooner (the warning lands before work, a season's news right after afternoon work or a sick day's beat, a late arrival when you park past 8:00) |
 | Sick day | Mash `Space` to burrow into the blanket, then its line reads like the sleep line — a sick morning replaces the whole day |
 
 ## Docs

@@ -92,25 +92,25 @@ show_percentage = false
 [node name="Summary" type="Panel" parent="."]
 unique_name_in_owner = true
 anchor_left = 0.3
-anchor_top = 0.25
+anchor_top = 0.05
 anchor_right = 0.7
-anchor_bottom = 0.75
+anchor_bottom = 0.95
 visible = false
 
 [node name="SummaryLabel" type="Label" parent="Summary"]
 unique_name_in_owner = true
 anchor_left = 0.1
-anchor_top = 0.15
+anchor_top = 0.04
 anchor_right = 0.9
-anchor_bottom = 0.6
+anchor_bottom = 0.86
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="NextDayButton" type="Button" parent="Summary"]
 anchor_left = 0.3
-anchor_top = 0.7
+anchor_top = 0.88
 anchor_right = 0.7
-anchor_bottom = 0.85
+anchor_bottom = 0.96
 text = "next day"
 
 [node name="Ending" type="Panel" parent="."]

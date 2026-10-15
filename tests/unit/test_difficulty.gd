@@ -138,7 +138,7 @@ func test_a_higher_rank_gets_a_shorter_email_window() -> void:
 
 func test_the_shipped_triage_tightens_with_rank() -> void:
 	var table := cfg.triage_email_windows
-	assert_eq(table.size(), RankLadder.RANK_NAMES.size(), "one window per rank")
+	assert_eq(table.size(), League.ROLES.size(), "one window per rank")
 	for i in range(1, table.size()):
 		assert_lt(table[i], table[i - 1])
 
@@ -231,7 +231,7 @@ func test_a_higher_rank_gets_a_shorter_word_window() -> void:
 
 func test_the_shipped_burst_tightens_with_rank() -> void:
 	var table := cfg.burst_word_windows
-	assert_eq(table.size(), RankLadder.RANK_NAMES.size(), "one allowance per rank")
+	assert_eq(table.size(), League.ROLES.size(), "one allowance per rank")
 	for i in range(1, table.size()):
 		assert_lt(table[i], table[i - 1])
 

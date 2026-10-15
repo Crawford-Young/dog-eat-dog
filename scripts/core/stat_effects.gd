@@ -140,10 +140,8 @@ static func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 	# below the pre-day balance.
 	state.wallet.credit(pay)
 	var cost := state.wallet.drain(cfg.daily_living_cost)
-	# QA ruling (issue #10 / finding 1): rank news reads as morning-in-bed
-	# news if it waits for the day-end summary — the ladder evaluates
-	# right after work_pm (game.gd), same day, at the office. A sick day has
-	# no work_pm slot in its schedule (DaySchedule.build), so "sick days
-	# never evaluate the ladder" holds by construction, not as a special case.
+	# The league is not closed here: game.gd closes the league day after
+	# work_pm or the sick beat (LEAGUE_CLOSE_SLOTS), so its news lands that
+	# moment, not in the day-end summary (QA ruling, issue #10 / finding 1).
 	var normal_events: Array[String] = []
 	return {"pay": pay, "cost": cost, "events": normal_events}

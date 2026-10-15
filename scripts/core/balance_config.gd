@@ -122,9 +122,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var reputation_weight_work_am: float = 0.3
 @export var reputation_weight_lunch: float = 0.1
 @export var reputation_weight_work_pm: float = 0.3
-@export var promote_threshold: float = 0.7
-@export var promote_sustain_days: int = 3
-@export var demote_threshold: float = 0.25
+## The league (#19): the dog's coworkers, one table per role (League.ROLES).
+## Each coworker's skill is seeded at the role's base, give or take the
+## spread, so each role up is a tougher table and a promotion lands near its
+## bottom (ruling 2026-10-15). Each day a coworker posts their skill, give or
+## take the drift, and rolls toward it by reputation_day_weight(). First
+## values, set for the ride.
+@export var league_skill_base: Array[float] = [0.5, 0.65, 0.8]
+@export var league_skill_spread: float = 0.15
+@export var league_day_drift: float = 0.15
 ## The coffee cart is a shop (#18): coffee lifts work AM coffee_buff_tiers
 ## clarity tiers and crashes coffee_crash_drain after it; a snack lifts work PM
 ## snack_buff_tiers with no crash (user ruling 2026-10-14). "Both" is the two
@@ -377,6 +383,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## from this; nothing stores it.
 func morning_budget() -> float:
 	return maxf(work_start_minutes - morning_start_minutes, 0.0)
+
+
+## How far one whole work day rolls reputation toward the day's scores, derived
+## from the three slot weights: the share a work day does not keep. A coworker
+## rolls by it, so both sides of the league share one recency.
+func reputation_day_weight() -> float:
+	return 1.0 - (1.0 - reputation_weight_work_am) * (1.0 - reputation_weight_lunch) \
+			* (1.0 - reputation_weight_work_pm)
 
 
 ## The reading-time params every text beat takes (TextBeat).

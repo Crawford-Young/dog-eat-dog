@@ -76,9 +76,13 @@ static func markdown(t: Dictionary) -> String:
 	lines.append("- retirement: %s" % (
 		"day %d" % t.retired_day if t.retired_day > 0 else "not reached in %d" % t.days
 	))
-	lines.append("- final: day %d, rank %s, savings %d / %d" % [
-		t.final_day, t.final_rank, t.final_savings, t.retirement_target,
+	var standing: String = t.get("final_standing", "")
+	lines.append("- final: day %d, rank %s%s, savings %d / %d" % [
+		t.final_day, t.final_rank, "" if standing == "" else " " + standing,
+		t.final_savings, t.retirement_target,
 	])
+	lines.append("- season ends: %s" % _season_counts(t.get("seasons", [])))
+	lines.append("- season log: %s" % _season_log(t.get("seasons", [])))
 	lines.append("- chores skipped: %s" % _skips_text(t.skips))
 	lines.append("- free-time games played: %d" % t.freetime_games)
 	lines.append("- simulated: %d frames (%.1f s)" % [t.frames, t.frames / 60.0])
@@ -130,6 +134,28 @@ static func _bands_text(bands: Dictionary) -> String:
 	var parts: Array[String] = []
 	for band in BalanceConfig.BANDS:
 		parts.append("%s %d" % [band, bands.get(band, 0)])
+	return ", ".join(parts)
+
+
+## How many seasons ended, and how: up, down, a PIP at the floor, a title.
+static func _season_counts(seasons: Array) -> String:
+	var counts := {"promoted": 0, "relegated": 0, "pip": 0, "title_inflation": 0}
+	for season in seasons:
+		counts[season.event] = counts.get(season.event, 0) + 1
+	return "%d (promoted %d, relegated %d, pip %d, title %d)" % [
+		seasons.size(), counts.promoted, counts.relegated, counts.pip, counts.title_inflation,
+	]
+
+
+## Every season end in run order: "d3 junior #6/6 relegated".
+static func _season_log(seasons: Array) -> String:
+	if seasons.is_empty():
+		return "none"
+	var parts: Array[String] = []
+	for season in seasons:
+		parts.append("d%d %s #%d/%d %s" % [
+			season.day, season.role, season.seat, season.of, season.event,
+		])
 	return ", ".join(parts)
 
 

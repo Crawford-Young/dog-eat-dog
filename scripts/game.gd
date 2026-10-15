@@ -1,9 +1,10 @@
 extends Control
 
 ## Game flow: build the morning's schedule, host one minigame at a time, close
-## the day (pay, rank ladder), show a summary, loop. Energy is shown ONLY as the
-## dog's state text — never a number (spec rule). Money is fine to show: the
-## poster line, top-right, is the retirement counter and the run's score.
+## the league day and then the day (pay), show a summary, loop. Energy is shown
+## ONLY as the dog's state text — never a number (spec rule). Money is fine to
+## show: the poster line, top-right, is the retirement counter and the run's
+## score.
 ## Each game ends on a HIT/MISS/SKIP stamp that holds the next slot back, and
 ## the day's verdicts line up as a strip under the day label (issue #17). The
 ## office's news (the warning, rank news, a late arrival) is a silent stamp on
@@ -53,14 +54,28 @@ const SLOT_LABELS := {
 	"warning": "the office",
 	"sick": "in bed",
 }
-const WARNING_COPY := "the cat calls you in. \"you seem tired lately. we just want you at your best.\" the door clicks shut very softly."
+## The warning slot's two talks (#19): the mailroom's PIP, which never fires,
+## and above it the telegraph on the morning of a season's last day.
+const PIP_COPY := "per my last email: the cat walks you through your performance improvement plan. \"this is not a firing. this is a journey.\" there is a binder."
+const REVIEW_COPY := "per my last email: the review period closes today. you are currently in the bottom two. no pressure. circling back at five."
+## A season's end as the office's news (the role or the title fills the %s),
+## and the sick day's summary line.
 const EVENT_COPY := {
-	"promoted": "new desk. same dog, better title.",
-	"demoted": "they moved your things down a floor. gently.",
-	"warned": "the cat glanced at your screen today. twice.",
-	"warning_cleared": "the cat nods at you in the hallway. crisis averted.",
+	"promoted": "per my last email: please welcome our newest %s. your old desk has already been reassigned.",
+	"relegated": "per my last email: effective immediately, you will be supporting the %s team. from a lower floor.",
+	"pip": "per my last email: you have been placed on a performance improvement plan. this is a growth opportunity.",
+	"title_inflation": "per my last email: your title is now %s. compensation is unchanged. congratulations.",
 	"sick_no_pay": "no pay today. the blanket understood.",
 }
+## The league's glyphs (#19). ▲ ▼ ─ draw in neither bundled font (tofu on the
+## web), so the moves and the zone lines are plain text until a pick lands
+## here: the seats moved since the last close, and a zone's divider.
+const SEAT_UP := "+%d"
+const SEAT_DOWN := "-%d"
+const ZONE_LINE := "—— %s ——"
+## The slots that close a league day: the afternoon's work, or the sick beat,
+## since a sick day counts and posts nothing (ruling 2026-10-15).
+const LEAGUE_CLOSE_SLOTS := ["work_pm", "sick"]
 const SENIOR_TEASE := "word is, senior roles go to dogs the office knows. maybe eat lunch with people more."
 ## Telegraphed a night early so a sick morning is never a surprise.
 const WOBBLE_COPY := "the dog can barely lift its head. tomorrow might not happen."
@@ -174,6 +189,7 @@ func _ready() -> void:
 	_bed_minute = float(cfg.bed_mid_line_minutes)
 	if probes == null and ProbeLog.should_write(cfg.probes_enabled, DisplayServer.get_name()):
 		probes = ProbeLog.new(ProbeLog.new_run_id())
+	_seat_league()
 	schedule.set_slots(DaySchedule.build(state, cfg))
 	if start_from_slot != "":
 		while schedule.current() != start_from_slot and schedule.advance():
@@ -296,13 +312,13 @@ func _start_slot() -> void:
 	_clock_label.visible = _clock_running
 	_day_label.text = "day %d — %s" % [state.day, SLOT_LABELS[slot]]
 	_dog_label.text = "dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)]
-	_rank_label.text = RankLadder.RANK_NAMES[state.rank]
+	_update_rank_label()
 	_update_score()
 	if slot == "warning":
 		# Every slot draws one RNG, used or not, so the stream never depends
 		# on which slots host a scene.
 		rng.next_rng()
-		_stamp_news(WARNING_COPY)
+		_stamp_news(_warning_copy())
 		return
 	var node := _mount(slot)
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
@@ -313,6 +329,38 @@ func _start_slot() -> void:
 
 func _update_score() -> void:
 	_poster_label.text = "🦴 %d / %d to retire" % [state.wallet.savings, cfg.retirement_target]
+
+
+## Seats `state` in its role's league, on the run's own league stream, so the
+## coworkers follow the seed and move no slot's rolls.
+func _seat_league() -> void:
+	state.league.start(state.rank, state.reputation, cfg, rng.derived("league"))
+
+
+## "senior mailroom · #3 of 8 +2": the title, the seat as of the last close,
+## and the seats it moved there.
+func _update_rank_label() -> void:
+	var league := state.league
+	var standing := "%s · #%d of %d" % [
+		League.title(league.role, league.title_words), league.seat, league.seats(),
+	]
+	var move := _move_text(league.moved)
+	_rank_label.text = standing if move == "" else "%s %s" % [standing, move]
+
+
+## Seats moved as text, "" for none.
+func _move_text(moved: int) -> String:
+	if moved > 0:
+		return SEAT_UP % moved
+	if moved < 0:
+		return SEAT_DOWN % -moved
+	return ""
+
+
+## The warning slot's talk: the PIP at the mailroom floor, the review
+## telegraph above it.
+func _warning_copy() -> String:
+	return PIP_COPY if state.rank == 0 else REVIEW_COPY
 
 
 ## Instantiates `scene_key`'s scene into the host and makes it the hosted game.
@@ -589,13 +637,14 @@ func _continue_day(slot: String, result: Dictionary) -> void:
 	if slot == "dinner" and result.get("choice") == "cook":
 		_show_cooking()
 		return
-	if slot == "work_pm":
+	if slot in LEAGUE_CLOSE_SLOTS:
 		# QA ruling (issue #10 / finding 1): rank news lands right after
 		# afternoon work, same day, at the office — not as morning-in-bed news
-		# in the close-of-day summary.
-		var rank_events := RankLadder.evaluate(state, cfg)
-		if not rank_events.is_empty():
-			_show_rank_news(rank_events)
+		# in the close-of-day summary. A sick day's lands after its beat.
+		var news := _league_news(state.league.close_day(state, cfg))
+		_update_rank_label()
+		if news != "":
+			_show_rank_news(news, slot)
 			return
 	_advance()
 
@@ -609,17 +658,29 @@ func _advance() -> void:
 
 
 ## A news stamp OUTSIDE the normal slot schedule: schedule.advance() runs only
-## once it lets go, so schedule.current() stays "work_pm" while it's up. One
-## stamp even with multiple events: every matching EVENT_COPY line is joined.
-func _show_rank_news(rank_events: Array[String]) -> void:
-	_day_label.text = "day %d — the office" % state.day
-	var lines: Array[String] = []
-	for event in rank_events:
-		if EVENT_COPY.has(event):
-			lines.append(EVENT_COPY[event])
-	if rank_events.has("promoted") and state.rank == RankLadder.MAX_RANK:
-		lines.append(SENIOR_TEASE)
-	_stamp_news("\n".join(lines))
+## once it lets go, so schedule.current() stays `slot` while it's up. After
+## work it lands at the office; after a sick beat, in bed.
+func _show_rank_news(news: String, slot: String) -> void:
+	if slot == "work_pm":
+		_day_label.text = "day %d — the office" % state.day
+	_stamp_news(news)
+
+
+## A league close's season end as the office's news, "" when it settled
+## nothing. The close has already moved the dog, so state names the new role.
+func _league_news(close: Dictionary) -> String:
+	if close.events.is_empty():
+		return ""
+	var event: String = close.events[0]
+	match event:
+		"promoted", "relegated":
+			var moved_to: String = EVENT_COPY[event] % League.role_name(state.rank)
+			if event == "promoted" and state.rank == League.ROLES.size() - 1:
+				return "%s\n%s" % [moved_to, SENIOR_TEASE]
+			return moved_to
+		"title_inflation":
+			return EVENT_COPY[event] % League.title(state.rank, state.league.title_words)
+	return EVENT_COPY[event]
 
 
 ## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
@@ -649,9 +710,10 @@ func _show_late_stamp() -> void:
 
 
 ## Closes the day exactly once — close_day pays the salary and drains living
-## costs, so it must never be called twice for one day. Rank news (promotion/
-## demotion/warning) is not handled here — it's a same-day office stamp fired
-## right after work_pm (_show_rank_news), before this gets called.
+## costs, so it must never be called twice for one day. Rank news (a season's
+## end) is not handled here — it's a same-day stamp fired when the league day
+## closes (_show_rank_news), before this gets called. The summary shows the
+## table that close left, never its news.
 func _show_summary() -> void:
 	_clock_running = false
 	var report := StatEffects.close_day(state, cfg)
@@ -663,7 +725,9 @@ func _show_summary() -> void:
 	else:
 		lines.append("paid %d bone-bucks" % report.pay)
 	lines.append("rent and kibble took %d" % report.cost)
-	lines.append("work felt: %s" % _reputation_word())
+	var close := state.league.last_close
+	if not close.is_empty() and close.run_day == state.day:
+		lines.append_array(_table_lines(close))
 	lines.append("dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)])
 	if not state.showered_today and not state.sick_today:
 		lines.append(STINK_COPY)
@@ -702,20 +766,33 @@ func _show_ending() -> void:
 	_ending_typer.play(
 		"the poster comes off the wall.\n%d days. %s, retired.\nthe old dog naps in the sun." % [
 			state.day,
-			RankLadder.RANK_NAMES[state.rank],
+			League.title(state.rank, state.league.title_words),
 		],
 		cfg.typewriter_chars_per_sec,
 	)
 
 
-func _reputation_word() -> String:
-	if state.reputation >= 0.75:
-		return "genuinely great"
-	if state.reputation >= 0.5:
-		return "solid"
-	if state.reputation >= 0.3:
-		return "shaky"
-	return "like a fog"
+## The league table a close left, as the summary prints it (ruling
+## 2026-10-15): the role (and the season's day, when it runs longer than one),
+## then every seat, best first, with no reputation number. The zones are
+## divider lines, and the dog's row carries the seats it moved.
+func _table_lines(close: Dictionary) -> Array[String]:
+	var spec: Dictionary = League.ROLES[close.role]
+	var header := League.role_name(close.role).to_upper()
+	if close.days > 1:
+		header += " · day %d of %d" % [close.day, close.days]
+	var lines: Array[String] = [header]
+	var rows: Array = close.rows
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		var line := "%2d. %s" % [i + 1, row.name]
+		var move := _move_text(close.moved) if row.you else ""
+		lines.append(line if move == "" else "%s   %s" % [line, move])
+		if i + 1 == spec.promote:
+			lines.append(ZONE_LINE % "promotion")
+		if i + 1 == rows.size() - spec.relegate:
+			lines.append(ZONE_LINE % "relegation")
+	return lines
 
 
 func _on_next_day_pressed() -> void:
@@ -729,6 +806,7 @@ func _on_restart_pressed() -> void:
 	_ending_typer.skip()
 	_ending_label.text = ""
 	state = GameState.new()
+	_seat_league()
 	if probes != null:
 		probes.run_id = ProbeLog.new_run_id()
 	_ending.visible = false

@@ -14,9 +14,13 @@ var ledger := SleepLedger.new()
 ## threading cfg through every caller would put a resource in every minigame's
 ## reach. Nothing else may write it.
 var energy_ceiling: float = 100.0
+## The role, League.ROLES' index; only the league moves it.
 var rank: int = 0
+## Tomorrow morning's office talk: a PIP, or the relegation telegraph.
 var warning: bool = false
-var promote_streak: int = 0
+## The dog's standing among its coworkers. game.gd starts it on the run's own
+## league stream, so it is unseated until then.
+var league := League.new()
 var coffee_today: bool = false
 var snack_today: bool = false
 var sick_today: bool = false
