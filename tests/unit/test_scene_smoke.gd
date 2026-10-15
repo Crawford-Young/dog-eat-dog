@@ -219,6 +219,19 @@ func test_breakfast_survives_all_three_beats() -> void:
 	assert_signal_emitted(node, "finished")
 
 
+## The beat beat() hands out is the one a press is judged on, and each press
+## brings the next: the autoplay bot times its SPACE off it.
+func test_breakfast_hands_out_the_beat_it_judges() -> void:
+	var node: Minigame = load("res://scenes/minigames/breakfast.tscn").instantiate()
+	add_child_autofree(node)
+	node.setup({"window": 0.3, "speed": 1.6, "beats": 3})
+	var first: BeatTimer = node.beat()
+	first.position = 0.5
+	node._press()
+	assert_eq(node.probe_detail().offsets, [0.0], "the press read that beat dead centre")
+	assert_ne(node.beat(), first, "the press brought the next beat")
+
+
 ## Each beat starts the marker at a phase drawn from the game's own rng, not
 ## always at the left end: a fixed start made the first centre crossing land on
 ## the same instant every time, so a ramp that moved it past a reaction time

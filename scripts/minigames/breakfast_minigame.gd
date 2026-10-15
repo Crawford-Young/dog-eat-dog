@@ -49,7 +49,8 @@ func _art_folder() -> String:
 	return "breakfast"
 
 
-## The live beat, by contract the only way outside code reaches it.
+## The live beat, by contract the only way outside code reaches it. The
+## autoplay bot times its press off a copy() of it.
 func beat() -> BeatTimer:
 	return _beat
 

@@ -41,5 +41,14 @@ func tick(delta: float) -> void:
 			_dir = 1.0
 
 
+## A twin in the same state (speed, window, position, direction), for a caller
+## that simulates ahead without moving this beat.
+func copy() -> BeatTimer:
+	var twin := BeatTimer.new(_speed, _window)
+	twin.position = position
+	twin._dir = _dir
+	return twin
+
+
 func press() -> bool:
 	return absf(position - 0.5) <= _window / 2.0
