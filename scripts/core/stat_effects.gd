@@ -134,7 +134,7 @@ static func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 		var cost := state.wallet.drain(cfg.daily_living_cost)
 		var sick_events: Array[String] = ["sick_no_pay"]
 		return {"pay": 0, "cost": cost, "events": sick_events}
-	var pay: int = cfg.salaries[state.rank]
+	var pay := League.pay(state.rank, state.league.title_words, cfg)
 	# Pay lands FIRST, then the drain — the day's paycheque covers its own
 	# living cost, so a working day nets exactly the margin, never a dip
 	# below the pre-day balance.

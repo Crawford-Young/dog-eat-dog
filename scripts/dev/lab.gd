@@ -193,7 +193,7 @@ func _preset_state(preset: String) -> GameState:
 			# single paid day still crosses it -> retire_offer appears at the
 			# next morning's build.
 			state.wallet.savings = cfg.retirement_target \
-					- (cfg.salaries[state.rank] - cfg.daily_living_cost)
+					- (League.pay(state.rank, state.league.title_words, cfg) - cfg.daily_living_cost)
 		"on_warning":
 			# The review telegraph, the one warning left (the mailroom is the
 			# floor): a junior in the bottom two on the season's last day.

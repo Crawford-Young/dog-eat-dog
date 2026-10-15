@@ -16,8 +16,10 @@ func bind(target: Control) -> void:
 	_target = target
 
 
-func play(text: String, chars_per_sec: float = Typewriter.DEFAULT_CHARS_PER_SEC) -> void:
-	_writer = Typewriter.new(text, chars_per_sec)
+## `shown` leading characters show whole at once (Typewriter).
+func play(text: String, chars_per_sec: float = Typewriter.DEFAULT_CHARS_PER_SEC,
+		shown := 0) -> void:
+	_writer = Typewriter.new(text, chars_per_sec, shown)
 	_emitted = false
 	_render()
 

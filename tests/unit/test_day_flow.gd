@@ -55,7 +55,8 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 
 ## A walk scores every game 1.0, which tops a one-day mailroom season and pays
 ## the junior salary at that close; coworkers who post a perfect day keep the
-## dog in the mailroom, for tests of the day's pay.
+## dog in the mailroom, last on the tie, so its close makes it senior mailroom
+## and the day pays that rung (evening ride ruling 2026-10-15).
 func _mailroom_main() -> Control:
 	var main := _fresh_main()
 	_seat_coworkers(main, 1.0)
@@ -149,12 +150,15 @@ func test_a_full_day_pays_the_days_salary() -> void:
 	# living cost.
 	var main := _mailroom_main()
 	_walk(main)
+	assert_eq(main.state.league.title_words, 1, "precondition: senior mailroom")
+	var pay := League.pay(0, 1, main.cfg)
+	assert_gt(pay, main.cfg.salaries[0], "the title's raise")
 	assert_eq(
 		main.state.wallet.savings,
-		main.cfg.salaries[0] - main.cfg.daily_living_cost,
-		"the mailroom salary, minus the day's living cost, lands at close",
+		pay - main.cfg.daily_living_cost,
+		"the senior mailroom pay, minus the day's living cost, lands at close",
 	)
-	assert_string_contains(_summary_text(main), "paid %d bone-bucks" % main.cfg.salaries[0])
+	assert_string_contains(_summary_text(main), "paid %d bone-bucks" % pay)
 	assert_string_contains(
 		_summary_text(main), "rent and kibble took %d" % main.cfg.daily_living_cost
 	)
@@ -166,7 +170,7 @@ func test_the_poster_scores_savings_against_the_retirement_target() -> void:
 	var poster: Label = main.get_node("%PosterLabel")
 	assert_eq(poster.text, "🦴 0 / %d to retire" % main.cfg.retirement_target)
 	_walk(main)
-	var banked: int = main.cfg.salaries[0] - main.cfg.daily_living_cost
+	var banked: int = League.pay(0, 1, main.cfg) - main.cfg.daily_living_cost
 	assert_eq(
 		poster.text,
 		"🦴 %d / %d to retire" % [banked, main.cfg.retirement_target],
@@ -316,7 +320,7 @@ func test_staying_one_more_day_keeps_the_day_running() -> void:
 	assert_true((main.get_node("%Summary") as Panel).visible, "the day finishes as normal")
 	assert_eq(
 		main.state.wallet.savings,
-		main.cfg.retirement_target + (main.cfg.salaries[0] - main.cfg.daily_living_cost),
+		main.cfg.retirement_target + (League.pay(0, 1, main.cfg) - main.cfg.daily_living_cost),
 		"one more day is one more paycheque, minus that day's living cost",
 	)
 
@@ -1715,7 +1719,7 @@ func test_the_summary_shows_the_whole_table_with_its_zones() -> void:
 func test_the_summary_table_puts_the_zone_lines_between_the_right_seats() -> void:
 	var main := _fresh_main()
 	var lines: Array[String] = main._table_lines({
-		"role": 1, "day": 1, "days": 2, "seat": 3, "moved": 2,
+		"role": 1, "title_words": 0, "day": 1, "days": 2, "seat": 3, "moved": 2,
 		"rows": [
 			{"name": "Biscuit", "you": false}, {"name": "Pepper", "you": false},
 			{"name": "YOU", "you": true}, {"name": "Nugget", "you": false},
@@ -1738,7 +1742,7 @@ func test_the_summary_table_puts_the_zone_lines_between_the_right_seats() -> voi
 func test_the_top_role_draws_no_promotion_line() -> void:
 	var main := _fresh_main()
 	var lines: Array[String] = main._table_lines({
-		"role": 2, "day": 3, "days": 3, "seat": 1, "moved": 0,
+		"role": 2, "title_words": 0, "day": 3, "days": 3, "seat": 1, "moved": 0,
 		"rows": [
 			{"name": "YOU", "you": true}, {"name": "Biscuit", "you": false},
 			{"name": "Pepper", "you": false}, {"name": "Gus", "you": false},
@@ -1752,7 +1756,7 @@ func test_the_top_role_draws_no_promotion_line() -> void:
 ## "per my last email" stamp copy).
 func test_the_league_news_reads_per_my_last_email() -> void:
 	var main := _fresh_main()
-	for event in ["promoted", "relegated", "title_inflation"]:
+	for event in ["promoted", "relegated", "title_inflation", "title_stripped"]:
 		assert_string_starts_with(main.EVENT_COPY[event], "per my last email", event)
 	assert_string_starts_with(main.REVIEW_COPY, "per my last email")
 
@@ -1773,6 +1777,9 @@ func test_the_news_names_the_role_or_the_title_the_close_left() -> void:
 	main.state.league.title_words = 2
 	assert_eq(main._league_news({"events": ["title_inflation"]}),
 			main.EVENT_COPY["title_inflation"] % "lead senior mailroom")
+	main.state.league.title_words = 1
+	assert_eq(main._league_news({"events": ["title_stripped"]}),
+			main.EVENT_COPY["title_stripped"] % "senior mailroom")
 	assert_eq(main._league_news({"events": []}), "", "a day that settled nothing is no news")
 
 
@@ -1908,7 +1915,7 @@ func test_the_mailroom_table_draws_only_its_promotion_line() -> void:
 		rows.append({"name": name, "you": false})
 	rows.append({"name": "YOU", "you": true})
 	var lines: Array[String] = main._table_lines({
-		"role": 0, "day": 1, "days": 1, "seat": 8, "moved": -1, "rows": rows,
+		"role": 0, "title_words": 0, "day": 1, "days": 1, "seat": 8, "moved": -1, "rows": rows,
 	})
 	assert_eq(lines, [
 		"MAILROOM",
@@ -1927,7 +1934,7 @@ func test_the_mailroom_table_draws_only_its_promotion_line() -> void:
 func test_the_associate_table_draws_only_its_relegation_line() -> void:
 	var main := _fresh_main()
 	var lines: Array[String] = main._table_lines({
-		"role": 2, "day": 2, "days": 3, "seat": 2, "moved": 0,
+		"role": 2, "title_words": 0, "day": 2, "days": 3, "seat": 2, "moved": 0,
 		"rows": [
 			{"name": "Biscuit", "you": false}, {"name": "YOU", "you": true},
 			{"name": "Pepper", "you": false}, {"name": "Gus", "you": false},
@@ -1941,3 +1948,64 @@ func test_the_associate_table_draws_only_its_relegation_line() -> void:
 		" 3. Pepper",
 		" 4. Gus",
 	] as Array[String])
+
+
+# --- title rungs (#19 step 7) ---------------------------------------------------
+
+
+## Evening ride ruling 2026-10-15: a title word is a promotion with a raise, so
+## the news announces it; "compensation is unchanged" is no longer true.
+func test_the_title_news_announces_the_raise_and_the_strip_takes_it_back() -> void:
+	var main := _fresh_main()
+	assert_false(main.EVENT_COPY["title_inflation"].contains("unchanged"))
+	assert_string_contains(main.EVENT_COPY["title_inflation"], "raise")
+	assert_string_contains(main.EVENT_COPY["title_stripped"], "raise")
+
+
+## A titled rung has a drop zone: the summary draws the table of the rung the
+## close was played on, headed with its title, and its relegation line.
+func test_a_titled_mailroom_table_draws_its_drop_zone() -> void:
+	var main := _fresh_main()
+	var rows: Array = []
+	for name in ["A", "B", "C", "D", "E", "F", "G"]:
+		rows.append({"name": name, "you": false})
+	rows.append({"name": "YOU", "you": true})
+	var lines: Array[String] = main._table_lines({
+		"role": 0, "title_words": 1, "day": 1, "days": 1, "seat": 8, "moved": 0, "rows": rows,
+	})
+	assert_eq(lines, [
+		"SENIOR MAILROOM",
+		" 1. A",
+		" 2. B",
+		main.ZONE_LINE % "promotion",
+		" 3. C",
+		" 4. D",
+		" 5. E",
+		" 6. F",
+		main.ZONE_LINE % "relegation",
+		" 7. G",
+		" 8. YOU",
+	] as Array[String])
+
+
+## The whole strip, through the day: senior mailroom's last seat stamps the
+## strip at the office, the HUD drops the word, the summary shows the table
+## the strip was played on, and the day pays the plain rung.
+func test_a_senior_mailroom_in_the_bottom_two_is_stripped_at_the_office() -> void:
+	var main := _reading(_fresh_main())
+	main.state.league.title_words = 1
+	_seat_coworkers(main, 0.9)
+	main.state.reputation = 0.1
+	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
+	assert_eq(main.state.league.last_close.events, ["title_stripped"])
+	assert_eq(_stamp(main).text, main.EVENT_COPY["title_stripped"] % "mailroom")
+	assert_string_starts_with(_rank_text(main), "mailroom · #8 of 8", "the word is gone")
+	_release_gag(main)
+	var host: Control = main.get_node("%MinigameHost")
+	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
+		_current_minigame(host).finished.emit(_result_for(slot, {}))
+		_finish_cooking_beat_if_pending(main, host)
+	var text := _summary_text(main)
+	assert_string_contains(text, "SENIOR MAILROOM\n", "the rung the season was played on")
+	assert_string_contains(text, main.ZONE_LINE % "relegation")
+	assert_string_contains(text, "paid %d bone-bucks" % main.cfg.salaries[0], "and its raise")

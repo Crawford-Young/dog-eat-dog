@@ -137,14 +137,17 @@ static func _bands_text(bands: Dictionary) -> String:
 	return ", ".join(parts)
 
 
-## How many seasons ended, and how: up, down, a title, or none (a mid-table
-## season under a capped title).
+## How many seasons ended, and how: up, down, a title, a title stripped, or
+## none (a mid-table season under a capped title).
 static func _season_counts(seasons: Array) -> String:
-	var counts := {"promoted": 0, "relegated": 0, "title_inflation": 0, "none": 0}
+	var counts := {
+		"promoted": 0, "relegated": 0, "title_inflation": 0, "title_stripped": 0, "none": 0,
+	}
 	for season in seasons:
 		counts[season.event] = counts.get(season.event, 0) + 1
-	return "%d (promoted %d, relegated %d, title %d, none %d)" % [
-		seasons.size(), counts.promoted, counts.relegated, counts.title_inflation, counts.none,
+	return "%d (promoted %d, relegated %d, title %d, stripped %d, none %d)" % [
+		seasons.size(), counts.promoted, counts.relegated, counts.title_inflation,
+		counts.title_stripped, counts.none,
 	]
 
 

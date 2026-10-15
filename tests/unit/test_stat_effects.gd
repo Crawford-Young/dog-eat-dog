@@ -437,6 +437,17 @@ func test_close_day_pays_rank_salary_and_drains_living_cost() -> void:
 	)
 
 
+## Evening ride ruling 2026-10-15: "every time you are promoted you get a
+## raise even within mailroom". The day pays the dog's rung, title words and all.
+func test_close_day_pays_the_titled_pay() -> void:
+	var s := GameState.new()
+	s.rank = 1
+	s.league.title_words = 2
+	var report := StatEffects.close_day(s, cfg)
+	assert_eq(report.pay, 103, "lead senior junior")
+	assert_eq(s.wallet.savings, 103 - cfg.daily_living_cost)
+
+
 func test_close_day_sick_no_pay_no_ladder() -> void:
 	var s := GameState.new()
 	s.sick_today = true
