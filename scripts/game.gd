@@ -54,16 +54,14 @@ const SLOT_LABELS := {
 	"warning": "the office",
 	"sick": "in bed",
 }
-## The warning slot's two talks (#19): the mailroom's PIP, which never fires,
-## and above it the telegraph on the morning of a season's last day.
-const PIP_COPY := "per my last email: the cat walks you through your performance improvement plan. \"this is not a firing. this is a journey.\" there is a binder."
+## The warning slot's talk (#19): the telegraph on the morning of a season's
+## last day, above the mailroom, which is the floor.
 const REVIEW_COPY := "per my last email: the review period closes today. you are currently in the bottom two. no pressure. circling back at five."
 ## A season's end as the office's news (the role or the title fills the %s),
 ## and the sick day's summary line.
 const EVENT_COPY := {
 	"promoted": "per my last email: please welcome our newest %s. your old desk has already been reassigned.",
 	"relegated": "per my last email: effective immediately, you will be supporting the %s team. from a lower floor.",
-	"pip": "per my last email: you have been placed on a performance improvement plan. this is a growth opportunity.",
 	"title_inflation": "per my last email: your title is now %s. compensation is unchanged. congratulations.",
 	"sick_no_pay": "no pay today. the blanket understood.",
 }
@@ -318,7 +316,7 @@ func _start_slot() -> void:
 		# Every slot draws one RNG, used or not, so the stream never depends
 		# on which slots host a scene.
 		rng.next_rng()
-		_stamp_news(_warning_copy())
+		_stamp_news(REVIEW_COPY)
 		return
 	var node := _mount(slot)
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
@@ -355,12 +353,6 @@ func _move_text(moved: int) -> String:
 	if moved < 0:
 		return SEAT_DOWN % -moved
 	return ""
-
-
-## The warning slot's talk: the PIP at the mailroom floor, the review
-## telegraph above it.
-func _warning_copy() -> String:
-	return PIP_COPY if state.rank == 0 else REVIEW_COPY
 
 
 ## Instantiates `scene_key`'s scene into the host and makes it the hosted game.
@@ -672,15 +664,12 @@ func _league_news(close: Dictionary) -> String:
 	if close.events.is_empty():
 		return ""
 	var event: String = close.events[0]
-	match event:
-		"promoted", "relegated":
-			var moved_to: String = EVENT_COPY[event] % League.role_name(state.rank)
-			if event == "promoted" and state.rank == League.ROLES.size() - 1:
-				return "%s\n%s" % [moved_to, SENIOR_TEASE]
-			return moved_to
-		"title_inflation":
-			return EVENT_COPY[event] % League.title(state.rank, state.league.title_words)
-	return EVENT_COPY[event]
+	if event == "title_inflation":
+		return EVENT_COPY[event] % League.title(state.rank, state.league.title_words)
+	var moved_to: String = EVENT_COPY[event] % League.role_name(state.rank)
+	if event == "promoted" and state.rank == League.ROLES.size() - 1:
+		return "%s\n%s" % [moved_to, SENIOR_TEASE]
+	return moved_to
 
 
 ## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
@@ -790,7 +779,7 @@ func _table_lines(close: Dictionary) -> Array[String]:
 		lines.append(line if move == "" else "%s   %s" % [line, move])
 		if i + 1 == spec.promote:
 			lines.append(ZONE_LINE % "promotion")
-		if i + 1 == rows.size() - spec.relegate:
+		if spec.relegate > 0 and i + 1 == rows.size() - spec.relegate:
 			lines.append(ZONE_LINE % "relegation")
 	return lines
 

@@ -405,9 +405,8 @@ func _burst(node: Node) -> void:
 
 ## Sort each email that reaches the top: wait for it to come into focus, take
 ## it in for one reaction, then press A (reply) for work or D (trash) for junk —
-## the other key with chance `typo` — or, with chance `reply_all`, W (reply
-## all). Reads only the minigame's public session() and ACTION_KEYS; the shift
-## timer ends the slot.
+## the other key with chance `typo`. Reads only the minigame's public
+## session() and ACTION_KEYS; the shift timer ends the slot.
 func _triage(node: Node) -> void:
 	var handled := -1
 	for i in LOOP_CAP_FRAMES:
@@ -428,8 +427,6 @@ func _triage(node: Node) -> void:
 		if _chance(profile.typo):
 			reply = not reply
 		var action := TriageSession.Action.REPLY if reply else TriageSession.Action.TRASH
-		if _chance(profile.reply_all):
-			action = TriageSession.Action.REPLY_ALL
 		hands.tap(node.ACTION_KEYS[action][0])
 		if not await _wait(node, 1):
 			return

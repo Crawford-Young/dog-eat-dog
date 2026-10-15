@@ -16,7 +16,7 @@ var ledger := SleepLedger.new()
 var energy_ceiling: float = 100.0
 ## The role, League.ROLES' index; only the league moves it.
 var rank: int = 0
-## Tomorrow morning's office talk: a PIP, or the relegation telegraph.
+## Tomorrow morning's office talk: the relegation telegraph.
 var warning: bool = false
 ## The dog's standing among its coworkers. game.gd starts it on the run's own
 ## league stream, so it is unseated until then.

@@ -122,14 +122,6 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var reputation_weight_work_am: float = 0.3
 @export var reputation_weight_lunch: float = 0.1
 @export var reputation_weight_work_pm: float = 0.3
-## Reply-all (#19 step 3b): each reply-all in work PM's triage is a wrong sort,
-## so the output pays for it, and a flat reputation bump of reply_all_bump for
-## being seen, paid for at most reply_all_cap of them a shift. First values,
-## set for the ride: a capped shift's bump (reply_all_cap x reply_all_bump)
-## about matches what reply_all_cap wrong sorts cost a ~33-email shift through
-## reputation_weight_work_pm.
-@export var reply_all_bump: float = 0.01
-@export var reply_all_cap: int = 3
 ## The league (#19): the dog's coworkers, one table per role (League.ROLES).
 ## Each coworker's skill is seeded at the role's base, give or take the
 ## spread, so each role up is a tougher table and a promotion lands near its
