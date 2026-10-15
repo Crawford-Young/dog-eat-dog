@@ -266,6 +266,22 @@ const OMELETTE := [
 ]
 
 
+## Evening ride ruling 2026-10-15 ("Unclear what to do"): each step opens on
+## its input in words, whole before a frame passes, the line a player reads
+## first; the recipe's prompt types after it as flavour.
+func test_each_step_opens_on_its_instruction_whole_then_its_prompt() -> void:
+	var node := _pan(FRESH, {"text_speed": 1.0})
+	var prompt: Label = node.get_node("%Prompt")
+	var drop: Dictionary = Recipe.ONE_PAN[0]
+	assert_eq(prompt.text, CookingVerbs.instruction(drop) + "\n", "no typing before it")
+	node._typer.skip()
+	assert_eq(prompt.text, "%s\n%s" % [CookingVerbs.instruction(drop), drop.prompt])
+	for i in 2:
+		_tap(node, true)
+	assert_eq(node.session().step().name, "flip", "precondition: the next step")
+	assert_eq(prompt.text, CookingVerbs.instruction(Recipe.ONE_PAN[1]) + "\n")
+
+
 func test_the_pan_cooks_the_one_pan_recipe_by_default() -> void:
 	var node := _pan(FRESH)
 	assert_eq(node.session().step_count(), Recipe.ONE_PAN.size())

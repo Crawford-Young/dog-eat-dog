@@ -111,7 +111,8 @@ func setup(params: Dictionary) -> void:
 
 
 ## Moves the pan to the session's current step: a fresh driver, its verb's
-## stage and the step's art and prompt. With the recipe done, the pan finishes.
+## stage and the step's art, its instruction whole and its prompt typing after
+## it. With the recipe done, the pan finishes.
 func _begin_step() -> void:
 	_progress.value = float(_session.index) / _session.step_count()
 	_gesture_bar.value = 0.0
@@ -128,7 +129,8 @@ func _begin_step() -> void:
 		_fill_line.anchor_top = 1.0 - _verb.band_center()
 		_fill_line.anchor_bottom = _fill_line.anchor_top
 	_start_pulse(_stages[step.verb][0])
-	_typer.play(step.prompt, _text_speed)
+	var instruction := CookingVerbs.instruction(step) + "\n"
+	_typer.play(instruction + step.prompt, _text_speed, instruction.length())
 
 
 ## Shows only `verb_name`'s stage; the pan itself is never hidden, since every

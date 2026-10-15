@@ -5,25 +5,30 @@ extends RefCounted
 ## sits among seeded coworkers, ranked by reputation (ranks only; the number is
 ## never shown). Each day every coworker posts a day of their own, their skill
 ## give or take league_day_drift, and rolls toward it by the weight a whole work
-## day moves the dog, so both sides of the table share one recency. At a
-## season's end the top seats go up a role, the bottom seats go down (the
-## mailroom is the floor, so nobody goes down from it) and the middle earns a
-## longer title with no raise. Pure: its randomness is the RNG handed to start().
+## day moves the dog, so both sides of the table share one recency. Each title
+## word is a rung within the role (evening ride ruling 2026-10-15: "every time
+## you are promoted you get a raise even within mailroom"). At a season's end
+## the top seats go up a role, the middle earns the next word and its raise,
+## and the rung's drop zone loses the newest word and its raise, or, with no
+## word to lose, goes down a role. Plain mailroom is the floor, with no zone.
+## Pure: its randomness is the RNG handed to start().
 
 ## The roles, bottom up, as data (user rulings 2026-10-14 and 2026-10-15).
-## GameState.rank indexes it; salaries[rank] is the role's pay. The mailroom
-## relegates nobody (ride ruling 2026-10-15: "thats the lowest you can go").
+## GameState.rank indexes it; pay() is the rung's pay. A season's bottom
+## `relegate` seats go down a role, and a titled rung's bottom `strip` seats
+## lose a word instead. The mailroom relegates nobody (ride ruling 2026-10-15:
+## "thats the lowest you can go"), so only its titled rungs have a zone.
 const ROLES: Array[Dictionary] = [
-	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0},
-	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2},
-	{"name": "associate", "seats": 4, "season_days": 3, "promote": 0, "relegate": 2},
+	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0, "strip": 2},
+	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2, "strip": 2},
+	{"name": "associate", "seats": 4, "season_days": 3, "promote": 0, "relegate": 2, "strip": 2},
 ]
 const NAMES: Array[String] = [
 	"Biscuit", "Pepper", "Nugget", "Waffles", "Ziggy", "Pickles", "Gus", "Mochi",
 	"Bean", "Tofu", "Pretzel", "Noodle", "Rocco", "Luna", "Bruno", "Clover",
 	"Juniper", "Taco", "Dumpling", "Scout",
 ]
-## Each mid-table season puts the next word in front of the title.
+## Each mid-table season puts the next word in front of the title, with a raise.
 const TITLE_WORDS: Array[String] = ["senior", "lead", "principal", "chief", "global"]
 
 ## The role this table is for: the dog's GameState.rank at its last close.
@@ -53,6 +58,24 @@ static func title(role_index: int, words: int) -> String:
 		parts.append(TITLE_WORDS[i])
 	parts.append(role_name(role_index))
 	return " ".join(parts)
+
+
+## The rung's day of pay: the role's salary plus, per word, 1 / (TITLE_WORDS + 1)
+## of the gap up to the next role's, so a role promotion still pays more than
+## any title. The top role has no next role; its gap is the one below it.
+static func pay(role_index: int, words: int, cfg: BalanceConfig) -> int:
+	var salaries := cfg.salaries
+	var next_up := role_index + 1 if role_index + 1 < salaries.size() else role_index
+	var gap: int = salaries[next_up] - salaries[next_up - 1]
+	var rungs := mini(words, TITLE_WORDS.size())
+	return salaries[role_index] + floori(float(gap * rungs) / (TITLE_WORDS.size() + 1))
+
+
+## The seats at the bottom of the rung that drop at a season's end: a titled
+## rung's strip seats, else the role's relegation seats.
+static func drop_zone(role_index: int, words: int) -> int:
+	var spec: Dictionary = ROLES[role_index]
+	return spec.strip if words > 0 else spec.relegate
 
 
 ## Seats the dog in `role_index`'s league, holding `reputation`.
@@ -93,8 +116,9 @@ func seat_of(reputation: float) -> int:
 
 ## Ends one league day: the coworkers post theirs, the dog's reputation stands
 ## as today left it (a sick day posts nothing), and the seats are counted. On a
-## season's last day the season settles: up a role, down a role or a longer
-## title. Sets state.warning for tomorrow morning. Returns the close.
+## season's last day the season settles: up a role, a word more or less, or
+## down a role. Sets state.warning for tomorrow morning. Returns the close,
+## which carries the title the day was played under, from before the settle.
 func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 	var weight := cfg.reputation_day_weight()
 	for coworker in coworkers:
@@ -109,6 +133,7 @@ func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 	var close := {
 		"run_day": state.day,
 		"role": role,
+		"title_words": title_words,
 		"day": day,
 		"days": season_days(),
 		"rows": table(state.reputation),
@@ -125,16 +150,17 @@ func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 	else:
 		day += 1
 		# The telegraph (ruling 2026-10-15): the morning of a season's last
-		# day warns a dog sitting in the relegation zone. The mailroom has no
-		# zone, and its one-day season no morning before its last.
-		state.warning = day == season_days() and _relegated(seat)
+		# day warns a dog sitting in its rung's drop zone. Plain mailroom has
+		# no zone, and the mailroom's one-day season no morning before its last.
+		state.warning = day == season_days() and _dropping(seat)
 	last_close = close
 	return close
 
 
 ## A season's end, from the seat the dog finished in, as its event; "" for a
 ## mid-table finish under a title already at its last word, which changes
-## nothing to announce.
+## nothing to announce. The drop zone strips a word, with its raise, and the
+## dog stays at the table; with no word to lose it goes down a role.
 func _settle(state: GameState, cfg: BalanceConfig) -> String:
 	var spec: Dictionary = ROLES[role]
 	if seat <= spec.promote and role < ROLES.size() - 1:
@@ -142,7 +168,10 @@ func _settle(state: GameState, cfg: BalanceConfig) -> String:
 		_seat_in(state.rank, state.reputation, cfg)
 		return "promoted"
 	day = 1
-	if _relegated(seat):
+	if _dropping(seat):
+		if title_words > 0:
+			title_words -= 1
+			return "title_stripped"
 		state.rank = role - 1
 		_seat_in(state.rank, state.reputation, cfg)
 		return "relegated"
@@ -152,8 +181,8 @@ func _settle(state: GameState, cfg: BalanceConfig) -> String:
 	return "title_inflation"
 
 
-func _relegated(at_seat: int) -> bool:
-	return at_seat > seats() - ROLES[role].relegate
+func _dropping(at_seat: int) -> bool:
+	return at_seat > seats() - drop_zone(role, title_words)
 
 
 ## A fresh table for `role_index`: new coworkers seeded around the role's

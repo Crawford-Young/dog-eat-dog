@@ -83,7 +83,8 @@ func test_preset_state_flush_seeds_savings_one_margin_under_target() -> void:
 	var state: GameState = lab._preset_state("flush")
 	assert_eq(
 		state.wallet.savings,
-		lab.cfg.retirement_target - (lab.cfg.salaries[state.rank] - lab.cfg.daily_living_cost),
+		lab.cfg.retirement_target
+				- (League.pay(state.rank, state.league.title_words, lab.cfg) - lab.cfg.daily_living_cost),
 		"one paid day's margin crosses the retirement target",
 	)
 
