@@ -362,11 +362,11 @@ func test_no_band_copy_hardcodes_a_wall_clock_hour() -> void:
 ## everywhere. similar to breakfast" — the gesture contract is click-anywhere/SPACE
 ## press, with no per-gesture recognizers.
 ## issue #11 round 5, user ruling: "stirring a pot should not be rhythm."
-## Chop/transfer stay press-graded (BeatTimer); stir/pour become hold-graded
-## (HoldMeter) — press starts the hold, release commits. window: 1.0 makes
-## every beat/band accept, same simplification test_the_cooking_scene_
-## walks_its_recipe_and_finishes already uses via tolerance: 1.0 — this test
-## is about the input chain reaching finished, not grading precision.
+## The drop and the flip are press-graded (a BeatTimer); the stir and the plate
+## are hold-graded (a HoldMeter): the press starts the hold, the release
+## commits. window: 1.0 makes every beat and band accept: this test is about
+## the input chain reaching finished, not grading precision (that is
+## test_cooking_minigame.gd).
 func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
@@ -387,11 +387,9 @@ func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 	var mouse_release := InputEventMouseButton.new()
 	mouse_release.pressed = false
 	mouse_release.button_index = MOUSE_BUTTON_LEFT
-	# chop: 3 presses
+	# drop: 2 presses, flip: 1 press
 	for _i in range(3):
 		node._unhandled_input(space)
-	# transfer: 1 press
-	node._unhandled_input(space)
 	# stir (issue #11 round 6: mouse-only) — press starts the hold, circle
 	# the pan three full turns (well past STIR_MIN_RADIUS) to feed the
 	# tracker, mouse release commits.
@@ -405,27 +403,13 @@ func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 		motion.position = pan_center + Vector2.RIGHT.rotated(angle) * 40.0
 		node._unhandled_input(motion)
 	node._unhandled_input(mouse_release)
-	# pour: same hold/release shape, SPACE still fine
+	# plate: the same hold/release shape, and SPACE is fine
 	node._unhandled_input(space)
 	for _i in range(10):
 		node._process(0.1)
 	node._unhandled_input(release)
 	await wait_physics_frames(2)
 	assert_eq(got.size(), 1, "the pan finished exactly once")
-
-
-func test_the_cooking_scene_walks_its_recipe_and_finishes() -> void:
-	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
-	add_child_autofree(node)
-	var got: Array = []
-	node.finished.connect(func(r: Dictionary) -> void: got.append(r))
-	node.setup({"tolerance": 1.0, "text_speed": 300.0})
-	await wait_physics_frames(2)
-	for verb in CookingSession.VERBS:
-		node._commit(verb, 1.0)
-	await wait_physics_frames(2)
-	assert_eq(got.size(), 1, "the pan finished exactly once")
-	assert_eq(got[0].score, 1.0)
 
 
 func test_the_cooking_progress_bar_reads_a_zero_to_one_fraction() -> void:
@@ -449,8 +433,8 @@ func test_cooking_lets_the_mouse_reach_the_game() -> void:
 func test_the_cooking_scene_has_visible_gesture_targets() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
-	for unique_name in ["%Pan", "%PanFill", "%Board", "%Carrots", "%Ladle", "%LadleFill",
-			"%GestureBar", "%StirSpot", "%PanGlow", "%Knife", "%FillLine"]:
+	for unique_name in ["%Pan", "%PanFill", "%PanGlow", "%Flash", "%StirSpot", "%TapRow", "%HoldArt",
+			"%Plate", "%PlateFill", "%FillLine", "%GestureBar"]:
 		assert_not_null(node.get_node(unique_name), "%s is missing" % unique_name)
 
 

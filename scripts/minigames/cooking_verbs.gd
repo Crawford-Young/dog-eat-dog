@@ -1,0 +1,200 @@
+class_name CookingVerbs
+extends RefCounted
+
+## The pan's verb drivers (#19 step 4): each turns one recipe step's raw input
+## into that step's quality, 0..1, on a reusable primitive: Tap on a BeatTimer,
+## Hold on a HoldMeter, Circle on a CircleTracker that feeds a HoldMeter. A
+## driver is one attempt at one step; the pan builds a fresh one per step.
+## Pure logic: the pan scene routes input in and draws the props from what a
+## driver exposes (beat(), meter()).
+
+## What a gesture did: nothing to grade, landed, or missed.
+const NONE := 0
+const HIT := 1
+const MISS := 2
+## A circle inside this many px of the pan's centre is a dead zone, as on
+## shower.tscn's spots: angles there are noise.
+const STIR_MIN_RADIUS := 12.0
+
+
+## The driver for `step` (a Recipe step). `width` is the gesture's accept width,
+## the difficulty knob: the beat window for a tap, the band width for a meter.
+## `center` is where a circle is drawn around.
+static func for_step(step: Dictionary, beat_speed: float, width: float,
+		center: Vector2) -> Verb:
+	match step.verb:
+		"tap":
+			return Tap.new(beat_speed, width, step.presses)
+		"circle":
+			return Circle.new(center, step.turns, step.band, width)
+		"hold":
+			return Hold.new(beat_speed * step.fill, step.band, width)
+	push_error("CookingVerbs: no verb %s" % step.verb)
+	return null
+
+
+## A step's gesture. `by_key` says a press or release came from SPACE rather
+## than the left mouse button.
+class Verb:
+	extends RefCounted
+
+	func press(_by_key: bool) -> int:
+		return NONE
+
+	func release(_by_key: bool) -> int:
+		return NONE
+
+	func move(_pos: Vector2) -> int:
+		return NONE
+
+	func tick(_delta: float) -> void:
+		pass
+
+	func is_done() -> bool:
+		return false
+
+	## The step's quality once it is done: the share of its gestures that landed.
+	func quality() -> float:
+		return 0.0
+
+	## How far through the gesture, 0..1, for the gesture bar.
+	func progress() -> float:
+		return 0.0
+
+	## The live beat a tap is graded on; null for a meter.
+	func beat() -> BeatTimer:
+		return null
+
+	## The live meter a hold or a circle fills; null for a tap.
+	func meter() -> HoldMeter:
+		return null
+
+	## Where a meter reads clean; 0 for a tap.
+	func band_center() -> float:
+		return 0.0
+
+
+## `presses` presses, each graded on the beat, by click or SPACE.
+class Tap:
+	extends Verb
+
+	var _beat: BeatTimer
+	var _presses: int
+	var _made := 0
+	var _hits := 0
+
+	func _init(speed: float, window: float, presses: int) -> void:
+		_beat = BeatTimer.new(speed, window)
+		_presses = maxi(presses, 1)
+
+	func press(_by_key: bool) -> int:
+		if is_done():
+			return NONE
+		_made += 1
+		if _beat.press():
+			_hits += 1
+			return HIT
+		return MISS
+
+	func tick(delta: float) -> void:
+		_beat.tick(delta)
+
+	func is_done() -> bool:
+		return _made >= _presses
+
+	func quality() -> float:
+		return float(_hits) / _presses
+
+	func progress() -> float:
+		return float(_made) / _presses
+
+	func beat() -> BeatTimer:
+		return _beat
+
+
+## A meter gesture: a press starts it, the release grades it against the band.
+## Subclasses say what fills the meter.
+class MeterVerb:
+	extends Verb
+
+	var _meter: HoldMeter
+	var _band: float
+	var _holding := false
+	var _hit := false
+	var _done := false
+
+	func _init(fill_speed: float, band: float, width: float) -> void:
+		_meter = HoldMeter.new(fill_speed, band, width)
+		_band = band
+
+	func press(by_key: bool) -> int:
+		if not _done and _takes(by_key):
+			_holding = true
+		return NONE
+
+	## A release with no press before it is a stray and grades nothing.
+	func release(by_key: bool) -> int:
+		if not _holding or not _takes(by_key):
+			return NONE
+		_holding = false
+		_done = true
+		_hit = _meter.release()
+		return HIT if _hit else MISS
+
+	func is_done() -> bool:
+		return _done
+
+	func quality() -> float:
+		return 1.0 if _hit else 0.0
+
+	func progress() -> float:
+		return _meter.value
+
+	func meter() -> HoldMeter:
+		return _meter
+
+	func band_center() -> float:
+		return _band
+
+	func _takes(_by_key: bool) -> bool:
+		return true
+
+
+## Hold click or SPACE; the meter fills with held time.
+class Hold:
+	extends MeterVerb
+
+	func _init(fill_speed: float, band: float, width: float) -> void:
+		super(fill_speed, band, width)
+
+	func tick(delta: float) -> void:
+		if _holding:
+			_meter.tick(delta)
+
+
+## Hold the click and circle the pan; the meter fills by revolutions, so SPACE
+## cannot stir.
+class Circle:
+	extends MeterVerb
+
+	var _tracker: CircleTracker
+	var _turns: float
+	var _last_revs := 0.0
+
+	func _init(center: Vector2, turns: float, band: float, width: float) -> void:
+		super(0.0, band, width)
+		_tracker = CircleTracker.new(center, STIR_MIN_RADIUS)
+		_turns = turns
+
+	## Feeds the tracker and fills the meter by the revolutions gained since
+	## the last feed: advance() accumulates, so the running total would count
+	## twice.
+	func move(pos: Vector2) -> int:
+		if _holding:
+			_tracker.feed(pos)
+			_meter.advance((_tracker.revolutions - _last_revs) / _turns)
+			_last_revs = _tracker.revolutions
+		return NONE
+
+	func _takes(by_key: bool) -> bool:
+		return not by_key
