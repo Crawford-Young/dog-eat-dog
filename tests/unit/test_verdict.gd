@@ -6,8 +6,7 @@ extends GutTest
 
 const PLAYABLE: Array[String] = ["wake", "brush", "shower", "clothes", "breakfast",
 		"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime"]
-const EXEMPT: Array[String] = ["warning", "sleep", "retire_offer", "sick", "coffee", "dinner",
-		"late_arrival", "rank_news"]
+const EXEMPT: Array[String] = ["warning", "sleep", "retire_offer", "sick", "coffee", "dinner"]
 
 
 func test_the_counted_slots_are_the_loss_tables_playable_slots() -> void:

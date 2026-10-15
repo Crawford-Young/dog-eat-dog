@@ -223,6 +223,8 @@ func test_the_debt_preset_writes_the_sleep_beats_ledger_line() -> void:
 	var params: Dictionary = lab._params_for_debt("sleep", lab.cfg.sleep_debt_cap_minutes)
 	assert_string_contains(params.ledger, "running on fumes")
 	assert_true(params.has("bed_clock"), "the beat needs a time to state")
+	assert_eq(params.read_base, lab.cfg.read_base_seconds, "it reads on the shipped time")
+	assert_false(params.has("hold"), "no hand-rolled hold is left")
 
 
 func test_the_in_debt_day_preset_starts_a_dog_near_the_cliff() -> void:

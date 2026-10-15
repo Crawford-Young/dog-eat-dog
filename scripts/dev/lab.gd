@@ -286,13 +286,11 @@ func _params_for_debt(activity: String, debt_minutes: float) -> Dictionary:
 		else cfg.bed_mid_line_minutes + 30
 	)
 	var slept := float(cfg.morning_start_minutes) + 1440.0 - float(bed_minute)
-	return {
+	return cfg.read_params().merged({
 		"bedtime": band,
 		"bed_clock": DayClock.format_minutes(bed_minute),
 		"ledger": ledger.ledger_text(slept, cfg),
-		"text_speed": cfg.typewriter_chars_per_sec,
-		"hold": cfg.sleep_hold_time,
-	}
+	})
 
 
 func _selected_debt() -> float:

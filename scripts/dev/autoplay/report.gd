@@ -9,11 +9,11 @@ const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 ## slot they interrupt.
 const SLOT_ORDER: Array[String] = [
 	"wake", "retire_offer", "sick", "brush", "shower", "clothes", "breakfast",
-	"drive", "late_arrival", "warning", "coffee", "work_am", "lunch", "work_pm",
-	"rank_news", "drive_home", "dinner", "cooking", "freetime", "sleep",
+	"drive", "coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking",
+	"freetime", "sleep",
 ]
 ## Hosted by game.gd outside the schedule's slot walk.
-const OUT_OF_BAND: Array[String] = ["late_arrival", "rank_news", "cooking"]
+const OUT_OF_BAND: Array[String] = ["cooking"]
 
 
 static func percentile(sorted: Array, fraction: float) -> float:

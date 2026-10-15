@@ -47,7 +47,7 @@ Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a lit
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
 
-The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's rank.
+The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's rank. The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
 
 ## Web Export
 
@@ -100,11 +100,11 @@ Late nights go on a sleep ledger. A bedtime that leaves less than a full night a
 | Dinner | A breather: an untimed card. Cook opens the pan, which spends evening clock, so bed comes later; takeout ($12, +8 energy) spends none, and the clock waits while you choose. Takeout is greyed out when you cannot pay |
 | Cooking | Four steps (chop, transfer, stir, pour). Chop and transfer are click-or-`Space` presses timed to the beat; stir is hold-and-circle with the mouse, released at the shine; pour is hold click-or-`Space`, released at the line. A tired dog gets more slack. A sloppy step is a smaller energy refill, but a third spoiled step (or the pan's own timer running out) burns the dinner and counts as a MISS |
 | Freetime | Mouse is captured and pulled toward "one more game" — hovering the game auto-plays it, and each game costs clock; the pull is stronger the more sleep debt you carry. Deliberately click **Log off** to end the night |
-| Sleep | No input — bedtime is the evening clock's reading at log-off, with the night's ledger line |
+| Sleep | No input needed — the line shows whole and moves on by itself; click or `Space` moves on sooner. Bedtime is the evening clock's reading at log-off, with the night's ledger line |
 | Coffee cart | A breather: an untimed card. Coffee ($5) sharpens morning work, then crashes; a snack ($3) sharpens afternoon work, no crash; both is $8; water is free, and the money you keep is the score. Whatever you can't pay for is greyed out |
 | Retire offer | Choice card, first thing in the morning once savings hit the target — retire ends the run |
-| Warning / rank news | No input — the cat's narration beat plays out (warning lands before work; rank news lands at the office right after afternoon work) |
-| Sick day | Mash `Space` to burrow into the blanket — a sick morning replaces the whole day |
+| Warning / rank news / late arrival | No input needed — a stamp mid-screen, held for its reading time; click or `Space` moves on sooner (the warning lands before work, rank news right after afternoon work, a late arrival when you park past 8:00) |
+| Sick day | Mash `Space` to burrow into the blanket, then its line reads like the sleep line — a sick morning replaces the whole day |
 
 ## Docs
 

@@ -131,7 +131,7 @@ text = "wreck morning (energy 8, opens on sick)"
 text = "coffee morning (savings 20, energy 45)"
 
 [node name="Late_Morning" type="Button" parent="Menu/MenuBox/DayPresets"]
-text = "late morning (20-min budget — rides the clock to red + the late beat)"
+text = "late morning (20-min budget — rides the clock to red + the late stamp)"
 
 [node name="In_debt" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "in debt (60% of the cap — running short, one late night from fumes, not sick yet)"

@@ -5,7 +5,7 @@ extends GutTest
 ## summary hand-off — not per-minigame behaviour, which its own suite covers.
 ##
 ## Wave 2: the day list is built fresh every morning (sick short-circuit, retire
-## offer, warning beat, coffee cart), so every walk drives
+## offer, warning stamp, coffee cart), so every walk drives
 ## DaySchedule.build(state, cfg) — never a fixed slot list.
 ##
 ## Wave 3a: the morning is a triage run against a draining clock (shower,
@@ -39,18 +39,37 @@ func _current_minigame(host: Control) -> Minigame:
 
 
 ## The verdict stamp holds the next slot back for stamp_hold_seconds of real
-## frames, and a synchronous walk ticks none, so walks run with no hold by
-## default. The hold's own tests pass the shipped length.
+## frames, and the office stamp gags for their reading time; a synchronous walk
+## ticks none, so walks run with no hold by default. The holds' own tests pass
+## the shipped lengths.
 func _fresh_main(stamp_hold := 0.0) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = stamp_hold
+	if stamp_hold <= 0.0:
+		main.cfg.read_base_seconds = 0.0
+		main.cfg.read_seconds_per_word = 0.0
 	add_child_autofree(main)
 	return main
 
 
 func _held_main() -> Control:
 	return _fresh_main(BalanceConfig.new().stamp_hold_seconds)
+
+
+## Puts the shipped reading time back, so an office stamp gag holds.
+func _reading(main: Control) -> Control:
+	var shipped := BalanceConfig.new()
+	main.cfg.read_base_seconds = shipped.read_base_seconds
+	main.cfg.read_seconds_per_word = shipped.read_seconds_per_word
+	return main
+
+
+## Ticks past the gag stamp up now: its reading time, plus a hair.
+func _release_gag(main: Control) -> void:
+	main._process(TextBeat.read_seconds(
+		_stamp(main).text, main.cfg.read_base_seconds, main.cfg.read_seconds_per_word
+	) + 0.01)
 
 
 ## The morning rebuild game.gd runs at _ready and at next-day, for tests that
@@ -74,32 +93,21 @@ func _result_for(slot: String, overrides: Dictionary) -> Dictionary:
 func _walk(main: Control, overrides: Dictionary = {}, until: String = "") -> void:
 	var host: Control = main.get_node("%MinigameHost")
 	for slot in DaySchedule.build(main.state, main.cfg):
+		if slot == "warning":
+			continue  # a stamp gag hosts no scene, and with no hold it is gone
 		var node := _current_minigame(host)
 		assert_not_null(node, "a minigame is hosted for slot %s" % slot)
 		node.finished.emit(_result_for(slot, overrides))
 		if slot == until:
 			return
-		if slot == "work_pm":
-			_finish_rank_news_beat_if_pending(main, host)
 		if slot == "dinner":
 			_finish_cooking_beat_if_pending(main, host)
 
 
-## QA ruling (issue #10 / finding 1): promotion/demotion/warning news is a
-## same-day office beat hosted right after work_pm, OUTSIDE the normal slot
-## schedule — schedule.current() stays "work_pm" (advance() never ran) while
-## it's up. Drive it like any other beat before the walk moves on, unless the
-## caller stopped exactly at "work_pm" to inspect the pending beat itself.
-func _finish_rank_news_beat_if_pending(main: Control, host: Control) -> void:
-	if main.schedule.current() != "work_pm":
-		return
-	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
-
-
-## Same shape as the rank-news helper: T8's cooking pan is out-of-band the same
-## way, so schedule.current() stays "dinner" (advance() never ran) while the
-## pan is up. A no-op for takeout — that branch advances the schedule itself,
-## so current() has already moved past "dinner" by the time this checks.
+## T8's cooking pan is hosted out of band, so schedule.current() stays
+## "dinner" (advance() never ran) while the pan is up. A no-op for takeout —
+## that branch advances the schedule itself, so current() has already moved
+## past "dinner" by the time this checks.
 func _finish_cooking_beat_if_pending(main: Control, host: Control) -> void:
 	if main.schedule.current() != "dinner":
 		return
@@ -331,18 +339,15 @@ func test_restarting_after_the_ending_starts_a_fresh_dog() -> void:
 
 func test_a_bad_day_earns_a_warning_the_cat_delivers_tomorrow() -> void:
 	# QA ruling (issue #10 / finding 1): the "warned" news lands as a
-	# same-day office beat right after work_pm, not in the day-end summary.
+	# same-day office stamp right after work_pm, not in the day-end summary.
 	var main := _fresh_main()
 	_walk(main, {"work_am": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
 	var host: Control = main.get_node("%MinigameHost")
-	var beat := _current_minigame(host)
-	beat._typer.skip()
 	assert_string_contains(
-		(beat.get_node("%Line") as Label).text,
+		_stamp(main).text,
 		"the cat glanced at your screen today. twice.",
 		"the office delivers the news same-day",
 	)
-	beat.finished.emit({"score": 1.0, "skipped": false})
 	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
 		_current_minigame(host).finished.emit(_result_for(slot, {}))
 		_finish_cooking_beat_if_pending(main, host)
@@ -353,34 +358,34 @@ func test_a_bad_day_earns_a_warning_the_cat_delivers_tomorrow() -> void:
 	main._on_next_day_pressed()
 	assert_true(
 		DaySchedule.build(main.state, main.cfg).has("warning"),
-		"the warning beat is on tomorrow's list",
+		"the warning stamp is on tomorrow's list",
 	)
 
 
 func test_a_sustained_promotion_announces_at_the_office_before_the_summary() -> void:
-	# QA ruling (issue #10 / finding 1): rank news is a same-day office beat,
-	# blocking the summary until it's dismissed.
+	# QA ruling (issue #10 / finding 1): rank news is a same-day office stamp,
+	# holding the day back until it is read.
 	var main := _fresh_main()
 	main.state.performance = 0.9
 	main.state.promote_streak = main.cfg.promote_sustain_days - 1
 	_reseed(main)
+	_reading(main)
 	_walk(main, {}, "work_pm")
 	assert_eq(
-		main.schedule.current(), "work_pm", "the office beat blocks advance() until it finishes"
+		main.schedule.current(), "work_pm", "the office stamp holds advance() back"
 	)
 	var host: Control = main.get_node("%MinigameHost")
-	var beat := _current_minigame(host)
-	beat._typer.skip()
+	assert_true(_stamp(main).visible)
 	assert_string_contains(
-		(beat.get_node("%Line") as Label).text,
-		"new desk. same dog, better title.",
-		"the beat shows the promoted copy",
+		_stamp(main).text, "new desk. same dog, better title.", "the stamp shows the promoted copy"
 	)
+	assert_true(_nothing_hosted(main), "a stamp gag hosts no scene")
 	assert_false(
 		(main.get_node("%Summary") as Panel).visible,
-		"the summary must not appear while the office beat is still up",
+		"the summary must not appear while the office stamp is still up",
 	)
-	beat.finished.emit({"score": 1.0, "skipped": false})
+	_release_gag(main)
+	assert_eq(main.schedule.current(), "drive_home", "read, the day moves on")
 	assert_eq(main.state.rank, 1, "the promotion actually landed")
 	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
 		_current_minigame(host).finished.emit(_result_for(slot, {}))
@@ -613,11 +618,11 @@ func test_the_summary_notices_a_day_spent_unwashed() -> void:
 	)
 
 
-## The late beat is hosted OUTSIDE the schedule, same shape as the rank news:
+## The late stamp sits OUTSIDE the schedule, same shape as the rank news:
 ## advance() never runs for it, so schedule.current() stays "drive" while it is
-## up. Its own finished signal resumes the day.
+## up. Its reading time running out resumes the day.
 func test_arriving_late_slinks_in_and_debits_the_day() -> void:
-	var main := _fresh_main()
+	var main := _reading(_fresh_main())
 	var host: Control = main.get_node("%MinigameHost")
 	var clock_label: Label = main.get_node("%ClockLabel")
 	var before: float = main.state.performance
@@ -626,7 +631,7 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 			main.clock.spend(999.0)
 		_current_minigame(host).finished.emit(_result_for(slot, {}))
 		if slot == "drive":
-			assert_eq(main.schedule.current(), "drive", "the late beat blocks advance()")
+			assert_eq(main.schedule.current(), "drive", "the late stamp holds advance() back")
 			assert_almost_eq(
 				main.state.performance,
 				before - main.cfg.lateness_debit_cap,
@@ -635,12 +640,10 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 			)
 			main._process(0.0)
 			assert_false(clock_label.visible, "the clock stops once the overrun is banked")
-			var beat := _current_minigame(host)
-			beat._typer.skip()
-			assert_string_contains((beat.get_node("%Line") as Label).text, "you slink in at ")
-			beat.finished.emit(DONE)
-		if slot == "work_pm":
-			_finish_rank_news_beat_if_pending(main, host)
+			assert_string_contains(_stamp(main).text, "you slink in at ")
+			_release_gag(main)
+		if slot == "work_pm" and main.schedule.current() == "work_pm":
+			_release_gag(main)  # a bad morning's rank news
 		if slot == "dinner":
 			_finish_cooking_beat_if_pending(main, host)
 	assert_true(
@@ -648,7 +651,7 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 	)
 
 
-func test_arriving_on_time_skips_the_late_beat_entirely() -> void:
+func test_arriving_on_time_skips_the_late_stamp_entirely() -> void:
 	var main := _fresh_main()
 	var host: Control = main.get_node("%MinigameHost")
 	_walk(main, {}, "drive")
@@ -657,7 +660,7 @@ func test_arriving_on_time_skips_the_late_beat_entirely() -> void:
 	assert_eq(
 		_current_minigame(host).scene_file_path,
 		"res://scenes/minigames/coffee.tscn",
-		"the coffee cart is hosted next, not a late beat",
+		"the coffee cart is hosted next, no late stamp",
 	)
 
 
@@ -672,7 +675,7 @@ func test_the_evening_clock_runs_from_the_drive_home_to_bed() -> void:
 
 func test_the_evening_clock_is_hidden_at_the_sleep_beat() -> void:
 	# The night is already decided by the time the beat plays — letting the HUD
-	# tick behind that copy would be a lie, same reasoning as the late beat.
+	# tick behind that copy would be a lie, same reasoning as the late stamp.
 	var main := _fresh_main()
 	main.schedule.set_slots(["sleep"] as Array[String])
 	main._start_slot()
@@ -884,6 +887,27 @@ func test_the_timer_bar_hides_while_the_minigame_has_no_countdown() -> void:
 	main._process(0.0)
 	assert_false(bar.visible, "an untimed game shows no bar")
 	assert_eq(bar.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the bar never eats a click")
+
+
+func test_a_text_beat_shows_no_timer_bar_though_it_reads_on_a_countdown() -> void:
+	for slot in ["sleep", "sick"]:
+		var main := _reading(_fresh_main())
+		main.schedule.set_slots([slot] as Array[String])
+		main._start_slot()
+		main._process(0.0)
+		assert_true(_current_minigame(main.get_node("%MinigameHost")).has_countdown(),
+				"precondition: %s runs on the base countdown" % slot)
+		assert_false(main.get_node("%TimerBar").visible, "a read is no deadline: %s" % slot)
+
+
+func test_the_beats_read_for_the_shipped_reading_time() -> void:
+	var main := _held_main()
+	for slot in ["sleep", "sick"]:
+		var params: Dictionary = main._params_for(slot)
+		assert_eq(params.read_base, main.cfg.read_base_seconds, slot)
+		assert_eq(params.read_per_word, main.cfg.read_seconds_per_word, slot)
+		assert_eq(params.read_grace, main.cfg.read_grace_seconds, slot)
+		assert_false(params.has("hold"), "no hand-rolled hold is left: %s" % slot)
 
 
 func test_the_timer_bar_tracks_the_hosted_countdown() -> void:
@@ -1123,6 +1147,105 @@ func test_a_skipped_chore_stamps_a_muted_skip() -> void:
 	assert_lt(_stamp(main).get_theme_color("font_color").a, 1.0, "a skip is muted")
 
 
+# --- office stamp gags (#19) -------------------------------------------------
+
+
+func test_the_warning_slot_stamps_its_copy_and_hosts_no_scene() -> void:
+	var main := _reading(_fresh_main())
+	var host: Control = main.get_node("%MinigameHost")
+	var hosted := host.get_child_count()
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	assert_eq(host.get_child_count(), hosted, "a stamp gag, not a scene")
+	assert_true(_stamp(main).visible)
+	assert_eq(_stamp(main).text, main.WARNING_COPY, "the cat's copy, whole at once")
+	assert_eq(main.schedule.current(), "warning")
+	main._process(main.cfg.read_base_seconds)
+	assert_true(_stamp(main).visible, "it reads for the base plus its words")
+	_release_gag(main)
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_no_scene_backs_the_office_stamps_any_more() -> void:
+	var main := _fresh_main()
+	assert_false(main.SCENES.has("warning"))
+	assert_false(ResourceLoader.exists("res://scenes/minigames/warning.tscn"))
+
+
+## Every slot draws one RNG, used or not, so the stream never depends on which
+## slots host a scene.
+func test_the_warning_slot_still_draws_its_rng() -> void:
+	var main := _fresh_main()
+	main.rng = RngSource.seeded(7)
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	var expected := RngSource.seeded(7)
+	expected.next_rng()  # the warning's
+	expected.next_rng()  # the coffee cart's, mounted as the gag let go
+	assert_eq(main.rng._master.state, expected._master.state)
+
+
+func test_a_gag_stamp_wraps_smaller_than_a_verdict() -> void:
+	var main := _reading(_fresh_main())
+	var stamp := _stamp(main)
+	main.schedule.set_slots(["warning", "breakfast"] as Array[String])
+	main._start_slot()
+	var gag_size := stamp.get_theme_font_size("font_size")
+	assert_ne(stamp.autowrap_mode, TextServer.AUTOWRAP_OFF, "a sentence wraps, never overflows")
+	_release_gag(main)
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit(DONE.duplicate())
+	assert_eq(stamp.text, "HIT", "precondition: a verdict follows the gag")
+	assert_lt(gag_size, stamp.get_theme_font_size("font_size"), "the verdict is back to full size")
+
+
+func _click() -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	return ev
+
+
+func test_a_click_moves_past_a_gag_stamp_once_its_grace_has_passed() -> void:
+	var main := _reading(_fresh_main())
+	main.cfg.read_base_seconds = 100.0
+	var host: Control = main.get_node("%MinigameHost")
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	main._unhandled_input(_click())
+	assert_true(_stamp(main).visible, "a click still in flight cannot swallow the copy")
+	main._process(main.cfg.read_grace_seconds + 0.01)
+	main._unhandled_input(_click())
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_space_moves_past_a_gag_stamp_once_its_grace_has_passed() -> void:
+	var main := _reading(_fresh_main())
+	main.cfg.read_base_seconds = 100.0
+	var host: Control = main.get_node("%MinigameHost")
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	var space := InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	space.pressed = true
+	main._unhandled_input(space)
+	assert_true(_stamp(main).visible, "a SPACE still in flight cannot swallow the copy")
+	main._process(main.cfg.read_grace_seconds + 0.01)
+	main._unhandled_input(space)
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_a_click_never_cuts_a_verdict_stamp_short() -> void:
+	var main := _held_main()
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit(DONE.duplicate())
+	main._process(main.cfg.stamp_hold_seconds * 0.9)
+	assert_gt(main.cfg.stamp_hold_seconds * 0.9, main.cfg.read_grace_seconds, "precondition")
+	main._unhandled_input(_click())
+	assert_true(_stamp(main).visible, "HIT / MISS / SKIP always hold their full length")
+
+
 func test_a_slot_that_is_not_a_game_gets_no_stamp_and_no_hold() -> void:
 	var main := _held_main()
 	var host: Control = main.get_node("%MinigameHost")
@@ -1190,10 +1313,14 @@ func test_a_held_commute_still_slinks_in_late_after_the_stamp() -> void:
 	main._start_slot()
 	main.clock.spend(main.clock.budget + 5.0)
 	_current_minigame(host).finished.emit(DONE.duplicate())
-	assert_true(_nothing_hosted(main), "the late beat waits for the stamp too")
+	assert_true(_nothing_hosted(main), "the late stamp waits for the verdict")
 	main._process(main.cfg.stamp_hold_seconds + 0.01)
-	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/warning.tscn")
-	assert_eq(main.schedule.current(), "drive", "still the out-of-band late beat")
+	assert_true(_stamp(main).visible)
+	assert_string_contains(_stamp(main).text, "you slink in at ", "the verdict gives way to the gag")
+	assert_true(_nothing_hosted(main))
+	assert_eq(main.schedule.current(), "drive", "still the out-of-band late stamp")
+	_release_gag(main)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
 
 
 func test_the_strip_marks_every_game_of_the_day_in_order() -> void:
