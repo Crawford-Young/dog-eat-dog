@@ -3,7 +3,8 @@ extends GutTest
 ## The league table (#19): one table per role, in a pyramid, replacing the old
 ## threshold ladder. These pin the rules the user ruled on (2026-10-14 and
 ## 2026-10-15): seats and season lengths per role, top seats up, bottom 2 down
-## (a PIP at the mailroom floor, never a firing), mid-table title inflation,
+## (except the mailroom, the floor, which relegates nobody: ride ruling
+## 2026-10-15), title inflation mid-table,
 ## promotion keeping reputation against a tougher league, the telegraph on the
 ## morning of a season's last day, and coworkers who move on days the dog posts
 ## nothing.
@@ -49,7 +50,7 @@ func test_the_pyramid() -> void:
 	assert_eq(_field("seats"), [8, 6, 4])
 	assert_eq(_field("season_days"), [1, 2, 3], "the quicker cycle (ruling 2026-10-15)")
 	assert_eq(_field("promote"), [2, 1, 0])
-	assert_eq(_field("relegate"), [2, 2, 2])
+	assert_eq(_field("relegate"), [0, 2, 2], "the mailroom is the floor")
 
 
 func test_starting_seeds_every_other_seat_with_a_named_coworker() -> void:
@@ -147,15 +148,18 @@ func test_a_promotion_keeps_reputation_and_lands_near_the_bottom() -> void:
 	assert_eq(league.moved, 0, "a new league has no yesterday to move from")
 
 
-func test_the_mailroom_floor_is_a_pip_never_a_firing() -> void:
+## Ride ruling 2026-10-15: "doesnt do anything. thats the lowest you can go".
+## The mailroom's last seat is mid-table: a longer title, no talk tomorrow.
+func test_the_mailroom_is_the_floor_and_its_last_seat_is_mid_table() -> void:
 	var league := _league(0)
 	_flatten(league, 0.9)
 	var names := league.coworkers.map(func(c: Dictionary) -> String: return c.name)
 	var state := _state(league, 0.1)
 	var close := league.close_day(state, cfg)
-	assert_eq(close.events, ["pip"])
+	assert_eq(close.seat, league.seats(), "precondition: the last seat")
+	assert_eq(close.events, ["title_inflation"])
 	assert_eq(state.rank, 0, "there is no floor below the mailroom")
-	assert_true(state.warning, "the PIP is talked through tomorrow morning")
+	assert_false(state.warning, "nothing is talked through tomorrow")
 	assert_eq(league.coworkers.map(func(c: Dictionary) -> String: return c.name), names,
 			"the same office, not a new one")
 
@@ -304,11 +308,10 @@ func _season_from(role: int, at_seat: int) -> Dictionary:
 	return close
 
 
-func test_the_mailroom_zones_end_at_seats_two_and_six() -> void:
+func test_the_mailroom_promotes_its_top_two_and_the_rest_are_mid_table() -> void:
 	assert_eq(_season_from(0, 2).events, ["promoted"], "the last seat up")
 	assert_eq(_season_from(0, 3).events, ["title_inflation"], "the first seat mid-table")
-	assert_eq(_season_from(0, 6).events, ["title_inflation"], "the last seat mid-table")
-	assert_eq(_season_from(0, 7).events, ["pip"], "the first seat in the zone")
+	assert_eq(_season_from(0, 8).events, ["title_inflation"], "the last seat, still mid-table")
 
 
 func test_the_junior_zones_end_at_seats_one_and_four() -> void:

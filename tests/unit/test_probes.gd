@@ -295,16 +295,17 @@ func test_triage_reports_each_resolved_email_right_or_not_and_how_fast() -> void
 	s.tick(3.0)
 	s.tick(7.0)
 	s.tick(0.5)
-	s.sort(TriageSession.Action.REPLY_ALL)
+	var work := TriageSession.is_work(s.front_icon())
+	s.sort(TriageSession.Action.TRASH if work else TriageSession.Action.REPLY)
 	var emails: Array = s.probe_detail().emails
 	assert_eq(emails.size(), 3)
 	assert_eq(emails[0].correct, true)
 	assert_almost_eq(emails[0].seconds, 1.0, 0.0001, "from reaching the top to sorted")
 	assert_eq(emails[1].correct, false)
 	assert_eq(emails[1].seconds, null, "expired on top")
-	assert_eq(emails[2].correct, false, "a reply-all is filed wrong")
+	assert_eq(emails[2].correct, false, "sorted the wrong way")
 	assert_almost_eq(emails[2].seconds, 0.5, 0.0001)
-	assert_eq(s.probe_detail().reply_alls, 1, "the probe counts the reply-alls")
+	assert_eq(s.probe_detail().keys(), ["emails"], "reply-all is cut, so no count rides along")
 
 
 func test_triage_reports_a_buried_email_as_never_reaching_the_top() -> void:

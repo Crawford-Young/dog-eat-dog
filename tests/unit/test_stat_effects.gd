@@ -145,61 +145,13 @@ func test_each_job_slot_feeds_reputation_by_its_own_weight() -> void:
 		assert_almost_eq(s.reputation, 0.5 + 0.5 * weights[slot], 0.001, slot)
 
 
-## Reply-all (#19 step 3b): each one the triage counted is a flat visibility
-## bump, paid after the shift's roll so the roll cannot shrink it.
-func test_each_reply_all_bumps_reputation_after_the_shifts_roll() -> void:
-	cfg.reply_all_bump = 0.02
-	cfg.reply_all_cap = 5
-	for count in [0, 1, 2]:
-		var s := GameState.new()
-		s.reputation = 0.5
-		StatEffects.apply("work_pm", {"score": 1.0, "skipped": false, "reply_alls": count}, s, cfg)
-		var rolled := 0.5 + 0.5 * cfg.reputation_weight_work_pm
-		assert_almost_eq(s.reputation, rolled + 0.02 * count, 0.0001, "%d reply-alls" % count)
-
-
-func test_the_reply_all_bump_stops_at_the_shifts_cap() -> void:
-	cfg.reply_all_bump = 0.01
-	cfg.reply_all_cap = 3
-	var at_cap := GameState.new()
-	var past_cap := GameState.new()
-	StatEffects.apply("work_pm", {"score": 0.5, "reply_alls": 3}, at_cap, cfg)
-	StatEffects.apply("work_pm", {"score": 0.5, "reply_alls": 9}, past_cap, cfg)
-	assert_almost_eq(at_cap.reputation, 0.5 + 0.03, 0.0001, "three bumps, at the cap")
-	assert_almost_eq(past_cap.reputation, at_cap.reputation, 0.0001,
-			"the ones past the cap are wrong sorts with no bump")
-
-
-func test_a_shift_with_no_reply_alls_gets_no_bump() -> void:
-	var counted := GameState.new()
-	var legacy := GameState.new()
-	StatEffects.apply("work_pm", {"score": 0.5, "reply_alls": 0}, counted, cfg)
-	StatEffects.apply("work_pm", {"score": 0.5}, legacy, cfg)
-	assert_almost_eq(counted.reputation, 0.5, 0.0001)
-	assert_almost_eq(legacy.reputation, 0.5, 0.0001, "a result without the count bumps nothing")
-
-
-## Work is outside the loss cost, and the bump is visibility, not output, so
-## an avalanche MISS still pays it.
-func test_a_missed_shift_still_pays_its_reply_all_bump() -> void:
-	StatEffects.apply("work_pm", {"score": 0.5, "failed": true, "reply_alls": 2}, state, cfg)
-	assert_almost_eq(state.reputation, 0.5 + 2 * cfg.reply_all_bump, 0.0001)
-
-
-func test_the_reply_all_bump_never_lifts_reputation_past_one() -> void:
-	state.reputation = 1.0
-	StatEffects.apply("work_pm", {"score": 1.0, "reply_alls": 3}, state, cfg)
-	assert_almost_eq(state.reputation, 1.0, 0.0001)
-
-
-## Only the afternoon's triage has a reply-all key.
-func test_reply_alls_on_any_other_slot_bump_nothing() -> void:
-	for slot in ["work_am", "lunch"]:
-		var plain := GameState.new()
-		var counted := GameState.new()
-		StatEffects.apply(slot, {"score": 0.5}, plain, cfg)
-		StatEffects.apply(slot, {"score": 0.5, "reply_alls": 3}, counted, cfg)
-		assert_almost_eq(counted.reputation, plain.reputation, 0.0001, slot)
+## Ride ruling 2026-10-15 cut reply-all: the afternoon's roll is its whole
+## reputation effect, and the bump's tunables are gone.
+func test_work_pm_moves_reputation_by_its_roll_alone() -> void:
+	StatEffects.apply("work_pm", {"score": 1.0, "skipped": false, "reply_alls": 3}, state, cfg)
+	assert_almost_eq(state.reputation, 0.5 + 0.5 * cfg.reputation_weight_work_pm, 0.0001)
+	assert_false("reply_all_bump" in cfg)
+	assert_false("reply_all_cap" in cfg)
 
 
 func test_lunch_restores_energy() -> void:

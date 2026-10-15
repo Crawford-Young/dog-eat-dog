@@ -2,9 +2,8 @@ extends GutTest
 
 ## TriageSession: work PM's inbox triage (issue #18). Emails pile into an inbox
 ## at a ramped rate; the oldest is on top, comes into focus over the read
-## delay, and is sorted reply (A) or trash (D) before its window runs out, or
-## replied-all (W), which files it wrong and is counted for the visibility bump.
-## A full inbox buries what lands on it. Score = correct sorts / emails shown
+## delay, and is sorted reply (A) or trash (D) before its window runs out. A
+## full inbox buries what lands on it. Score = correct sorts / emails shown
 ## (sorted, expired or buried).
 
 const WINDOW := 2.0
@@ -91,64 +90,13 @@ func test_a_sort_on_an_empty_inbox_is_ignored() -> void:
 	for action in TriageSession.Action.values():
 		assert_eq(s.sort(action), TriageSession.IGNORED, "action %d" % action)
 	assert_eq(s.emails_shown(), 1, "nothing to file, nothing scored")
-	assert_eq(s.reply_alls, 0, "a reply-all to nothing is not seen")
 	assert_eq(s.front_icon(), -1, "no email on top")
 
 
-# --- reply-all (#19 step 3b) -------------------------------------------------
-
-
-## Reply-all is never the right bin: it files work and junk alike as a wrong
-## sort, so the output pays for it, and counts it for the visibility bump.
-func test_a_reply_all_files_any_email_as_a_wrong_sort_and_counts_it() -> void:
-	var seen := {}
-	for seed_value in 40:
-		var s := _session(0.0, 1.0, seed_value)
-		seen[TriageSession.is_work(s.front_icon())] = true
-		assert_eq(s.sort(TriageSession.Action.REPLY_ALL), TriageSession.WRONG)
-		assert_eq(s.wrong, 1, "seed %d: a wrong sort for the output" % seed_value)
-		assert_eq(s.correct, 0)
-		assert_eq(s.reply_alls, 1, "and one reply-all on the record")
-		assert_eq(s.inbox_size(), 0, "the email is filed")
-		assert_eq(s.emails_shown(), 1)
-	assert_eq(seen.size(), 2, "both kinds of email turn up")
-
-
-func test_reply_alls_cost_score_like_any_wrong_sort() -> void:
-	var s := _session()
-	_sort_right(s)
-	s.tick(GAP)
-	s.sort(TriageSession.Action.REPLY_ALL)
-	s.tick(GAP)
-	s.sort(TriageSession.Action.REPLY_ALL)
-	s.tick(GAP)
-	_sort_right(s)
-	assert_eq(s.reply_alls, 2)
-	assert_eq(s.wrong, 2)
-	assert_almost_eq(s.score(), 0.5, 0.0001, "two right of four shown")
-
-
-## The session counts every reply-all; the per-shift cap is StatEffects', so
-## the output keeps paying for the ones past it.
-func test_the_session_counts_every_reply_all_past_any_cap() -> void:
-	var s := _session()
-	for i in 10:
-		if s.inbox_size() == 0:
-			s.tick(GAP)
-		s.sort(TriageSession.Action.REPLY_ALL)
-	assert_eq(s.reply_alls, 10)
-	assert_eq(s.wrong, 10)
-
-
-func test_a_reply_all_before_the_subject_reads_is_dropped() -> void:
-	var s := _session(0.25)
-	assert_eq(s.sort(TriageSession.Action.REPLY_ALL), TriageSession.IGNORED)
-	assert_eq(s.reply_alls, 0)
-	assert_eq(s.emails_shown(), 0)
-
-
-func test_a_fresh_inbox_has_no_reply_alls() -> void:
-	assert_eq(_session().reply_alls, 0)
+## Ride ruling 2026-10-15 cut reply-all: the email on top is replied to or
+## trashed, nothing else.
+func test_the_only_actions_are_reply_and_trash() -> void:
+	assert_eq(TriageSession.Action.keys(), ["REPLY", "TRASH"])
 
 
 func test_emails_arrive_every_gap() -> void:
