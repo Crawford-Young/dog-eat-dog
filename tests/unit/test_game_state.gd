@@ -19,11 +19,32 @@ func test_energy_clamps_low() -> void:
 	assert_eq(s.energy, 0.0)
 
 
-func test_work_score_rolls_toward_new_score() -> void:
+func test_a_score_rolls_reputation_toward_it_by_its_weight() -> void:
 	var s := GameState.new()
-	s.performance = 0.5
-	s.record_work_score(1.0)
-	assert_almost_eq(s.performance, 0.65, 0.001)  # 0.5*0.7 + 1.0*0.3
+	s.reputation = 0.5
+	s.record_score(1.0, 0.3)
+	assert_almost_eq(s.reputation, 0.65, 0.001)  # 0.5*0.7 + 1.0*0.3
+	s.record_score(0.0, 0.1)
+	assert_almost_eq(s.reputation, 0.585, 0.001)  # 0.65*0.9 + 0.0*0.1
+
+
+func test_a_recorded_score_keeps_reputation_in_range() -> void:
+	var s := GameState.new()
+	s.record_score(3.0, 1.0)
+	assert_eq(s.reputation, 1.0, "a score above 1 lands at the top")
+	s.record_score(-3.0, 1.0)
+	assert_eq(s.reputation, 0.0, "and below 0 at the floor")
+	s.record_score(1.0, 2.0)
+	assert_eq(s.reputation, 1.0, "a weight past 1 still only replaces, never overshoots")
+
+
+func test_bumping_reputation_clamps_at_the_top() -> void:
+	var s := GameState.new()
+	s.reputation = 0.99
+	s.bump_reputation(0.05)
+	assert_eq(s.reputation, 1.0)
+	s.bump_reputation(-2.0)
+	assert_eq(s.reputation, 0.0, "a debit through the same door floors at 0")
 
 
 func test_next_day_sets_energy_from_bedtime() -> void:

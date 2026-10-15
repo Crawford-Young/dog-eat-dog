@@ -3,7 +3,7 @@ extends Minigame
 ## Work AM's word burst (issue #18): BurstSession streams single words, each
 ## to be typed before its own bar runs out; the shift timer ends the burst.
 ## Score = words typed / words shown; a burst under fail_score is a REJECTED
-## MISS that keeps its real score, because the work EMA reads it (#17).
+## MISS that keeps its real score, because the reputation feed reads it (#17).
 
 const FAIL_GAG := "🚫"
 ## work_am/monitor.png draws the desk monitor; until it exists, this emoji.

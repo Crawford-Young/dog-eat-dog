@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 
 var energy: float = 65.0
-var performance: float = 0.5
+var reputation: float = 0.5
 var day: int = 1
 var brushed_today: bool = false
 var showered_today: bool = false
@@ -27,8 +27,15 @@ func apply_energy(delta: float) -> void:
 	energy = clampf(energy + delta, 0.0, energy_ceiling)
 
 
-func record_work_score(score: float) -> void:
-	performance = clampf(performance * 0.7 + score * 0.3, 0.0, 1.0)
+## Rolls reputation toward a job slot's `score` by the slot's `weight`, so the
+## latest days count most (#19).
+func record_score(score: float, weight: float) -> void:
+	reputation = lerpf(reputation, clampf(score, 0.0, 1.0), clampf(weight, 0.0, 1.0))
+
+
+## A flat change to reputation (a bump or a debit), kept within 0..1.
+func bump_reputation(delta: float) -> void:
+	reputation = clampf(reputation + delta, 0.0, 1.0)
 
 
 ## Recomputes the ceiling and pulls current energy down under it. Called
