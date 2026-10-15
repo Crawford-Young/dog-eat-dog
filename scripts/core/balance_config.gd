@@ -80,7 +80,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_spoil_limit: int = 3  # the 3rd spoiled step (of 4) is a MISS; ruling, #17
 
 @export var typewriter_chars_per_sec: float = 30.0
-@export var sleep_hold_time: float = 1.4
+## Text beats (#19): a line shows whole and stays up for its reading time, a
+## base plus a time per word, unless a click or SPACE moves on first. The
+## grace is how long that input waits, so a press still in flight from the
+## screen before (a mash, a last click) cannot swallow the line. The office
+## stamp gags (warning, rank news, a late arrival) read for the same time.
+@export var read_base_seconds: float = 1.0
+@export var read_seconds_per_word: float = 0.2
+@export var read_grace_seconds: float = 0.5
 
 @export var work_drain: float = 12.0
 @export var selfcare_restore: float = 6.0
@@ -472,6 +479,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## from this; nothing stores it.
 func morning_budget() -> float:
 	return maxf(work_start_minutes - morning_start_minutes, 0.0)
+
+
+## The reading-time params every text beat takes (TextBeat).
+func read_params() -> Dictionary:
+	return {
+		"read_base": read_base_seconds,
+		"read_per_word": read_seconds_per_word,
+		"read_grace": read_grace_seconds,
+	}
 
 
 ## What each thing on the coffee cart costs, keyed by the card's choice. Both is

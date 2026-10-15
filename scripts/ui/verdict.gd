@@ -4,9 +4,9 @@ extends RefCounted
 ## The HUD's read of a finished slot (issue #17): HIT, MISS or a muted SKIP,
 ## stamped mid-screen and marked on the day's strip. Only the playable slots
 ## of the #11 loss table, plus the drive home since its home_by line (#18), get
-## one; narration beats, sleep, the retire offer, sick and the breathers (the
-## coffee cart and the dinner choice, #18) are not games. The pan that cook
-## hosts is.
+## one; the office's news stamps, sleep, the retire offer, sick and the
+## breathers (the coffee cart and the dinner choice, #18) are not games. The
+## pan that cook hosts is.
 
 const COUNTED_SLOTS: Array[String] = ["wake", "brush", "shower", "clothes", "breakfast",
 		"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime"]

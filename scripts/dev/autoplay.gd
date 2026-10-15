@@ -36,7 +36,8 @@ extends SceneTree
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
-## Out-of-band hosts (late arrival, rank news, cooking) are measured too.
+## The out-of-band pan (cooking) is measured too. The office stamp gags
+## (warning, rank news, late arrival) host no scene, so they take no row.
 ## Exit 0 on a clean run; 1 on a stall (a node hosted over STALL_SECONDS,
 ## nothing hosted for IDLE_STALL_SECONDS, or the frame budget spent); 2 on
 ## bad args.
@@ -209,8 +210,6 @@ func _open(node: Node) -> void:
 	_current_start = _frame
 	_current_slot = _classify(node)
 	match _current_slot:
-		"late_arrival":
-			_tally.overruns.append(_game.clock.overrun())
 		"sick":
 			_tally.sick_days += 1
 		"sleep":
@@ -233,7 +232,9 @@ func _open(node: Node) -> void:
 	)
 	if slot == "drive":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
-			_tally.margins.append(_game.clock.remaining() - _game.clock.overrun()))
+			_tally.margins.append(_game.clock.remaining() - _game.clock.overrun())
+			if _game.clock.overrun() > 0.0:
+				_tally.overruns.append(_game.clock.overrun()))
 	if slot == "drive_home":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
 			_tally.home_margins.append(_game.cfg.home_budget() - _game.clock.elapsed))
@@ -273,12 +274,6 @@ func _classify(node: Node) -> String:
 		return slot
 	if node.scene_file_path == _scene_slots.cooking:
 		return "cooking"
-	if node.scene_file_path == _scene_slots.warning:
-		match slot:
-			"drive":
-				return "late_arrival"
-			"work_pm":
-				return "rank_news"
 	return "unknown(%s during %s)" % [node.scene_file_path.get_file(), slot]
 
 

@@ -94,11 +94,15 @@ func _on_timeout() -> void:
 	pass
 
 
-## Both the countdown and the gag tick here, on internal process.
+## Both the countdown and the gag tick on internal process.
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_INTERNAL_PROCESS:
-		return
-	var delta := get_process_delta_time()
+	if what == NOTIFICATION_INTERNAL_PROCESS:
+		_advance_timers(get_process_delta_time())
+
+
+## One frame of the countdown and the gag. Split from _notification so a test
+## can step it at a fixed delta and pin the frame a timer ends on.
+func _advance_timers(delta: float) -> void:
 	if _gag_left > 0.0:
 		_gag_left -= delta
 		if _gag_left <= 0.0:
