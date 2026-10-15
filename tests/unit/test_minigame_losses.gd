@@ -265,7 +265,7 @@ func test_a_triage_under_the_fail_score_is_an_avalanche_miss_that_keeps_its_scor
 	await wait_seconds(WAIT + 0.2)
 	assert_signal_emit_count(node, "finished", 1)
 	assert_true(_result(node).failed)
-	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the work EMA reads the real score")
+	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the reputation feed reads the real score")
 	assert_true(_gag_shown(node), "the inbox-avalanche gag pops")
 
 
@@ -306,7 +306,7 @@ func test_a_burst_under_the_fail_score_is_a_rejected_miss_that_keeps_its_score()
 	await wait_seconds(WAIT + 0.2)
 	assert_signal_emit_count(node, "finished", 1)
 	assert_true(_result(node).failed)
-	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the work EMA reads the real score")
+	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the reputation feed reads the real score")
 	assert_true(_gag_shown(node), "the REJECTED gag pops")
 
 

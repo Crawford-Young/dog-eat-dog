@@ -191,7 +191,7 @@ func _preset_state(preset: String) -> GameState:
 					- (cfg.salaries[state.rank] - cfg.daily_living_cost)
 		"on_warning":
 			state.warning = true
-			state.performance = 0.2
+			state.reputation = 0.2
 		"wreck_morning":
 			# Below sick_energy_threshold -> DaySchedule.build returns ["sick"].
 			state.energy = 8.0

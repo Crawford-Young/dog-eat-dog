@@ -88,11 +88,11 @@ func test_preset_state_flush_seeds_savings_one_margin_under_target() -> void:
 	)
 
 
-func test_preset_state_on_warning_seeds_warning_and_low_performance() -> void:
+func test_preset_state_on_warning_seeds_warning_and_low_reputation() -> void:
 	var lab := _fresh_lab()
 	var state: GameState = lab._preset_state("on_warning")
 	assert_true(state.warning)
-	assert_eq(state.performance, 0.2)
+	assert_eq(state.reputation, 0.2)
 
 
 func test_preset_state_wreck_morning_seeds_energy_below_the_sick_threshold() -> void:

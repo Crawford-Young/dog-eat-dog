@@ -122,7 +122,7 @@ unique_name_in_owner = true
 text = "flush (savings just under retirement target)"
 
 [node name="On_Warning" type="Button" parent="Menu/MenuBox/DayPresets"]
-text = "on warning (performance warning active)"
+text = "on warning (reputation warning active)"
 
 [node name="Wreck_Morning" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "wreck morning (energy 8, opens on sick)"

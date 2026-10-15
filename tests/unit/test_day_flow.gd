@@ -276,7 +276,7 @@ func test_a_sick_morning_is_one_unpaid_day_in_the_blanket() -> void:
 	assert_eq(main.state.wallet.savings, 0, "no work, no pay")
 	assert_string_contains(_summary_text(main), "no pay today")
 	assert_eq(main.state.rank, 0, "the ladder never ran")
-	assert_false(main.state.warning, "a sick day is not a performance judgement")
+	assert_false(main.state.warning, "a sick day is not a reputation judgement")
 	assert_eq(main.state.promote_streak, 2, "the streak waits out the blanket, it is not reset")
 	main._on_next_day_pressed()
 	assert_almost_eq(
@@ -340,8 +340,9 @@ func test_restarting_after_the_ending_starts_a_fresh_dog() -> void:
 func test_a_bad_day_earns_a_warning_the_cat_delivers_tomorrow() -> void:
 	# QA ruling (issue #10 / finding 1): the "warned" news lands as a
 	# same-day office stamp right after work_pm, not in the day-end summary.
+	# A bad day is a bad lunch too: lunch feeds reputation since #19.
 	var main := _fresh_main()
-	_walk(main, {"work_am": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
+	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
 	var host: Control = main.get_node("%MinigameHost")
 	assert_string_contains(
 		_stamp(main).text,
@@ -366,7 +367,7 @@ func test_a_sustained_promotion_announces_at_the_office_before_the_summary() -> 
 	# QA ruling (issue #10 / finding 1): rank news is a same-day office stamp,
 	# holding the day back until it is read.
 	var main := _fresh_main()
-	main.state.performance = 0.9
+	main.state.reputation = 0.9
 	main.state.promote_streak = main.cfg.promote_sustain_days - 1
 	_reseed(main)
 	_reading(main)
@@ -625,7 +626,7 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 	var main := _reading(_fresh_main())
 	var host: Control = main.get_node("%MinigameHost")
 	var clock_label: Label = main.get_node("%ClockLabel")
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	for slot in DaySchedule.build(main.state, main.cfg):
 		if slot == "drive":
 			main.clock.spend(999.0)
@@ -633,7 +634,7 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 		if slot == "drive":
 			assert_eq(main.schedule.current(), "drive", "the late stamp holds advance() back")
 			assert_almost_eq(
-				main.state.performance,
+				main.state.reputation,
 				before - main.cfg.lateness_debit_cap,
 				0.001,
 				"a wildly late arrival takes the capped debit",
@@ -656,7 +657,9 @@ func test_arriving_on_time_skips_the_late_stamp_entirely() -> void:
 	var host: Control = main.get_node("%MinigameHost")
 	_walk(main, {}, "drive")
 	assert_eq(main.schedule.current(), "coffee", "on time, the day just moves on")
-	assert_almost_eq(main.state.performance, 0.5, 0.001, "no debit for a punctual dog")
+	# A walk ticks no clock, so the dog arrives with the whole morning spare.
+	assert_almost_eq(main.state.reputation, 0.5 + main.cfg.boss_bump, 0.001,
+			"no debit for a punctual dog, only the in-before-the-boss bump")
 	assert_eq(
 		_current_minigame(host).scene_file_path,
 		"res://scenes/minigames/coffee.tscn",
@@ -962,11 +965,11 @@ func _stamped(main: Control, slot: String) -> Dictionary:
 func test_arriving_past_eight_stamps_the_drive_a_miss() -> void:
 	var main := _fresh_main()
 	main.clock.spend(main.clock.budget + 5.0)
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	var energy: float = main.state.energy
 	assert_true(_stamped(main, "drive").failed, "late is the drive's MISS")
 	assert_almost_eq(
-		main.state.performance,
+		main.state.reputation,
 		before - 5.0 * main.cfg.lateness_debit_per_min,
 		0.0001,
 		"the lateness debit is the whole charge — no generic loss cost on top",
@@ -978,6 +981,18 @@ func test_arriving_on_time_is_not_a_drive_miss() -> void:
 	var main := _fresh_main()
 	main.clock.spend(main.clock.budget - 1.0)
 	assert_false(_stamped(main, "drive").failed)
+
+
+## In before the boss (#19): the minutes to spare at 8:00 are stamped on the
+## drive's result, like the overrun, and StatEffects pays the bump from them.
+func test_the_drive_stamps_its_minutes_to_spare() -> void:
+	var main := _fresh_main()
+	main.clock.spend(main.clock.budget - main.cfg.boss_slack_minutes)
+	var before: float = main.state.reputation
+	var result := _stamped(main, "drive")
+	assert_almost_eq(result.slack, main.cfg.boss_slack_minutes, 0.0001)
+	assert_almost_eq(main.state.reputation, before + main.cfg.boss_bump, 0.0001,
+			"in before the boss")
 
 
 func test_getting_home_by_the_line_stamps_the_drive_home_a_hit() -> void:
@@ -995,13 +1010,13 @@ func test_getting_home_past_the_line_stamps_the_drive_home_a_miss() -> void:
 	main.schedule.set_slots(["drive_home", "dinner"] as Array[String])
 	main._start_slot()
 	main.clock.spend(main.cfg.home_budget() + 0.5)
-	var performance: float = main.state.performance
+	var reputation: float = main.state.reputation
 	var energy: float = main.state.energy
 	var result := _stamped(main, "drive_home")
 	assert_true(result.failed, "past home_by is the drive home's MISS")
 	assert_eq(Verdict.of("drive_home", result), Verdict.MISS)
 	# Wave-B ruling: the miss is paid through the evening clock and sleep.
-	assert_eq(main.state.performance, performance, "no generic loss cost")
+	assert_eq(main.state.reputation, reputation, "no generic loss cost")
 	assert_eq(main.state.energy, energy, "and no loss energy either")
 	assert_eq(main.clock.elapsed, main.cfg.home_budget() + 0.5,
 			"the stamp charges the evening clock nothing on top")
@@ -1012,11 +1027,11 @@ func test_a_late_band_night_stamps_free_time_a_miss() -> void:
 	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
 	main._start_slot()
 	main.clock.spend(main.cfg.evening_budget() + 1.0)
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	var result := _stamped(main, "freetime")
 	assert_eq(result.band, "late", "precondition")
 	assert_true(result.failed, "the late band is free time's MISS")
-	assert_eq(main.state.performance, before, "the sleep ledger is the charge, not the loss cost")
+	assert_eq(main.state.reputation, before, "the sleep ledger is the charge, not the loss cost")
 
 
 func test_a_mid_band_night_is_not_a_free_time_miss() -> void:
@@ -1298,13 +1313,13 @@ func test_the_clock_holds_still_during_the_stamp_and_effects_land_once() -> void
 	)
 	var elapsed: float = main.clock.elapsed
 	var energy: float = main.state.energy
-	var performance: float = main.state.performance
+	var reputation: float = main.state.reputation
 	main._process(main.cfg.stamp_hold_seconds * 0.5)
 	assert_eq(main.clock.elapsed, elapsed, "no clock spent during the stamp")
 	main._process(main.cfg.stamp_hold_seconds * 0.5 + 0.01)
 	assert_eq(main.clock.elapsed, elapsed, "nor on the frame the hold ends")
 	assert_eq(main.state.energy, energy, "the loss cost is not charged again after the hold")
-	assert_eq(main.state.performance, performance)
+	assert_eq(main.state.reputation, reputation)
 	main._process(1.0)
 	assert_almost_eq(main.clock.elapsed, elapsed + main.cfg.clock_scale, 0.001,
 			"and the clock resumes with the next slot")

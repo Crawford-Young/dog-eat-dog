@@ -62,8 +62,7 @@ func is_done() -> bool:
 	return _done
 
 
-## Decays with every game played. Nothing consumes it yet (see the D1
-## note in stat_effects.gd) — it is the hook for the wave-3 rep sink.
+## Decays with every game played. Nothing consumes it yet.
 func score() -> float:
 	return 1.0 / (1.0 + games_played)
 
