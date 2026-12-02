@@ -863,7 +863,7 @@ func test_start_from_slot_fast_forwards_past_the_morning() -> void:
 	main.start_from_slot = "drive_home"
 	add_child_autofree(main)
 	assert_eq(main.schedule.current(), "drive_home", "the day fast-forwards past the morning")
-	assert_true(main._evening, "entering an evening slot flips the evening clock")
+	assert_true(main.is_evening(), "entering an evening slot flips the evening clock")
 
 
 ## No guard on an unmatched name — pinned as the accepted dev-surface
@@ -1461,7 +1461,7 @@ func test_takeout_reaches_free_time_on_the_drive_homes_minute() -> void:
 func test_a_pan_hosted_from_a_dinner_first_day_runs_on_the_evening_clock() -> void:
 	var main := _fresh_main()
 	_at_dinner(main).finished.emit({"score": 1.0, "skipped": false, "choice": "cook"})
-	assert_true(main._evening, "the pan opened the evening")
+	assert_true(main.is_evening(), "the pan opened the evening")
 	assert_eq(main.clock.budget, main.cfg.evening_budget(), "on the evening's own clock")
 	assert_ne(main.clock.band_name(), "", "a banded one, so the HUD has a band to name")
 	main._process(1.0)

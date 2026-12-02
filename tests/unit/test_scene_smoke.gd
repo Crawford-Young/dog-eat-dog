@@ -228,7 +228,7 @@ func _breakfast_beat_starts(seed_value: int) -> Array:
 	node.setup({"window": 0.3, "speed": 1.6, "beats": 3, "rng": rng})
 	var starts: Array = []
 	for i in 3:
-		starts.append([node._beat.position, node._beat.get("_dir")])
+		starts.append([node.beat().position, node.beat().direction()])
 		node._press()
 	return starts
 
