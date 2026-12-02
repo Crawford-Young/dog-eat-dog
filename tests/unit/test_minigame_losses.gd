@@ -67,6 +67,15 @@ func _space() -> InputEventKey:
 	return event
 
 
+## A left-button press or release at `at`: how the player grabs and drops.
+func _left_mouse(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	return event
+
+
 func _type_char(node: Node, c: String) -> void:
 	var event := InputEventKey.new()
 	event.pressed = true
@@ -143,9 +152,9 @@ func test_dressing_in_time_is_not_a_miss() -> void:
 	var dog: Control = node.get_node("%DogZone")
 	for item_name in ["Shirt", "Pants", "Shoes", "Collar"]:
 		var item: Control = node.get_node("%Items").get_node(item_name)
-		node._held = item
+		node._unhandled_input(_left_mouse(item.get_global_rect().get_center(), true))
 		item.global_position = dog.global_position
-		node._try_wear()
+		node._unhandled_input(_left_mouse(dog.get_global_rect().get_center(), false))
 	assert_eq(_result(node), {"score": 1.0, "skipped": false, "failed": false})
 
 
@@ -162,7 +171,7 @@ func test_dressed_at_the_timeout_is_not_a_miss() -> void:
 
 func _breakfast_presses(node: Minigame, hits: Array[bool]) -> void:
 	for hit in hits:
-		node._beat.position = 0.5 if hit else 0.0
+		node.beat().position = 0.5 if hit else 0.0
 		node._unhandled_input(_space())
 
 

@@ -155,7 +155,7 @@ func _update_day_readout() -> void:
 	_day_readout.visible = true
 	var clock: DayClock = child.clock
 	var text: String
-	if not child._evening:
+	if not child.is_evening():
 		text = "morning · %.0f elapsed" % clock.elapsed
 	else:
 		text = "evening · %.0f elapsed · %s · bed-if-now %s" % [
@@ -163,12 +163,12 @@ func _update_day_readout() -> void:
 			clock.band_name(),
 			DayClock.format_minutes(cfg.evening_start_minutes + int(clock.elapsed)),
 		]
-	if child._bed_minute > 0.0:
+	if child.bed_minute() > 0.0:
 		# Freetime already ended and stamped the real bed minute — freeze the
 		# measurement on screen through the sleep beat rather than let
 		# "bed-if-now" keep drifting on a clock nothing spends anymore.
 		text += " · FINAL bed %s (elapsed %.0f)" % [
-			DayClock.format_minutes(int(child._bed_minute)), clock.elapsed,
+			DayClock.format_minutes(int(child.bed_minute())), clock.elapsed,
 		]
 	_day_readout.text = text
 

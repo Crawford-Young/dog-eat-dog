@@ -25,6 +25,11 @@ func _init(speed: float, window: float, start_phase := 0.0) -> void:
 		_dir = -1.0
 
 
+## Which way the cursor is moving: 1.0 rising, -1.0 falling. Read-only.
+func direction() -> float:
+	return _dir
+
+
 func tick(delta: float) -> void:
 	position += _dir * _speed * delta
 	while position > 1.0 or position < 0.0:

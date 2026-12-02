@@ -321,7 +321,7 @@ func test_breakfast_reports_each_beats_offset_from_the_centre() -> void:
 	add_child_autofree(node)
 	node.setup({"window": 0.3, "speed": 1.6, "beats": 3, "time_limit": 100.0})
 	for at in [0.5, 0.6, 0.1]:
-		node._beat.position = at
+		node.beat().position = at
 		node._press()
 	var d := node.probe_detail()
 	assert_eq(d.offsets.size(), 3)

@@ -150,6 +150,16 @@ var _probe_start := {}
 @onready var _ending_typer := TypewriterLabel.new()
 
 
+## Read-only: is the evening clock the one running? The lab's day readout reads it.
+func is_evening() -> bool:
+	return _evening
+
+
+## Read-only: the bed minute freetime stamped, or the seeded default before it.
+func bed_minute() -> float:
+	return _bed_minute
+
+
 func _ready() -> void:
 	add_child(_summary_typer)
 	_summary_typer.bind(_summary_label)

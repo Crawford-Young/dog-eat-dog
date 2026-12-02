@@ -49,6 +49,11 @@ func _art_folder() -> String:
 	return "breakfast"
 
 
+## The live beat, by contract the only way outside code reaches it.
+func beat() -> BeatTimer:
+	return _beat
+
+
 func setup(params: Dictionary) -> void:
 	_speed = params.speed
 	_window = params.window
