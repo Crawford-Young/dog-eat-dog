@@ -64,18 +64,21 @@ jobs:
         run: just import
 
       - name: Unit tests (GUT)
-        # The gate is NOT the exit code. GUT 9.7.1 reports "could not find script"
-        # for a test file that fails to PARSE, drops it, and still exits 0 — the
-        # suite silently shrinks instead of failing. Every assertion below exists
+        # The gate is NOT the exit code. GUT 9.7.1 drops a test file it cannot load
+        # and still exits 0, so the suite silently shrinks instead of failing. A
+        # parse failure or missing class prints "Ignoring script ... does not
+        # extend GutTest"; a missing file prints "Could not find script:" (capital
+        # C). The grep is case-insensitive and covers both. Every assertion below exists
         # because exit-code-only reads have shipped false greens in this domain.
         run: |
           set -euo pipefail
           just test 2>&1 | tee gut-output.txt
           echo "--- gate ---"
 
-          if grep -q "could not find script" gut-output.txt; then
-            echo "::error::GUT dropped a test script (parse failure). Suite ran incomplete."
-            grep "could not find script" gut-output.txt
+          DROPPED='ignoring script|could not find script'
+          if grep -Eqi "$DROPPED" gut-output.txt; then
+            echo "::error::GUT dropped a test script. Suite ran incomplete."
+            grep -Ei "$DROPPED" gut-output.txt
             exit 1
           fi
 
