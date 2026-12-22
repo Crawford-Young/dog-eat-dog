@@ -5,6 +5,7 @@ extends GutTest
 
 const Report := preload("res://scripts/dev/autoplay/report.gd")
 const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
+const Player := preload("res://scripts/dev/autoplay/player.gd")
 
 
 func _tally() -> Dictionary:
@@ -186,3 +187,50 @@ func test_the_season_count_includes_the_strips() -> void:
 	assert_string_contains(markdown,
 			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 1, none 0)")
 	assert_string_contains(markdown, "d2 mailroom #7/8 title_stripped")
+
+
+## Lose face (#27): what a run cost the dog's name, and every microgame by key.
+func test_the_report_prints_the_reputation_and_the_microgames() -> void:
+	var tally := _tally()
+	tally["final_reputation"] = 0.4567
+	tally["microgames"] = {
+		"printer": {"won": 2, "lost": 1}, "bowling": {"won": 0, "lost": 3},
+	}
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown, "- reputation: 0.46\n")
+	assert_string_contains(markdown, "- microgames: won 2, lost 4 (printer 2-1, bowling 0-3)\n")
+	assert_eq(JSON.parse_string(Report.json(tally)).microgames.printer.lost, 1.0)
+
+
+func test_a_tally_without_microgames_still_prints() -> void:
+	assert_string_contains(Report.markdown(_tally()), "- microgames: won 0, lost 0\n")
+
+
+func test_fun_night_sits_with_the_evening_in_the_table() -> void:
+	var tally := _tally()
+	tally["seconds"] = {"sleep": [4.0], "fun_night": [30.0], "work_pm": [25.0]}
+	var markdown := Report.markdown(tally)
+	assert_lt(markdown.find("| work_pm |"), markdown.find("| fun_night |"))
+	assert_lt(markdown.find("| fun_night |"), markdown.find("| sleep |"))
+
+
+## A stopped game is not being played, so none of the bot's time on it passes.
+func test_the_bot_waits_out_a_game_an_overlay_has_stopped() -> void:
+	var player := Player.new(null, Profiles.PROFILES.sharp, 1)
+	var node := Node.new()
+	add_child_autofree(node)
+	var done := [false]
+	var wait := func() -> void:
+		await player._wait(node, 3)
+		done[0] = true
+	wait.call()
+	player.ticked.emit()
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in 10:
+		player.ticked.emit()
+	assert_false(done[0], "ten frames under an overlay count for nothing")
+	node.process_mode = Node.PROCESS_MODE_INHERIT
+	player.ticked.emit()
+	assert_false(done[0])
+	player.ticked.emit()
+	assert_true(done[0])

@@ -8,8 +8,8 @@ const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 ## Report order: the day's slots as they run.
 const SLOT_ORDER: Array[String] = [
 	"wake", "retire_offer", "sick", "brush", "shower", "clothes", "breakfast",
-	"drive", "coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking",
-	"freetime", "sleep",
+	"drive", "coffee", "work_am", "lunch", "work_pm", "fun_night", "drive_home", "dinner",
+	"cooking", "freetime", "sleep",
 ]
 
 
@@ -77,6 +77,8 @@ static func markdown(t: Dictionary) -> String:
 		t.final_day, t.final_rank, "" if standing == "" else " " + standing,
 		t.final_savings, t.retirement_target,
 	])
+	lines.append("- reputation: %.2f" % t.get("final_reputation", 0.0))
+	lines.append("- microgames: %s" % _microgames_text(t.get("microgames", {})))
 	lines.append("- season ends: %s" % _season_counts(t.get("seasons", [])))
 	lines.append("- season log: %s" % _season_log(t.get("seasons", [])))
 	lines.append("- chores skipped: %s" % _skips_text(t.skips))
@@ -93,6 +95,19 @@ static func _activities_text(activities: Dictionary) -> String:
 		if activities[kind] > 0:
 			parts.append("%s %d" % [kind, activities[kind]])
 	return "none" if parts.is_empty() else ", ".join(parts)
+
+
+## "won 2, lost 1 (printer 2-1)": the total, then each key's won-lost.
+static func _microgames_text(microgames: Dictionary) -> String:
+	var won := 0
+	var lost := 0
+	var parts := PackedStringArray()
+	for key in microgames:
+		won += microgames[key].won
+		lost += microgames[key].lost
+		parts.append("%s %d-%d" % [key, microgames[key].won, microgames[key].lost])
+	var total := "won %d, lost %d" % [won, lost]
+	return total if parts.is_empty() else "%s (%s)" % [total, ", ".join(parts)]
 
 
 static func json(t: Dictionary) -> String:

@@ -36,6 +36,8 @@ extends SceneTree
 ##   free time        starts a book,   starts one of the other four, a
 ##                    then logs off    different one each day, logs off after 2
 ##                    (the pull can start others before or after)
+##   microgames       reads for        reads for 0.7-1.1 s, the wrong
+##                    0.4-0.6 s        move a quarter of the time
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
@@ -62,6 +64,7 @@ var _game: Control
 var _host: Control
 var _summary: Control
 var _ending: Control
+var _office: OfficeFloor
 var _hands: Hands
 var _player: Player
 var _scene_slots := {}
@@ -79,6 +82,8 @@ var _current_id := 0
 var _current_slot := ""
 var _current_start := 0
 var _woken_day := 0
+## The office overlay last handed to the bot (#27); it plays over the hosted game.
+var _overlay_id := 0
 
 ## Everything the report reads.
 var _tally := {
@@ -110,6 +115,8 @@ var _tally := {
 	## Every league season that ended (#19): run day, role, seat of seats, and
 	## what it settled to, read off the league once per day at the summary.
 	"seasons": [],
+	## Microgames by key, {won, lost}: the overlays' and the fun nights' (#27).
+	"microgames": {},
 }
 
 
@@ -134,6 +141,8 @@ func _initialize() -> void:
 	_host = _game.get_node("%MinigameHost")
 	_summary = _game.get_node("%Summary")
 	_ending = _game.get_node("%Ending")
+	_office = _game.get_node("%OfficeFloor")
+	_office.microgame_finished.connect(_record_microgame)
 	_hands = Hands.new(root)
 	var profile: Dictionary = Profiles.PROFILES[_args.profile]
 	_player = Player.new(_hands, profile, _args.seed * 7919 + Profiles.names().find(_args.profile))
@@ -213,6 +222,10 @@ func _observe() -> void:
 			_close_current()
 		if hosted != null:
 			_open(hosted)
+	var overlay := _office.overlay()
+	if overlay != null and overlay.get_instance_id() != _overlay_id:
+		_overlay_id = overlay.get_instance_id()
+		_player.play_microgames(overlay)
 	if _ending.visible:
 		_tally.retired_day = _game.state.day
 		_finish()
@@ -285,7 +298,14 @@ func _open(node: Node) -> void:
 	if slot == "drive_home":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
 			_tally.home_margins.append(_game.cfg.home_budget() - _game.clock.elapsed))
+	if slot == "fun_night":
+		(node as FunNight).game_played.connect(_record_microgame)
 	_player.play(_current_slot, node, _game.state.day)
+
+
+func _record_microgame(result: Dictionary) -> void:
+	var tally: Dictionary = _tally.microgames.get_or_add(result.key, {"won": 0, "lost": 0})
+	tally["lost" if result.failed else "won"] += 1
 
 
 func _record_score(slot: String, result: Dictionary, rank: int) -> void:
@@ -374,6 +394,7 @@ func _final_tally() -> Dictionary:
 		"final_day": _game.state.day,
 		"final_rank": League.role_name(_game.state.rank),
 		"final_standing": "#%d of %d" % [_game.state.league.seat, _game.state.league.seats()],
+		"final_reputation": _game.state.reputation,
 		"final_savings": _game.state.wallet.savings,
 		"retirement_target": _game.cfg.retirement_target,
 		"frames": _frame,

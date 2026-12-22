@@ -28,6 +28,11 @@ extends RefCounted
 ##   drive_zone_out   chance a drive decision is not acted on
 ##   drive_lookahead  how far up the road (route units) traffic is read
 ##   flick_px         freetime cursor speed while fighting the pull, px/frame
+##   micro_read       time spent on a microgame's prompt before the first input
+##   micro_slip       chance of the wrong move in one: touching what must be
+##                    left alone, clicking next to the right one
+##   aim_sd           aim error on a shot, in stage widths; aim_lead is how far
+##                    ahead of the target it aims (s)
 ##   skip             chance of skipping a skippable chore (brush, shower,
 ##                    breakfast)
 ##   misdrop          chance a dragged item is let go short of the dog
@@ -70,6 +75,10 @@ const PROFILES := {
 		"drive_zone_out": 0.0,
 		"drive_lookahead": 160.0,
 		"flick_px": 30.0,
+		"micro_read": Vector2(0.40, 0.60),
+		"micro_slip": 0.03,
+		"aim_sd": 0.03,
+		"aim_lead": 0.3,
 		"skip": 0.0,
 		"misdrop": 0.0,
 		"shoes_first": 0.0,
@@ -100,6 +109,10 @@ const PROFILES := {
 		"drive_zone_out": 0.15,
 		"drive_lookahead": 80.0,
 		"flick_px": 20.0,
+		"micro_read": Vector2(0.70, 1.10),
+		"micro_slip": 0.25,
+		"aim_sd": 0.09,
+		"aim_lead": 0.0,
 		"skip": 0.15,
 		"misdrop": 0.1,
 		"shoes_first": 0.25,
@@ -129,5 +142,8 @@ static func policy_rows(profile: Dictionary) -> Array[String]:
 			" / ".join(PackedStringArray(profile.evening)), profile.evening_plays,
 		],
 		"skippable chores skipped: %d%%" % roundi(profile.skip * 100.0),
+		"microgames: %.1f-%.1f s on the prompt, the wrong move %d%% of the time" % [
+			profile.micro_read.x, profile.micro_read.y, roundi(profile.micro_slip * 100.0),
+		],
 		"retire: take the offer the first morning it appears",
 	]
