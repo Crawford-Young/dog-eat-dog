@@ -67,6 +67,8 @@ var _player: Player
 var _scene_slots := {}
 var _frame := 0
 var _idle_frames := 0
+var _lesson_frames := 0
+var _owes_frame := false
 var _summary_frames := 0
 var _summary_pending := false
 var _done := false
@@ -161,14 +163,35 @@ func _parse_args(user_args: PackedStringArray) -> String:
 func _process(_delta: float) -> bool:
 	if _done:
 		return false
+	if _close_lesson():
+		return false
 	_frame += 1
 	_hands.tick()
 	_observe()
 	if _done:
 		return false
 	_player.ticked.emit()
+	_owes_frame = _game.is_teaching()
 	_check_stalls()
 	return false
+
+
+## Day 1's walkthrough holds the day. Its frames are neither counted nor played,
+## so the run goes on exactly as one without (#29). A lesson the bot's own input
+## brought up held back the rest of that frame, which the bot has played, so the
+## frame it closes on only makes that good. Any other cost the day nothing.
+func _close_lesson() -> bool:
+	if not _game.is_teaching():
+		return false
+	_hands.key(KEY_ENTER, true)
+	_hands.key(KEY_ENTER, false)
+	if not _game.is_teaching():
+		_lesson_frames = 0
+		return _owes_frame
+	_lesson_frames += 1
+	if _lesson_frames > IDLE_STALL_SECONDS * FPS:
+		_stall("lesson '%s' would not close" % _game.walkthrough().key())
+	return true
 
 
 # --- hosting ----------------------------------------------------------------
