@@ -347,6 +347,50 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## written under a headless display, whatever this says.
 @export var probes_enabled: bool = true
 
+## The evening's activities (#20): one couch, five gambles, one way out. Solo
+## ones swing tomorrow's bedtime refill (energy points), friends swings the
+## job's reputation (0..1), and all of them cost bedtime. Games keep
+## freetime_game_minutes and the fight keeps the temptation_* values above.
+## First guesses, waiting for the owner's ride.
+##
+## How hard each activity pulls next to the others, -1 (weakest) to 1
+## (strongest). The two ends are exactly one play's temptation_pull_growth
+## apart, so whatever was played last always out-pulls the rest at any energy.
+@export var evening_pull_lean_games: float = 0.2
+@export var evening_pull_lean_doomscroll: float = 0.6
+@export var evening_pull_lean_episode: float = 0.0
+@export var evening_pull_lean_book: float = -0.8
+@export var evening_pull_lean_friends: float = -0.3
+## Real seconds the "next episode in" bar takes to run out; 0 turns autoplay
+## off. Crossing the couch to cancel takes a flick, so this is a decision, not
+## a reflex test.
+@export var evening_autoplay_time: float = 4.0
+## Real seconds an outcome's line stays up, and how long the dog sleeps on the
+## couch before the evening ends when the book wins.
+@export var evening_outcome_hold: float = 2.0
+@export var evening_games_win_chance: float = 0.5
+@export var evening_games_energy_swing: float = 8.0
+@export var evening_doomscroll_minutes: float = 15.0
+@export var evening_doomscroll_good_chance: float = 0.25
+@export var evening_doomscroll_energy_gain: float = 2.0
+@export var evening_doomscroll_energy_loss: float = 4.0
+@export var evening_episode_minutes: float = 40.0
+@export var evening_episode_energy_min: float = 1.0
+@export var evening_episode_energy_max: float = 4.0
+@export var evening_book_minutes: float = 20.0
+@export var evening_book_energy: float = 3.0
+@export var evening_book_asleep_chance: float = 0.35
+## A chapter the dog falls asleep in is cut short. A full 20 minutes from the
+## home_by line (21:46) already misses the 22:00 early line, so without this the
+## book could never win the early band; 8 lands 21:54 plus the seconds it took.
+@export var evening_book_asleep_minutes: float = 8.0
+## Friends: whole minutes, rolled, and unknown until the bill lands.
+@export var evening_friends_minutes_min: int = 30
+@export var evening_friends_minutes_max: int = 60
+@export var evening_friends_good_chance: float = 0.5
+@export var evening_friends_reputation_min: float = 0.03
+@export var evening_friends_reputation_max: float = 0.1
+
 
 ## The morning's game-minute budget, derived. game.gd builds every DayClock
 ## from this; nothing stores it.

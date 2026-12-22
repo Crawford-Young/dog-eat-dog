@@ -1,0 +1,201 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/evening_minigame.gd" id="1"]
+
+[node name="Evening" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Prompt" type="Label" parent="."]
+anchor_left = 0.36
+anchor_top = 0.72
+anchor_right = 0.64
+anchor_bottom = 0.82
+mouse_filter = 2
+text = "it's late. the cursor knows where it wants to go. log off to end the night."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Home" type="Control" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+mouse_filter = 2
+
+[node name="DoomscrollButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+offset_left = -395.0
+offset_top = -36.0
+offset_right = -185.0
+offset_bottom = 36.0
+focus_mode = 0
+text = "just a quick scroll"
+alignment = 2
+
+[node name="Prop" type="Control" parent="DoomscrollButton"]
+anchor_bottom = 1.0
+offset_right = 56.0
+mouse_filter = 2
+
+[node name="FriendsButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+offset_left = -310.0
+offset_top = -241.0
+offset_right = -100.0
+offset_bottom = -169.0
+focus_mode = 0
+text = "see friends"
+alignment = 2
+
+[node name="Prop" type="Control" parent="FriendsButton"]
+anchor_bottom = 1.0
+offset_right = 56.0
+mouse_filter = 2
+
+[node name="GamesButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+offset_left = -105.0
+offset_top = -326.0
+offset_right = 105.0
+offset_bottom = -254.0
+focus_mode = 0
+text = "one more game"
+alignment = 2
+
+[node name="Prop" type="Control" parent="GamesButton"]
+anchor_bottom = 1.0
+offset_right = 56.0
+mouse_filter = 2
+
+[node name="BookButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+offset_left = 100.0
+offset_top = -241.0
+offset_right = 310.0
+offset_bottom = -169.0
+focus_mode = 0
+text = "read a book"
+alignment = 2
+
+[node name="Prop" type="Control" parent="BookButton"]
+anchor_bottom = 1.0
+offset_right = 56.0
+mouse_filter = 2
+
+[node name="EpisodeButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.6111
+anchor_right = 0.5
+anchor_bottom = 0.6111
+offset_left = 185.0
+offset_top = -36.0
+offset_right = 395.0
+offset_bottom = 36.0
+focus_mode = 0
+text = "next episode"
+alignment = 2
+
+[node name="Prop" type="Control" parent="EpisodeButton"]
+anchor_bottom = 1.0
+offset_right = 56.0
+mouse_filter = 2
+
+[node name="LogoffButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 70.0
+offset_top = -142.0
+offset_right = 250.0
+offset_bottom = -78.0
+focus_mode = 0
+text = "log off"
+
+[node name="OutcomeLabel" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.28
+anchor_top = 0.42
+anchor_right = 0.72
+anchor_bottom = 0.54
+mouse_filter = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Autoplay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="AutoplayLabel" type="Label" parent="Autoplay"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -172.0
+offset_right = -70.0
+offset_bottom = -146.0
+mouse_filter = 2
+text = "next episode in ..."
+horizontal_alignment = 1
+
+[node name="AutoplayBar" type="ProgressBar" parent="Autoplay"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -142.0
+offset_right = -70.0
+offset_bottom = -126.0
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="CancelButton" type="Button" parent="Autoplay"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -118.0
+offset_right = -70.0
+offset_bottom = -66.0
+focus_mode = 0
+text = "cancel"
+
+[node name="VirtualCursor" type="ColorRect" parent="."]
+unique_name_in_owner = true
+offset_right = 12.0
+offset_bottom = 12.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
