@@ -17,6 +17,7 @@ func before_each() -> void:
 	add_child_autofree(_hand.screen)
 	_cfg = BalanceConfig.new()
 	_cfg.stamp_hold_seconds = 0.0
+	_cfg.stamp_line_hold_seconds = 0.0
 	_cfg.read_base_seconds = 0.0
 	_cfg.read_seconds_per_word = 0.0
 	_cfg.fun_night_chance = 0.0
@@ -250,7 +251,7 @@ func test_a_sick_day_has_none_of_it() -> void:
 # --- the obituary ---
 
 func test_a_days_own_loss_is_named_on_its_stamp_and_in_the_obituary() -> void:
-	_cfg.stamp_hold_seconds = 0.8
+	_cfg.stamp_line_hold_seconds = 1.8
 	var main := _day("wake")
 	main._hosted.finished.emit({"score": 0.0, "skipped": false, "failed": true})
 	var line: Label = main.get_node("%StampLineLabel")
@@ -259,6 +260,25 @@ func test_a_days_own_loss_is_named_on_its_stamp_and_in_the_obituary() -> void:
 	assert_eq(main.state.obituary.lines(), [line.text])
 	main._release_stamp()
 	assert_false(line.visible)
+
+
+## 0.8 s names a verdict but is too short to read a line in.
+func test_a_stamp_with_a_line_holds_long_enough_to_read_and_the_clock_waits() -> void:
+	var shipped := BalanceConfig.new()
+	assert_gt(shipped.stamp_line_hold_seconds, shipped.stamp_hold_seconds)
+	_cfg.stamp_hold_seconds = shipped.stamp_hold_seconds
+	_cfg.stamp_line_hold_seconds = shipped.stamp_line_hold_seconds
+	var main := _day("wake")
+	var elapsed: float = main.clock.elapsed
+	main._hosted.finished.emit({"score": 0.0, "skipped": false, "failed": true})
+	main._process(shipped.stamp_line_hold_seconds - 0.1)
+	assert_true((main.get_node("%StampLineLabel") as Label).visible, "still up to be read")
+	assert_eq(main.clock.elapsed, elapsed)
+	main._process(0.11)
+	assert_eq(main.schedule.current(), "brush")
+	main._hosted.finished.emit({"score": 1.0, "skipped": false, "failed": false})
+	main._process(shipped.stamp_hold_seconds + 0.01)
+	assert_eq(main.schedule.current(), "shower", "a stamp with no line goes at the usual time")
 
 
 func test_the_ending_reads_the_obituary_and_a_restart_clears_it() -> void:
