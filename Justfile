@@ -29,6 +29,10 @@ test-one file:
 autoplay *args:
     "{{godot}}" --headless --fixed-fps 60 --path . -s res://scripts/dev/autoplay.gd -- {{args}}
 
+# dev lab for the lose-face microgames (#27): each one, fun night, overlays, obituary
+face-lab:
+    "{{godot}}" --path . res://scenes/dev/face_lab.tscn
+
 # import assets headlessly (after adding/editing scenes or assets)
 import:
     "{{godot}}" --headless --path . --import
