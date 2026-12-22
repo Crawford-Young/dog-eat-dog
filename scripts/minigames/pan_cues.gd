@@ -40,8 +40,9 @@ var over := false:
 	set(value):
 		over = value
 		queue_redraw()
-## Whether the last paint was lit, read by the tests.
-var painted_live := false
+## The colour the last paint gave the accept range, read by the tests; clear
+## when it drew none.
+var painted_range := Color.TRANSPARENT
 var _flash := Color.TRANSPARENT:
 	set(value):
 		_flash = value
@@ -101,7 +102,7 @@ func flash(hit: bool) -> void:
 
 
 func _draw() -> void:
-	painted_live = false
+	painted_range = Color.TRANSPARENT
 	if verb and verb.beat():
 		_draw_landing()
 	elif verb and verb is CookingVerbs.Circle:
@@ -114,15 +115,15 @@ func _draw() -> void:
 func _draw_landing() -> void:
 	var mark := landing_mark()
 	var live := is_live()
-	painted_live = live
-	draw_rect(mark, LIVE if live else WAITING)
+	painted_range = LIVE if live else WAITING
+	draw_rect(mark, painted_range)
 	draw_rect(mark.grow(1.0), Color.WHITE if live else TRACK, false, 2.0)
 	var middle := mark.get_center().y
 	for side: float in [-1.0, 1.0]:
 		var tip := size.x / 2.0 + side * (MARK_WIDTH / 2.0 + 10.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(tip, middle),
 				Vector2(tip + side * 18.0, middle - 11.0), Vector2(tip + side * 18.0, middle + 11.0)]),
-				LIVE if live else WAITING)
+				painted_range)
 	var line := fall_y(verb.beat().position)
 	draw_line(Vector2(size.x / 2.0 - LINE_WIDTH / 2.0, line),
 			Vector2(size.x / 2.0 + LINE_WIDTH / 2.0, line), Color.WHITE, 3.0)
@@ -130,7 +131,7 @@ func _draw_landing() -> void:
 
 func _draw_stir() -> void:
 	var live := is_live()
-	painted_live = live
+	painted_range = LIVE if live else WAITING
 	draw_colored_polygon(_ellipse(SURFACE), Color(SHINE_COLOR, shine() * 0.75))
 	draw_colored_polygon(_ellipse(SURFACE), Color(SCORCH_COLOR, scorch() * 0.85))
 	if live:
@@ -140,7 +141,7 @@ func _draw_stir() -> void:
 	var head := gauge_angle(verb.meter().value)
 	_draw_rim(gauge_angle(0.0), gauge_angle(1.0), TRACK, GAUGE_THICKNESS + 4.0)
 	_draw_rim(gauge_angle(0.0), head, FILL, GAUGE_THICKNESS)
-	_draw_rim(band.x, band.y, LIVE if live else WAITING, GAUGE_THICKNESS * 2.0)
+	_draw_rim(band.x, band.y, painted_range, GAUGE_THICKNESS * 2.0)
 	draw_circle(_on_rim(head), GAUGE_THICKNESS * 0.75, Color.WHITE)
 
 

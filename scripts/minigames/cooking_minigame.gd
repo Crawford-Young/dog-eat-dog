@@ -12,10 +12,10 @@ extends Minigame
 ##        shines.
 ##   hold: hold; the plate fills; let go in the band.
 ## Two layers: pictures below, each an art slot a PNG replaces with no code
-## change (the pan on its stove, and each step's own art), and cues on top,
-## drawn by PanCues, PlateCues and StepMarks from what the driver accepts. All
-## recipe economics stay in CookingSession; this script only routes input to
-## the step's driver. The pan is lost (issue #17) on its spoil_limit-th spoiled
+## change (the pan on its stove, and each step's own art), and cues on top
+## (only a tap's falling pieces pass over them), drawn by PanCues, PlateCues and
+## StepMarks from what the driver accepts. All recipe economics stay in
+## CookingSession; this script only routes input to the step's driver. The pan is lost (issue #17) on its spoil_limit-th spoiled
 ## step, or when the time limit runs out; a spoil-limit MISS carries the
 ## session result, so the real score still pays the cooking energy.
 

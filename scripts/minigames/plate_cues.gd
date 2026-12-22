@@ -21,8 +21,9 @@ var over := false:
 	set(value):
 		over = value
 		queue_redraw()
-## Whether the last paint was lit, read by the tests.
-var painted_live := false
+## The colour the last paint gave the accept range, read by the tests; clear
+## when it drew none.
+var painted_range := Color.TRANSPARENT
 
 
 ## Whether a press or a release counts right now; never once the pan is over.
@@ -42,19 +43,19 @@ func band() -> Vector2:
 
 
 func _draw() -> void:
-	painted_live = false
+	painted_range = Color.TRANSPARENT
 	if verb == null or not verb is CookingVerbs.Hold:
 		return
 	var value := verb.meter().value
 	var live := is_live()
-	painted_live = live
+	painted_range = PanCues.LIVE if live else PanCues.WAITING
 	var middle := size / 2.0
 	if value > 0.0:
 		draw_colored_polygon(_food(value), FOOD)
 	var span := band()
 	var half := WELL_RADIUS + BAND_OVERHANG
 	var rect := Rect2(middle.x - half, span.x, half * 2.0, span.y - span.x)
-	draw_rect(rect, Color(PanCues.LIVE if live else PanCues.WAITING, 0.85))
+	draw_rect(rect, Color(painted_range, 0.85))
 	draw_rect(rect.grow(1.0), Color.WHITE if live else PanCues.TRACK, false, 2.0)
 	if value > 0.0:
 		var reach := _half_width(value)
