@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/day_summary.tscn" id="2"]
 
 [node name="Main" type="Control"]
 anchor_right = 1.0
@@ -90,29 +91,9 @@ step = 0.0
 value = 1.0
 show_percentage = false
 
-[node name="Summary" type="Panel" parent="."]
+[node name="Summary" parent="." instance=ExtResource("2")]
 unique_name_in_owner = true
-anchor_left = 0.3
-anchor_top = 0.05
-anchor_right = 0.7
-anchor_bottom = 0.95
 visible = false
-
-[node name="SummaryLabel" type="Label" parent="Summary"]
-unique_name_in_owner = true
-anchor_left = 0.1
-anchor_top = 0.04
-anchor_right = 0.9
-anchor_bottom = 0.86
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="NextDayButton" type="Button" parent="Summary"]
-anchor_left = 0.3
-anchor_top = 0.88
-anchor_right = 0.7
-anchor_bottom = 0.96
-text = "next day"
 
 [node name="Ending" type="Panel" parent="."]
 unique_name_in_owner = true
@@ -138,5 +119,5 @@ anchor_right = 0.7
 anchor_bottom = 0.85
 text = "again, but softer"
 
-[connection signal="pressed" from="Summary/NextDayButton" to="." method="_on_next_day_pressed"]
+[connection signal="next_day" from="Summary" to="." method="_on_next_day_pressed"]
 [connection signal="pressed" from="Ending/RestartButton" to="." method="_on_restart_pressed"]

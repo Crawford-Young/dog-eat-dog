@@ -35,6 +35,10 @@ const NAMES: Array[String] = [
 ]
 ## Each mid-table season puts the next word in front of the title, with a raise.
 const TITLE_WORDS: Array[String] = ["senior", "lead", "principal", "chief", "global"]
+## Seats moved, for the HUD and the summary's table. Plain text (ruled
+## 2026-10-15): ▲ and ▼ draw in neither bundled font.
+const SEAT_UP := "+%d"
+const SEAT_DOWN := "-%d"
 
 ## The role this table is for: the dog's GameState.rank at its last close.
 var role := 0
@@ -63,6 +67,13 @@ static func title(role_index: int, words: int) -> String:
 		parts.append(TITLE_WORDS[i])
 	parts.append(role_name(role_index))
 	return " ".join(parts)
+
+
+## Seats moved as text, "" for none.
+static func move_text(seats_moved: int) -> String:
+	if seats_moved == 0:
+		return ""
+	return (SEAT_UP if seats_moved > 0 else SEAT_DOWN) % absi(seats_moved)
 
 
 ## The rung's day of pay: the role's salary plus, per word, 1 / (TITLE_WORDS + 1)

@@ -38,26 +38,15 @@ const DOG_STATES := ["a husk", "running on fumes", "kinda tired", "doing okay", 
 ## last day, to a dog in its rung's drop zone, so it reads true for a strip as
 ## for a relegation. The mailroom's one-day season has no such morning.
 const REVIEW_COPY := "per my last email: the review period closes today. you are currently in the bottom two. no pressure. circling back at five."
-## A season's end as the office's news (the role or the new title fills the %s),
-## and the sick day's summary line.
+## A season's end as the office's news: the role or the new title fills the %s.
 const EVENT_COPY := {
 	"promoted": "per my last email: please welcome our newest %s. your old desk has already been reassigned.",
 	"relegated": "per my last email: effective immediately, you will be supporting the %s team. from a lower floor.",
 	"title_inflation": "per my last email: your title is now %s. a modest raise has been approved. congratulations.",
 	"title_stripped": "per my last email: following a review, your title is now %s. the raise has been reversed. no further action is needed.",
-	"sick_no_pay": "no pay today. the blanket understood.",
 }
-## The league's glyphs (#19). ▲ ▼ ─ draw in neither bundled font (tofu on the
-## web), so the moves and the zone lines are plain text (ruled): the seats
-## moved since the last close, and a zone's divider.
-const SEAT_UP := "+%d"
-const SEAT_DOWN := "-%d"
-const ZONE_LINE := "—— %s ——"
 const SENIOR_TEASE := "word is, senior roles go to dogs the office knows. maybe eat lunch with people more."
-## Telegraphed a night early so a sick morning is never a surprise.
-const WOBBLE_COPY := "the dog can barely lift its head. tomorrow might not happen."
 const LATE_COPY := "you slink in at %s. the cat checks the clock. says nothing. writes nothing down. probably."
-const STINK_COPY := "the stink kept its own desk chair today"
 const ZONE_COLORS := {
 	"calm": Color(1.0, 1.0, 1.0),
 	"amber": Color(1.0, 0.8, 0.3),
@@ -116,8 +105,7 @@ var probes: ProbeLog
 var _probe_start := {}
 
 @onready var _host: Control = %MinigameHost
-@onready var _summary: Panel = %Summary
-@onready var _summary_label: Label = %SummaryLabel
+@onready var _summary: DaySummary = %Summary
 @onready var _day_label: Label = %DayLabel
 @onready var _dog_label: Label = %DogLabel
 @onready var _rank_label: Label = %RankLabel
@@ -128,7 +116,6 @@ var _probe_start := {}
 @onready var _ending_label: Label = %EndingLabel
 @onready var _clock_label: Label = %ClockLabel
 @onready var _timer_bar: Range = %TimerBar
-@onready var _summary_typer := TypewriterLabel.new()
 @onready var _ending_typer := TypewriterLabel.new()
 
 
@@ -143,8 +130,6 @@ func bed_minute() -> float:
 
 
 func _ready() -> void:
-	add_child(_summary_typer)
-	_summary_typer.bind(_summary_label)
 	add_child(_ending_typer)
 	_ending_typer.bind(_ending_label)
 	_summary.visible = false
@@ -310,17 +295,8 @@ func _update_rank_label() -> void:
 	var standing := "%s · #%d of %d" % [
 		League.title(league.role, league.title_words), league.seat, league.seats(),
 	]
-	var move := _move_text(league.moved)
+	var move := League.move_text(league.moved)
 	_rank_label.text = standing if move == "" else "%s %s" % [standing, move]
-
-
-## Seats moved as text, "" for none.
-func _move_text(moved: int) -> String:
-	if moved > 0:
-		return SEAT_UP % moved
-	if moved < 0:
-		return SEAT_DOWN % -moved
-	return ""
 
 
 ## Instantiates `scene_key`'s scene into the host and makes it the hosted game.
@@ -654,28 +630,25 @@ func _show_late_stamp() -> void:
 ## costs, so it must never be called twice for one day. Rank news (a season's
 ## end) is not handled here — it's a same-day stamp fired when the league day
 ## closes (_show_rank_news), before this gets called. The summary shows the
-## table that close left, never its news.
+## table that close left, never its news, and none on a day that closed none.
 func _show_summary() -> void:
 	_clock_running = false
 	var report := StatEffects.close_day(state, cfg)
 	_update_score()
-	var events: Array = report.events
-	var lines: Array[String] = ["day %d done" % state.day]
-	if events.has("sick_no_pay"):
-		lines.append(EVENT_COPY["sick_no_pay"])
-	else:
-		lines.append("paid %d bone-bucks" % report.pay)
-	lines.append("rent and kibble took %d" % report.cost)
 	var close := state.league.last_close
-	if not close.is_empty() and close.run_day == state.day:
-		lines.append_array(_table_lines(close))
-	lines.append("dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)])
-	if not state.showered_today and not state.sick_today:
-		lines.append(STINK_COPY)
-	if Difficulty.is_sick_morning(state.waking_energy(cfg), cfg):
-		lines.append(WOBBLE_COPY)
+	_summary.setup({
+		"day": state.day,
+		"pay": report.pay,
+		"cost": report.cost,
+		"sick": report.events.has("sick_no_pay"),
+		"close": close if close.get("run_day") == state.day else {},
+		"dog_state": DOG_STATES[Difficulty.clarity_tier(state.energy)],
+		"stink": not state.showered_today and not state.sick_today,
+		# Telegraphed a night early, so a sick morning is never a surprise.
+		"wobble": Difficulty.is_sick_morning(state.waking_energy(cfg), cfg),
+		"text_speed": cfg.typewriter_chars_per_sec,
+	})
 	_summary.visible = true
-	_summary_typer.play("\n".join(lines), cfg.typewriter_chars_per_sec)
 
 
 func _show_ending() -> void:
@@ -691,31 +664,6 @@ func _show_ending() -> void:
 		],
 		cfg.typewriter_chars_per_sec,
 	)
-
-
-## The league table a close left, as the summary prints it (ruling
-## 2026-10-15): the rung played, its title from before the settle (and the
-## season's day, when it runs longer than one), then every seat, best first,
-## with no reputation number. The zones are divider lines, the drop zone the
-## rung's own, and the dog's row carries the seats it moved.
-func _table_lines(close: Dictionary) -> Array[String]:
-	var spec: Dictionary = League.ROLES[close.role]
-	var drop := League.drop_zone(close.role, close.title_words)
-	var header := League.title(close.role, close.title_words).to_upper()
-	if close.days > 1:
-		header += " · day %d of %d" % [close.day, close.days]
-	var lines: Array[String] = [header]
-	var rows: Array = close.rows
-	for i in rows.size():
-		var row: Dictionary = rows[i]
-		var line := "%2d. %s" % [i + 1, row.name]
-		var move := _move_text(close.moved) if row.you else ""
-		lines.append(line if move == "" else "%s   %s" % [line, move])
-		if i + 1 == spec.promote:
-			lines.append(ZONE_LINE % "promotion")
-		if drop > 0 and i + 1 == rows.size() - drop:
-			lines.append(ZONE_LINE % "relegation")
-	return lines
 
 
 func _on_next_day_pressed() -> void:

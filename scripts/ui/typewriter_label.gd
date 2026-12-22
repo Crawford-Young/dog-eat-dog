@@ -9,11 +9,17 @@ signal completed
 
 var _writer: Typewriter
 var _target: Control
+var _reveal := false
 var _emitted: bool = true
 
 
-func bind(target: Control) -> void:
+## With `reveal`, a line is laid out whole and uncovered in place, so on a
+## laid-out screen it neither rewraps nor moves what is around it as it types.
+func bind(target: Control, reveal := false) -> void:
 	_target = target
+	_reveal = reveal
+	if reveal:
+		target.set("visible_characters_behavior", TextServer.VC_CHARS_AFTER_SHAPING)
 
 
 ## `shown` leading characters show whole at once (Typewriter).
@@ -21,6 +27,8 @@ func play(text: String, chars_per_sec: float = Typewriter.DEFAULT_CHARS_PER_SEC,
 		shown := 0) -> void:
 	_writer = Typewriter.new(text, chars_per_sec, shown)
 	_emitted = false
+	if _reveal:
+		_target.set("text", text)
 	_render()
 
 
@@ -49,5 +57,7 @@ func _process(delta: float) -> void:
 
 
 func _render() -> void:
-	if _target != null:
+	if _reveal:
+		_target.set("visible_characters", _writer.visible_count())
+	elif _target != null:
 		_target.set("text", _writer.visible_text())

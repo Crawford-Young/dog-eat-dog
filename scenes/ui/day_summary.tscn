@@ -1,0 +1,125 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/day_summary.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="Sheet"]
+content_margin_left = 20.0
+content_margin_top = 18.0
+content_margin_right = 20.0
+content_margin_bottom = 26.0
+bg_color = Color(0.18, 0.18, 0.18, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="DaySummary" type="PanelContainer"]
+custom_minimum_size = Vector2(512, 0)
+anchor_left = 0.5
+anchor_top = 0.95
+anchor_right = 0.5
+anchor_bottom = 0.95
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Sheet")
+script = ExtResource("1")
+
+[node name="Groups" type="VBoxContainer" parent="."]
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Groups"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="Money" type="VBoxContainer" parent="Groups"]
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="NoPay" type="Label" parent="Groups/Money"]
+unique_name_in_owner = true
+autowrap_mode = 2
+
+[node name="Pay" type="HBoxContainer" parent="Groups/Money"]
+unique_name_in_owner = true
+mouse_filter = 2
+
+[node name="What" type="Label" parent="Groups/Money/Pay"]
+size_flags_horizontal = 3
+text = "bone-bucks paid"
+
+[node name="PayAmount" type="Label" parent="Groups/Money/Pay"]
+unique_name_in_owner = true
+theme_override_colors/font_color = Color(0.45, 0.9, 0.45, 1)
+
+[node name="Cost" type="HBoxContainer" parent="Groups/Money"]
+mouse_filter = 2
+
+[node name="What" type="Label" parent="Groups/Money/Cost"]
+size_flags_horizontal = 3
+text = "rent and kibble took"
+
+[node name="CostAmount" type="Label" parent="Groups/Money/Cost"]
+unique_name_in_owner = true
+
+[node name="Table" type="VBoxContainer" parent="Groups"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Rule" type="ColorRect" parent="Groups/Table"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(1, 1, 1, 0.2)
+
+[node name="Header" type="HBoxContainer" parent="Groups/Table"]
+mouse_filter = 2
+
+[node name="League" type="Label" parent="Groups/Table/Header"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+autowrap_mode = 2
+
+[node name="Season" type="Label" parent="Groups/Table/Header"]
+unique_name_in_owner = true
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.7)
+
+[node name="Rows" type="VBoxContainer" parent="Groups/Table"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Rule" type="ColorRect" parent="Groups"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(1, 1, 1, 0.2)
+
+[node name="Lines" type="VBoxContainer" parent="Groups"]
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Dog" type="Label" parent="Groups/Lines"]
+unique_name_in_owner = true
+autowrap_mode = 2
+
+[node name="Stink" type="Label" parent="Groups/Lines"]
+unique_name_in_owner = true
+autowrap_mode = 2
+
+[node name="Wobble" type="Label" parent="Groups/Lines"]
+unique_name_in_owner = true
+theme_override_colors/font_color = Color(1, 0.8, 0.3, 1)
+autowrap_mode = 2
+
+[node name="ButtonRoom" type="Control" parent="Groups"]
+custom_minimum_size = Vector2(0, 54)
+mouse_filter = 2
+
+[node name="NextDayButton" type="Button" parent="."]
+custom_minimum_size = Vector2(205, 52)
+size_flags_horizontal = 4
+size_flags_vertical = 8
+text = "next day"
