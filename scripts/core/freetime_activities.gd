@@ -17,6 +17,59 @@ const BOOK := "book"
 const FRIENDS := "friends"
 const KINDS: Array[String] = [GAMES, DOOMSCROLL, EPISODE, BOOK, FRIENDS]
 
+## What the title card says the dog is doing, and with what. No digits: they
+## would read as a price or a payout.
+const HEADERS := {
+	GAMES: "now playing",
+	DOOMSCROLL: "now scrolling",
+	EPISODE: "now watching",
+	BOOK: "now reading",
+	FRIENDS: "now out",
+}
+const TITLES := {
+	GAMES: [
+		"Bark Souls III",
+		"Kibble Kingdoms",
+		"Space Fetch: Zero G",
+		"Night of the Living Squirrels",
+		"Just One More Hand",
+		"Clash of Collars",
+		"Jurassic Bark",
+		"Super Sniffer Bros.",
+		"Startup Tycoon: Series B",
+		"Fetch League: Ranked",
+		"The Wizard of Paws",
+		"Spreadsheet Simulator",
+	],
+	DOOMSCROLL: [
+		"everyone's holiday photos",
+		"a thread about your industry",
+		"strangers, arguing",
+		"somebody's promotion post",
+		"news, but worse",
+	],
+	EPISODE: [
+		"The Great British Bark Off",
+		"Better Call Paul",
+		"Law & Odour",
+		"Keeping Up With The Corgis",
+		"The Office Dog",
+	],
+	BOOK: [
+		"Of Mice and Mutts",
+		"The Subtle Art of Fetch",
+		"Who Moved My Bone?",
+		"War and Fleas",
+		"The Great Catsby",
+	],
+	FRIENDS: [
+		"one drink with the pack",
+		"trivia night, wrong answers only",
+		"karaoke. you did not suggest it",
+		"dinner at somebody's new flat",
+	],
+}
+
 ## The outcome in words, by which way it went: the player never sees a swing.
 ## Every kind has both sides, even the ones that only pay today, so a retune
 ## below zero cannot run out of copy.
@@ -89,41 +142,34 @@ const ASLEEP_LINES: Array[String] = [
 
 
 ## One go at `kind`: {kind, minutes, energy_swing, reputation_swing, line,
-## ends_night}. Every key is always there, and the swing a kind does not gamble
-## on stays 0, so a host never asks which kind it got. {} for an unknown kind.
-static func roll(kind: String, cfg: BalanceConfig, rng: RandomNumberGenerator) -> Dictionary:
-	var minutes := 0.0
+## ends_night}. `odds` is Difficulty.evening_odds. Every key is always there, and
+## the swing a kind does not gamble on stays 0, so a host never asks which kind it
+## got. {} for an unknown kind.
+static func roll(kind: String, odds: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	if not kind in KINDS:
+		return {}
+	var o: Dictionary = odds[kind]
+	var minutes: float = o.get("minutes", 0.0)
 	var energy := 0.0
 	var reputation := 0.0
 	var asleep := false
 	match kind:
 		GAMES:
-			minutes = cfg.freetime_game_minutes
-			energy = cfg.evening_games_energy_swing
-			if not _hits(cfg.evening_games_win_chance, rng):
-				energy = -energy
+			energy = o.energy_swing if _hits(o.good_chance, rng) else -o.energy_swing
 		DOOMSCROLL:
-			minutes = cfg.evening_doomscroll_minutes
-			energy = -cfg.evening_doomscroll_energy_loss
-			if _hits(cfg.evening_doomscroll_good_chance, rng):
-				energy = cfg.evening_doomscroll_energy_gain
+			energy = o.energy_gain if _hits(o.good_chance, rng) else -o.energy_loss
 		EPISODE:
-			minutes = cfg.evening_episode_minutes
-			energy = rng.randf_range(
-					cfg.evening_episode_energy_min, cfg.evening_episode_energy_max)
+			energy = rng.randf_range(o.energy_min, o.energy_max)
 		BOOK:
-			asleep = _hits(cfg.evening_book_asleep_chance, rng)
-			minutes = cfg.evening_book_asleep_minutes if asleep else cfg.evening_book_minutes
-			energy = cfg.evening_book_energy
+			asleep = _hits(o.asleep_chance, rng)
+			if asleep:
+				minutes = o.asleep_minutes
+			energy = o.energy
 		FRIENDS:
-			minutes = float(rng.randi_range(
-					cfg.evening_friends_minutes_min, cfg.evening_friends_minutes_max))
-			reputation = rng.randf_range(
-					cfg.evening_friends_reputation_min, cfg.evening_friends_reputation_max)
-			if not _hits(cfg.evening_friends_good_chance, rng):
+			minutes = float(rng.randi_range(o.minutes_min, o.minutes_max))
+			reputation = rng.randf_range(o.reputation_min, o.reputation_max)
+			if not _hits(o.good_chance, rng):
 				reputation = -reputation
-		_:
-			return {}
 	var lines: Array = LINES[kind]["bad" if energy + reputation < 0.0 else "good"]
 	if asleep:
 		lines = ASLEEP_LINES

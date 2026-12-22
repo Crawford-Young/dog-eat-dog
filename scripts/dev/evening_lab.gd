@@ -1,21 +1,21 @@
 extends Control
 
-## Dev-only rider for the evening's activities (issue #20), until game.gd hosts
-## them: the scene on default tunables, with energy, sleep debt and the seed on
-## the setup panel, and the evening clock read out as it is spent. Raw swings on
+## Dev-only rider for the evening's activities (issue #20), on their own: the
+## scene on default tunables, with energy, sleep debt and the seed on the setup
+## panel, and the evening clock read out as it is spent. Raw swings on
 ## screen are the point here; the "never shown as a number" rule does not bind
 ## on a dev surface.
 ##
 ## It spends its DayClock the way game.gd spends the real one: seconds at
-## clock_scale, each outcome's minutes on top, and nothing while the scene holds
-## its closing line. A ride starts at the home_by line, the latest arrival that
-## isn't a drive-home MISS.
+## clock_scale, each outcome's minutes on top, and nothing while the scene shows
+## a card or holds its closing line. A ride starts at the home_by line, the
+## latest arrival that isn't a drive-home MISS.
 
 const EVENING := preload("res://scenes/minigames/evening.tscn")
 
 var cfg: BalanceConfig = preload("res://resources/balance_default.tres")
 var _clock: DayClock
-var _ride: Minigame
+var _ride: EveningMinigame
 
 @onready var _host: Control = %Host
 @onready var _setup: Control = %Setup
@@ -33,7 +33,7 @@ func clock() -> DayClock:
 
 
 ## The hosted evening; null between rides.
-func ride() -> Minigame:
+func ride() -> EveningMinigame:
 	return _ride
 
 
@@ -47,7 +47,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _ride == null:
 		return
-	if not _ride.is_gagging():
+	if not _ride.holds_clock():
 		_clock.spend(delta * cfg.clock_scale)
 	_update_readout()
 
@@ -75,10 +75,9 @@ func _on_start_pressed() -> void:
 	_setup.visible = false
 	_ride = EVENING.instantiate()
 	_host.add_child(_ride)
-	# String form: activity_played lives on the evening's script, not Minigame.
-	_ride.connect("activity_played", _on_activity_played)
+	_ride.activity_played.connect(_on_activity_played)
 	_ride.finished.connect(_on_finished, CONNECT_ONE_SHOT)
-	var params := EveningSession.params_for(_energy.value, cfg, _debt_minutes())
+	var params := Difficulty.evening_params(_energy.value, cfg, _debt_minutes())
 	params["rng"] = RngSource.seeded(int(_seed.value)).next_rng()
 	_ride.setup(params)
 	_update_readout()

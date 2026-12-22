@@ -16,7 +16,7 @@ extends GutTest
 const FAKE_RESULTS := {
 	"coffee": {"score": 1.0, "skipped": false, "choice": "water"},
 	"dinner": {"score": 1.0, "skipped": false, "choice": "cook"},
-	"freetime": {"score": 0.33, "skipped": false, "choice": "logoff", "games_played": 2},
+	"freetime": {"score": 0.33, "skipped": false, "choice": "logoff"},
 	"retire_offer": {"score": 1.0, "skipped": false, "choice": "stay"},
 }
 const BUY_COFFEE := {"score": 1.0, "skipped": false, "choice": "coffee"}
@@ -636,7 +636,7 @@ func test_the_band_the_clock_lands_on_becomes_the_bedtime() -> void:
 	main._start_slot()
 	main.clock.spend(main.cfg.evening_budget())
 	main._on_finished(
-		{"score": 1.0, "skipped": false, "games_played": 3}, "freetime", autofree(Node.new())
+		{"score": 1.0, "skipped": false}, "freetime", autofree(Node.new())
 	)
 	assert_eq(main.state.bedtime, "late", "a burned evening is a late night")
 	assert_gt(main.state.ledger.debt_minutes, 0.0, "and a late night owes sleep")
@@ -647,7 +647,7 @@ func test_an_early_evening_banks_sleep() -> void:
 	main.schedule.set_slots(["drive_home", "dinner", "freetime", "sleep"] as Array[String])
 	main._start_slot()
 	main._on_finished(
-		{"score": 1.0, "skipped": false, "games_played": 0}, "freetime", autofree(Node.new())
+		{"score": 1.0, "skipped": false}, "freetime", autofree(Node.new())
 	)
 	assert_eq(main.state.bedtime, "early")
 	assert_lt(main.state.ledger.debt_minutes, 0.0, "straight to bed banks the surplus")
@@ -669,7 +669,7 @@ func test_picking_cook_hosts_the_pan_and_the_day_resumes() -> void:
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 	assert_eq(
 		_current_minigame(host).scene_file_path,
-		"res://scenes/minigames/freetime.tscn",
+		"res://scenes/minigames/evening.tscn",
 		"the day resumes at the next slot once the pan finishes",
 	)
 
@@ -781,7 +781,7 @@ func test_a_game_is_charged_when_its_card_ends_and_shown_red() -> void:
 	var node := _current_minigame(main.get_node("%MinigameHost"))
 	node.set_process(false)
 	node._process(0.0)
-	node._cursor_pos = node.get_node("%GameButton").get_rect().get_center()
+	node._cursor_pos = node.centres()["games"]
 	node._process(main.cfg.temptation_dwell_time)
 	var before: float = main.clock.elapsed
 	main._process(0.5)
@@ -1568,7 +1568,7 @@ func test_takeout_spends_twelve_gives_eight_and_hosts_no_pan() -> void:
 	_at_dinner(main).finished.emit(TAKEOUT.duplicate())
 	assert_eq(main.state.wallet.savings, 88)
 	assert_almost_eq(main.state.energy, 58.0, 0.0001)
-	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/freetime.tscn",
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/evening.tscn",
 			"takeout hosts no pan: the evening moves on to free time")
 
 
@@ -1928,3 +1928,160 @@ func test_a_senior_mailroom_in_the_bottom_two_is_stripped_at_the_office() -> voi
 	assert_eq(_summary_label(main, "League"), "SENIOR MAILROOM", "the rung the season was played on")
 	assert_string_contains(_summary_text(main), DaySummary.TITLE_LOSS)
 	assert_eq(_summary_label(main, "PayAmount"), "+%d" % main.cfg.salaries[0], "and its raise")
+
+
+# --- the evening's activities, through the real day (#20) -------------------
+
+
+## The real free time, on its own copy of the tunables with the pull and the
+## book's sleep off, stepped by hand: _step runs the scene, then the shell.
+func _evening_day(tune: Callable = Callable()) -> Control:
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	main.cfg = BalanceConfig.new()
+	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.temptation_pull_ceiling = 0.0
+	main.cfg.evening_book_asleep_chance = 0.0
+	if tune.is_valid():
+		tune.call(main.cfg)
+	main.rng = RngSource.seeded(11)
+	main.start_from_slot = "freetime"
+	add_child_autofree(main)
+	main.set_process(false)
+	_evening_of(main).set_process(false)
+	_evening_of(main)._process(0.0)
+	return main
+
+
+func _evening_of(main: Control) -> EveningMinigame:
+	return _current_minigame(main.get_node("%MinigameHost")) as EveningMinigame
+
+
+func _step(main: Control, seconds: float) -> void:
+	_evening_of(main)._process(seconds)
+	main._process(seconds)
+
+
+## Rests on `kind` and sits its card out. Returns the outcome it reported.
+func _play_evening(main: Control, kind: String) -> Dictionary:
+	var node := _evening_of(main)
+	watch_signals(node)
+	node._cursor_pos = node.centres()[kind]
+	node._process(main.cfg.temptation_dwell_time)
+	node._process(main.cfg.freetime_card_seconds)
+	return get_signal_parameters(node, "activity_played")[1]
+
+
+func _log_off(main: Control) -> void:
+	var node := _evening_of(main)
+	node._cursor_pos = node.get_node("%LogoffButton").get_rect().get_center()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	node._input(click)
+
+
+func test_each_activity_charges_its_own_minutes_once() -> void:
+	for kind in FreetimeActivities.KINDS:
+		var main := _evening_day()
+		var before: float = main.clock.elapsed
+		var outcome := _play_evening(main, kind)
+		assert_gt(outcome.minutes, 0.0)
+		assert_almost_eq(main.clock.elapsed, before + outcome.minutes, 0.0001, kind)
+		var label: Label = main.get_node("%ClockLabel")
+		assert_eq(label.get_theme_color("font_color"), main.ZONE_COLORS["red"], kind)
+
+
+func test_swings_land_once_when_the_evening_ends() -> void:
+	var main := _evening_day()
+	var energy: float = main.state.energy
+	var reputation: float = main.state.reputation
+	var solo := _play_evening(main, "games")
+	var social := _play_evening(main, "friends")
+	assert_eq(main.state.reputation, reputation, "nothing lands with the play itself")
+	assert_eq(main.state.evening_swing, 0.0)
+	_log_off(main)
+	assert_eq(main.state.energy, energy, "tonight is untouched")
+	assert_almost_eq(main.state.evening_swing, solo.energy_swing, 0.0001)
+	assert_almost_eq(main.state.reputation, reputation + social.reputation_swing, 0.0001)
+
+
+func test_logging_straight_off_carries_nothing() -> void:
+	var main := _evening_day()
+	var reputation: float = main.state.reputation
+	_log_off(main)
+	assert_eq(main.state.evening_swing, 0.0)
+	assert_eq(main.state.reputation, reputation)
+	assert_eq(main.state.bedtime, "early")
+
+
+func test_the_projected_morning_is_the_real_one_after_a_mixed_evening() -> void:
+	var main := _evening_day()
+	for kind in ["games", "doomscroll", "book", "episode", "friends"]:
+		_play_evening(main, kind)
+	_log_off(main)
+	var projected: float = main.state.waking_energy(main.cfg)
+	assert_ne(main.state.evening_swing, 0.0)
+	main.state.start_next_day(main.cfg)
+	assert_eq(main.state.energy, projected)
+
+
+func test_the_book_can_win_the_early_band() -> void:
+	var main := _evening_day(func(c: BalanceConfig) -> void: c.evening_book_asleep_chance = 1.0)
+	main.clock.spend(main.cfg.home_budget())
+	_play_evening(main, "book")
+	var landed: float = main.clock.elapsed
+	assert_eq(main.schedule.current(), "freetime", "its line is still up")
+	main._process(1.0)
+	assert_eq(main.clock.elapsed, landed, "asleep costs no clock")
+	_evening_of(main)._process(main.cfg.evening_outcome_hold)
+	assert_eq(main.schedule.current(), "sleep", "nobody logged off")
+	assert_eq(main.state.bedtime, "early")
+	assert_eq(main._verdicts, ["HIT"] as Array[String])
+
+
+func test_an_episode_left_alone_plays_the_next_and_a_cancel_stops_it() -> void:
+	var main := _evening_day()
+	_play_evening(main, "episode")
+	var node := _evening_of(main)
+	node._cursor_pos = Vector2.ZERO
+	var one: float = main.clock.elapsed
+	node._process(main.cfg.evening_autoplay_time)
+	node._process(main.cfg.freetime_card_seconds)
+	assert_almost_eq(main.clock.elapsed, one + main.cfg.evening_episode_minutes, 0.0001)
+	node._cursor_pos = node.get_node("%CancelButton").get_rect().get_center()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	node._input(click)
+	node._process(main.cfg.evening_autoplay_time * 2.0)
+	assert_eq(node.session().plays(), 2, "cancelled")
+
+
+## The worst night there is: no energy, a maxed debt, every play feeding the
+## habit until the pull sits on its ceiling. The habit takes the cursor, a
+## click anywhere but log off changes nothing, and a hand no faster than half a
+## bot's flick still gets out.
+func test_a_dweller_at_the_ceiling_can_still_log_off() -> void:
+	var main := _evening_day(func(c: BalanceConfig) -> void:
+		c.temptation_pull_ceiling = BalanceConfig.new().temptation_pull_ceiling)
+	var node := _evening_of(main)
+	for i in 1200:
+		node._process(1.0 / 60.0)
+	var plays := node.session().plays()
+	assert_gt(plays, 3, "hands off, the evening plays itself")
+	while node.is_showing_card():
+		node._process(1.0 / 60.0)
+	var habit: String = node.session().probe_detail().played[-1].kind
+	assert_eq(node.session().pull_strength(habit), main.cfg.temptation_pull_ceiling)
+	var logoff: Vector2 = node.get_node("%LogoffButton").get_rect().get_center()
+	var frames := 0
+	while node.cursor_position().distance_to(logoff) > 20.0 and frames < 240:
+		var motion := InputEventMouseMotion.new()
+		motion.relative = (logoff - node.cursor_position()).limit_length(900.0 / 60.0)
+		node._input(motion)
+		node._process(1.0 / 60.0)
+		frames += 1
+	assert_lt(frames, 240, "out in under four seconds")
+	_log_off(main)
+	assert_eq(main.schedule.current(), "sleep")
+	assert_eq(main._verdicts, ["MISS"] as Array[String], "the late band is the MISS")

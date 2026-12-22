@@ -30,16 +30,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var temptation_dwell_time: float = 0.25
 @export var temptation_pull_growth: float = 90.0
 ## The game-shaped hole in the evening — what one more round actually costs
-## in clock minutes. game.gd spends this per game_played signal, at the end of
-## the game's card.
+## in clock minutes. game.gd spends it when the game's card ends.
 @export var freetime_game_minutes: float = 45.0
-## How long each game the pull plays holds the screen as its title card, in
+## How long each free-time activity holds the screen as its title card, in
 ## real seconds (#19). The cursor, the pull and the clock wait it out.
 @export var freetime_card_seconds: float = 1.0
-## How long the clock label stays red after a game's minutes land, in real
+## How long the clock label stays red after an activity's minutes land, in real
 ## seconds, so the jump reads as the cost it is.
 @export var freetime_jump_red_seconds: float = 0.75
-# Hard ceiling on the drift, in px/sec. Logoff is the loop's only exit, so an
+# Hard ceiling on the drift, in px/sec. Log off is the one way out the player picks, so an
 # uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
 # just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well
 # under a deliberate flick, which clears a few thousand px/sec.
@@ -410,6 +409,12 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## Real seconds an outcome's line stays up, and how long the dog sleeps on the
 ## couch before the evening ends when the book wins.
 @export var evening_outcome_hold: float = 2.0
+## The most a lucky evening can add to the refill, in the same energy points.
+## Without it the cheap reliable plus (another episode, once the late band is
+## lost anyway) is an income, not a gamble. A won game and a little more, and well
+## under the refill any lost band costs, so no streak buys a bedtime back. Bad
+## evenings have no floor: volume is doomscroll's whole trap.
+@export var evening_energy_gain_cap: float = 12.0
 @export var evening_games_win_chance: float = 0.5
 @export var evening_games_energy_swing: float = 8.0
 @export var evening_doomscroll_minutes: float = 15.0

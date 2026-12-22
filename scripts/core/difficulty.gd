@@ -200,17 +200,62 @@ static func listening_params(energy: float, cfg: BalanceConfig) -> Dictionary:
 	}
 
 
-## The habit spiral, sourced from sleep debt: five late nights pull harder than
-## one, and a maxed debt adds the full temptation_habit_bonus.
-static func temptation_params(energy: float, cfg: BalanceConfig, debt_minutes: float) -> Dictionary:
-	var d := _deficit(energy)
-	var pull := lerpf(cfg.temptation_pull_base, cfg.temptation_pull_max, d)
+## The evening's fight and its gambles. Energy sets every button's base pull; the
+## habit bonus is sourced from sleep debt and goes to the last activity played
+## alone: five late nights pull harder than one, and a maxed debt adds the full
+## temptation_habit_bonus.
+static func evening_params(energy: float, cfg: BalanceConfig, debt_minutes: float) -> Dictionary:
 	var habit := clampf(debt_minutes / maxf(cfg.sleep_debt_cap_minutes, 1.0), 0.0, 1.0)
-	pull += cfg.temptation_habit_bonus * habit
 	return {
-		"pull_strength": pull,
+		"base_pull": lerpf(cfg.temptation_pull_base, cfg.temptation_pull_max, _deficit(energy)),
+		"habit_bonus": cfg.temptation_habit_bonus * habit,
 		"dwell_time": cfg.temptation_dwell_time,
 		"pull_growth": cfg.temptation_pull_growth,
 		"pull_ceiling": cfg.temptation_pull_ceiling,
+		"pull_leans": {
+			FreetimeActivities.GAMES: cfg.evening_pull_lean_games,
+			FreetimeActivities.DOOMSCROLL: cfg.evening_pull_lean_doomscroll,
+			FreetimeActivities.EPISODE: cfg.evening_pull_lean_episode,
+			FreetimeActivities.BOOK: cfg.evening_pull_lean_book,
+			FreetimeActivities.FRIENDS: cfg.evening_pull_lean_friends,
+		},
+		"odds": evening_odds(cfg),
 		"card_seconds": cfg.freetime_card_seconds,
+		"autoplay_time": cfg.evening_autoplay_time,
+		"outcome_hold": cfg.evening_outcome_hold,
+	}
+
+
+## What each activity costs and pays, by kind: FreetimeActivities.roll's odds.
+static func evening_odds(cfg: BalanceConfig) -> Dictionary:
+	return {
+		FreetimeActivities.GAMES: {
+			"minutes": cfg.freetime_game_minutes,
+			"good_chance": cfg.evening_games_win_chance,
+			"energy_swing": cfg.evening_games_energy_swing,
+		},
+		FreetimeActivities.DOOMSCROLL: {
+			"minutes": cfg.evening_doomscroll_minutes,
+			"good_chance": cfg.evening_doomscroll_good_chance,
+			"energy_gain": cfg.evening_doomscroll_energy_gain,
+			"energy_loss": cfg.evening_doomscroll_energy_loss,
+		},
+		FreetimeActivities.EPISODE: {
+			"minutes": cfg.evening_episode_minutes,
+			"energy_min": cfg.evening_episode_energy_min,
+			"energy_max": cfg.evening_episode_energy_max,
+		},
+		FreetimeActivities.BOOK: {
+			"minutes": cfg.evening_book_minutes,
+			"energy": cfg.evening_book_energy,
+			"asleep_chance": cfg.evening_book_asleep_chance,
+			"asleep_minutes": cfg.evening_book_asleep_minutes,
+		},
+		FreetimeActivities.FRIENDS: {
+			"minutes_min": cfg.evening_friends_minutes_min,
+			"minutes_max": cfg.evening_friends_minutes_max,
+			"good_chance": cfg.evening_friends_good_chance,
+			"reputation_min": cfg.evening_friends_reputation_min,
+			"reputation_max": cfg.evening_friends_reputation_max,
+		},
 	}

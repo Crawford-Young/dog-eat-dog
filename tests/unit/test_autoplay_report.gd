@@ -21,7 +21,8 @@ func _tally() -> Dictionary:
 		"fumes_nights": 0,
 		"sick_days": 0,
 		"retired_day": 0,
-		"freetime_games": 0,
+		"activities": {"games": 0, "book": 2},
+		"mornings": [40.0, 60.0],
 		"skips": {},
 		"final_day": 2,
 		"final_rank": "intern",
@@ -152,13 +153,19 @@ func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
 			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 0, none 1)")
 
 
-## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
-## says how many games the bot lets through and that the pull takes one more.
-func test_the_free_time_policy_row_counts_the_game_the_pull_takes() -> void:
+## The policy row says what the bot goes for in free time, and after how many
+## activities it fights for log off.
+func test_the_free_time_policy_row_names_the_nights() -> void:
 	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
-			"free-time games per night: logs off at once; the pull takes one")
+			"free time: starts book, logs off after 1")
 	assert_has(Profiles.policy_rows(Profiles.PROFILES.sloppy),
-			"free-time games per night: lets 2 through, then logs off; the pull takes one more")
+			"free time: starts games / episode / friends / doomscroll, logs off after 2")
+
+
+func test_the_report_prints_the_evenings_and_the_mornings_after() -> void:
+	var text := Report.markdown(_tally())
+	assert_string_contains(text, "- free-time activities: book 2\n")
+	assert_string_contains(text, "- next-morning energy: median 50.0, min 40.0")
 
 
 ## #19 step 6: sharp cooks every other day, so the gate plays takeout nights

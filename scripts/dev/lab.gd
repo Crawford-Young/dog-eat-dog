@@ -25,7 +25,7 @@ const SCENES := {
 	"work_am": preload("res://scenes/minigames/burst.tscn"),
 	"work_pm": preload("res://scenes/minigames/triage.tscn"),
 	"listening": preload("res://scenes/minigames/listening.tscn"),
-	"freetime": preload("res://scenes/minigames/freetime.tscn"),
+	"freetime": preload("res://scenes/minigames/evening.tscn"),
 	"sleep": preload("res://scenes/minigames/sleep.tscn"),
 }
 # "okay" sits at 65, not the midpoint: 60-79 is tier 3 — the lowest band that
@@ -290,7 +290,7 @@ func _params_for(activity: String) -> Dictionary:
 ## kept out of _params_for so it can be unit-tested without a scene tree.
 func _params_for_debt(activity: String, debt_minutes: float) -> Dictionary:
 	if activity == "freetime":
-		return Difficulty.temptation_params(_selected_energy(), cfg, debt_minutes)
+		return Difficulty.evening_params(_selected_energy(), cfg, debt_minutes)
 	var ledger := SleepLedger.new()
 	ledger.debt_minutes = debt_minutes
 	var band: String = BalanceConfig.BANDS[_bedtime_option.selected]

@@ -33,9 +33,9 @@ extends SceneTree
 ##   dinner           cook every 2nd   cook every 3rd day, else takeout
 ##                    day, else        (cook when takeout is unaffordable,
 ##                    takeout          either profile)
-##   free-time games  logs off at      lets 2 through,
-##                    once             then logs off
-##                    (the pull takes one more either way)
+##   free time        starts a book,   starts one of the other four, a
+##                    then logs off    different one each day, logs off after 2
+##                    (the pull can start others before or after)
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
@@ -76,7 +76,7 @@ var _current: Node = null
 var _current_id := 0
 var _current_slot := ""
 var _current_start := 0
-var _freetime_games_seen := 0
+var _woken_day := 0
 
 ## Everything the report reads.
 var _tally := {
@@ -102,7 +102,9 @@ var _tally := {
 	"fumes_nights": 0,
 	"sick_days": 0,
 	"retired_day": 0,
-	"freetime_games": 0,
+	## Free-time activities played, by kind, and the energy each new day opened on.
+	"activities": {},
+	"mornings": [],
 	## Every league season that ended (#19): run day, role, seat of seats, and
 	## what it settled to, read off the league once per day at the summary.
 	"seasons": [],
@@ -188,8 +190,6 @@ func _observe() -> void:
 			_close_current()
 		if hosted != null:
 			_open(hosted)
-	if _current_slot == "freetime" and is_instance_valid(_current):
-		_freetime_games_seen = (_current as FreetimeMinigame).games_played()
 	if _ending.visible:
 		_tally.retired_day = _game.state.day
 		_finish()
@@ -231,6 +231,10 @@ func _open(node: Node) -> void:
 	_current_id = node.get_instance_id()
 	_current_start = _frame
 	_current_slot = _classify(node)
+	if _game.state.day != _woken_day:
+		if _woken_day > 0:
+			_tally.mornings.append(_game.state.energy)
+		_woken_day = _game.state.day
 	match _current_slot:
 		"sick":
 			_tally.sick_days += 1
@@ -243,8 +247,6 @@ func _open(node: Node) -> void:
 			var ledger: String = _game.state.ledger.ledger_text(0.0, _game.cfg)
 			if ledger.ends_with("running on fumes."):
 				_tally.fumes_nights += 1
-		"freetime":
-			_freetime_games_seen = 0
 	# Listening only: the result dict is read for the report, never produced.
 	# Connected after game.gd's handler, so its stamps are visible here.
 	var slot := _current_slot
@@ -271,6 +273,9 @@ func _record_score(slot: String, result: Dictionary, rank: int) -> void:
 		ranks[slot] = []
 	scores[slot].append(float(result.get("score", 0.0)))
 	ranks[slot].append(rank)
+	var activities: Dictionary = result.get("activities", {})
+	for kind in activities:
+		_tally.activities[kind] = _tally.activities.get(kind, 0) + activities[kind]
 	if result.get("failed", false):
 		var misses: Dictionary = _tally.misses
 		misses[slot] = misses.get(slot, 0) + 1
@@ -281,8 +286,6 @@ func _close_current() -> void:
 	if not seconds.has(_current_slot):
 		seconds[_current_slot] = []
 	seconds[_current_slot].append(float(_frame - _current_start) / FPS)
-	if _current_slot == "freetime":
-		_tally.freetime_games += _freetime_games_seen
 	_current = null
 	_current_id = 0
 	_current_slot = ""

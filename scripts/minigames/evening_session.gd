@@ -3,10 +3,10 @@ extends RefCounted
 
 ## The evening on the couch (issue #20): five activities pull at the cursor,
 ## resting on one plays it — no click, that is still the joke — and whatever
-## was played last pulls hardest. An episode queues the next one by itself, on a
-## countdown only a cancel stops, the book may put the dog to sleep, and
-## otherwise only a deliberate log off ends it. Pure: it rolls outcomes through FreetimeActivities and never touches a
-## clock.
+## was played last pulls hardest. An episode queues the next one on a countdown,
+## which a cancel, another activity or the end of the evening stops. The book may
+## put the dog to sleep; otherwise only a deliberate log off ends it. Pure: it
+## rolls outcomes through FreetimeActivities and never touches a clock.
 ##
 ## Five pulls, one winner: the cursor belongs to the activity with the most pull
 ## per pixel of distance, and only that one moves it. A sum was the alternative
@@ -19,7 +19,8 @@ extends RefCounted
 const LOGOFF := "logoff"
 const ASLEEP := "asleep"
 
-var _cfg: BalanceConfig
+## Difficulty.evening_odds: what each kind costs and pays.
+var _odds: Dictionary
 var _rng: RandomNumberGenerator
 ## Each kind's own pull, before any habit.
 var _base_pulls: Dictionary = {}
@@ -37,40 +38,19 @@ var _autoplay_left: float = 0.0
 var _tv_off: bool = false
 var _last_kind: String = ""
 var _activities: Dictionary = {}
+## Tonight's plays in order, for the probe.
+var _played: Array[Dictionary] = []
+## Each kind's last card title, as an index into its pool.
+var _title_index: Dictionary = {}
 var _energy_swing: float = 0.0
 var _reputation_swing: float = 0.0
 ## How the evening ended; "" while it is still going.
 var _choice: String = ""
 
 
-## The evening's setup params, built on Difficulty.temptation_params so the
-## energy and sleep-debt formulas stay in one place. Free time folds the habit
-## bonus into its one pull; here only the last activity gets it, so it is split
-## back out as what the debt added.
-static func params_for(energy: float, cfg: BalanceConfig, debt_minutes: float) -> Dictionary:
-	var square := Difficulty.temptation_params(energy, cfg, 0.0)
-	var owed := Difficulty.temptation_params(energy, cfg, debt_minutes)
-	return {
-		"cfg": cfg,
-		"base_pull": square.pull_strength,
-		"habit_bonus": owed.pull_strength - square.pull_strength,
-		"pull_growth": square.pull_growth,
-		"pull_ceiling": square.pull_ceiling,
-		"dwell_time": square.dwell_time,
-		"pull_leans": {
-			FreetimeActivities.GAMES: cfg.evening_pull_lean_games,
-			FreetimeActivities.DOOMSCROLL: cfg.evening_pull_lean_doomscroll,
-			FreetimeActivities.EPISODE: cfg.evening_pull_lean_episode,
-			FreetimeActivities.BOOK: cfg.evening_pull_lean_book,
-			FreetimeActivities.FRIENDS: cfg.evening_pull_lean_friends,
-		},
-		"autoplay_time": cfg.evening_autoplay_time,
-		"outcome_hold": cfg.evening_outcome_hold,
-	}
-
-
+## `params` is Difficulty.evening_params.
 func _init(params: Dictionary, rng: RandomNumberGenerator) -> void:
-	_cfg = params.cfg
+	_odds = params.odds
 	_rng = rng
 	_habit_bonus = params.habit_bonus
 	_pull_growth = params.pull_growth
@@ -122,7 +102,7 @@ func pull_offset(cursor: Vector2, centres: Dictionary, dt: float) -> Vector2:
 
 
 ## The cursor is resting on `kind`. Returns the outcome on the frame it plays,
-## {} otherwise. Moving straight onto another button starts a fresh rest. An
+## {} otherwise. Moving straight onto another button starts a fresh rest. A
 ## queued episode can't be rested into: the pull would replay it long before the
 ## countdown ran out, and there would be nothing to cancel. A cancelled one
 ## can't either, since the drift off the cancel button runs right over it.
@@ -209,7 +189,7 @@ func score() -> float:
 
 
 ## The host applies the swings from here, once, at the end; activity_played's
-## copies are for showing the play as it lands. The minutes are the reverse: they
+## copies are for the probe and the lab. The minutes are the reverse: they
 ## are only in activity_played, because the clock has to move during the evening.
 func result() -> Dictionary:
 	return {
@@ -222,18 +202,42 @@ func result() -> Dictionary:
 	}
 
 
+## What the evening went on, in play order, for the play probe.
+func probe_detail() -> Dictionary:
+	return {"played": _played.duplicate(true)}
+
+
+## Rolls one go at `kind`, with the "title" its card shows.
 func _play(kind: String) -> Dictionary:
-	var outcome := FreetimeActivities.roll(kind, _cfg, _rng)
+	var outcome := FreetimeActivities.roll(kind, _odds, _rng)
+	outcome["title"] = _next_title(kind)
 	leave()
 	_activities[kind] += 1
 	_last_kind = kind
 	_tv_off = false
 	_energy_swing += outcome.energy_swing
 	_reputation_swing += outcome.reputation_swing
+	_played.append({
+		"kind": kind,
+		"minutes": outcome.minutes,
+		"energy_swing": outcome.energy_swing,
+		"reputation_swing": outcome.reputation_swing,
+	})
 	_autoplay_left = _autoplay_time if kind == FreetimeActivities.EPISODE else 0.0
 	if outcome.ends_night:
 		_end(ASLEEP)
 	return outcome
+
+
+## Any title for the kind's first go; after that, an offset of 1..size-1 from
+## its last, so none comes up twice running.
+func _next_title(kind: String) -> String:
+	var pool: Array = FreetimeActivities.TITLES[kind]
+	var index := _rng.randi_range(0, pool.size() - 1)
+	if _title_index.has(kind):
+		index = (_title_index[kind] + 1 + _rng.randi_range(0, pool.size() - 2)) % pool.size()
+	_title_index[kind] = index
+	return pool[index]
 
 
 func _end(choice: String) -> void:

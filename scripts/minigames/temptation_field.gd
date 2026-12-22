@@ -1,7 +1,7 @@
 class_name TemptationField
 
 ## The mouse-fight: computes the per-frame pull dragging the cursor toward
-## the "one more game" button.
+## an activity.
 
 
 static func pull_offset(cursor: Vector2, attractor: Vector2, strength: float, dt: float) -> Vector2:

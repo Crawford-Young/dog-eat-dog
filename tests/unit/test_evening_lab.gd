@@ -45,7 +45,7 @@ func test_the_sliders_set_the_fight() -> void:
 	(lab.get_node("%EnergySlider") as Range).value = 0.0
 	(lab.get_node("%DebtSlider") as Range).value = 1.0
 	_start(lab)
-	var worst := EveningSession.new(EveningSession.params_for(
+	var worst := EveningSession.new(Difficulty.evening_params(
 			0.0, lab.cfg, lab.cfg.sleep_debt_cap_minutes), RandomNumberGenerator.new())
 	var session: EveningSession = lab.ride().session()
 	assert_almost_eq(session.pull_strength("games"), worst.pull_strength("games"), 0.001)
@@ -104,7 +104,7 @@ func test_the_clock_waits_while_the_dog_falls_asleep() -> void:
 	motion.relative = node.centres().book - node.cursor_position()
 	node._input(motion)
 	node._process(0.02)
-	assert_true(node.is_gagging())
+	assert_true(node.holds_clock())
 	var before: float = lab.clock().elapsed
 	lab._process(2.0)
 	assert_almost_eq(lab.clock().elapsed, before, 0.001)

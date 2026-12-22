@@ -75,7 +75,7 @@ func play(slot: String, node: Node, day: int) -> void:
 		"cooking":
 			_cook(node)
 		"freetime":
-			_freetime(node)
+			_freetime(node, day)
 		_:
 			pass  # a text beat (sleep) is read out in full, never clicked past
 
@@ -544,30 +544,40 @@ func _meter_reached(node: Node, target: float) -> bool:
 	return verb == null or verb.meter() == null or verb.meter().value >= target
 
 
-## Let the pull win `freetime_games` times and sit out the last game's card,
-## then fight the cursor over to log off and click it.
-func _freetime(node: Node) -> void:
-	var freetime := node as FreetimeMinigame
-	var games: int = profile.freetime_games
-	for i in LOOP_CAP_FRAMES:
-		if freetime.games_played() >= games and not freetime.is_showing_game():
-			break
-		if not await _wait(node, 1):
-			return
-	if not await _think(node):
-		return
+## Go over to the night's activity and start it (the pull may well have played
+## one while the player was still taking the screen in), hands off until
+## `evening_plays` are done, then fight the cursor over to log off and click it.
+## The book can end the night first. Reads the evening's public accessors only.
+func _freetime(node: Node, day: int) -> void:
+	var evening := node as EveningMinigame
+	var first: String = profile.evening[day % profile.evening.size()]
 	var logoff: Control = node.get_node("%LogoffButton")
-	var flick: float = profile.flick_px
+	var plays: int = profile.evening_plays
+	var reacted := false
 	for i in LOOP_CAP_FRAMES:
-		var cursor := freetime.cursor_position()
-		var rect := logoff.get_rect()
-		if rect.grow(-16.0).has_point(cursor):
-			hands.button(true)
-			var alive := await _wait(node, 1)
-			hands.button(false)
-			if not alive or not await _wait(node, 1):
-				return
-			continue
-		hands.move_by((rect.get_center() - cursor).limit_length(flick))
+		if not _is_live(node):
+			return
+		if evening.is_showing_card():
+			pass  # nothing to do but watch
+		elif evening.session().result().activities[first] == 0:
+			_push_toward(evening, evening.centres()[first])
+		elif evening.session().plays() >= plays:
+			if not reacted:
+				reacted = true
+				if not await _think(node):
+					return
+				continue
+			if logoff.get_rect().grow(-16.0).has_point(evening.cursor_position()):
+				hands.button(true)
+				var alive := await _wait(node, 1)
+				hands.button(false)
+				if not alive:
+					return
+			else:
+				_push_toward(evening, logoff.get_rect().get_center())
 		if not await _wait(node, 1):
 			return
+
+
+func _push_toward(evening: EveningMinigame, to: Vector2) -> void:
+	hands.move_by((to - evening.cursor_position()).limit_length(profile.flick_px))

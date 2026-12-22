@@ -257,3 +257,49 @@ func test_no_debt_leaves_the_old_behaviour_untouched() -> void:
 	s.start_next_day(cfg)
 	assert_eq(s.energy, 70.0)
 	assert_eq(s.energy_ceiling, 100.0)
+
+
+# --- evening swings (#20) ---------------------------------------------------
+
+
+## The wobble telegraph reads the projection, so the two may never disagree,
+## whatever the night was like.
+func test_the_projection_is_the_morning_after_any_evening() -> void:
+	var cfg := BalanceConfig.new()
+	for debt in [0.0, cfg.sleep_debt_cap_minutes * 0.6, cfg.sleep_debt_cap_minutes]:
+		for swing in [8.0, 40.0, -4.0, -60.0, 8.0 - 4.0 + 3.0, 0.0]:
+			for band in BalanceConfig.BANDS:
+				var s := GameState.new()
+				s.bedtime = band
+				s.ledger.debt_minutes = debt
+				s.refresh_ceiling(cfg)
+				s.evening_swing = swing
+				var projected := s.waking_energy(cfg)
+				s.start_next_day(cfg)
+				assert_eq(s.energy, projected, "%s %s %s" % [debt, swing, band])
+				assert_lte(s.energy, s.energy_ceiling, "sleep debt still caps a good night")
+				assert_eq(s.evening_swing, 0.0, "one night's luck, one morning")
+
+
+func test_the_swing_moves_the_bedtime_refill() -> void:
+	var cfg := BalanceConfig.new()
+	var s := GameState.new()
+	s.energy = 50.0
+	var share := 1.0 - cfg.energy_carry_weight
+	var plain := s.waking_energy(cfg)
+	s.evening_swing = 8.0
+	assert_almost_eq(s.waking_energy(cfg) - plain, 8.0 * share, 0.0001)
+	s.evening_swing = -30.0
+	assert_almost_eq(s.waking_energy(cfg) - plain, -30.0 * share, 0.0001, "no floor on bad luck")
+	s.evening_swing = 500.0
+	assert_almost_eq(s.waking_energy(cfg) - plain, cfg.evening_energy_gain_cap * share, 0.0001,
+			"a streak stops paying at the cap")
+
+
+func test_a_sick_morning_ignores_the_evening() -> void:
+	var cfg := BalanceConfig.new()
+	var s := GameState.new()
+	s.sick_today = true
+	s.sick_recovery = 60.0
+	s.evening_swing = -40.0
+	assert_eq(s.waking_energy(cfg), 60.0)
