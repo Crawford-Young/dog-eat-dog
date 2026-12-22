@@ -22,7 +22,9 @@ func _drive(root := NO_ART_ROOT) -> Minigame:
 	var node: Minigame = load(DRIVE).instantiate()
 	node.props_root = root
 	add_child_autofree(node)
-	node.setup(Difficulty.drive_params(100.0, BalanceConfig.new()))
+	var params := Difficulty.drive_params(100.0, BalanceConfig.new())
+	params["rng"] = RngSource.seeded(24).next_rng()
+	node.setup(params)
 	return node
 
 
@@ -129,6 +131,17 @@ func test_the_road_is_repainted_as_it_rolls() -> void:
 	road.travelled = 10.0
 	await wait_process_frames(2)
 	assert_almost_eq(road.painted[0].position.y, -90.0, 0.01, "and rolls")
+
+
+## The same in the real scene, where a hidden or unsized node would lose it.
+func test_the_drive_paints_its_road_over_the_whole_surface() -> void:
+	_art("road", Vector2i(100, 50))
+	var node := _drive(ART_ROOT)
+	var road: RoadTile = node.get_node("%RoadTile")
+	await wait_process_frames(2)
+	assert_true(road.is_visible_in_tree())
+	assert_eq(road.size, (node.get_node("%Road") as Control).size)
+	assert_gt(road.painted.size(), 0)
 
 
 ## The picture goes where the sim says the car is: its lane, and its distance
