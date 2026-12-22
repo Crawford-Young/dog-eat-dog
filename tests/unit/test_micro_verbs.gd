@@ -92,6 +92,31 @@ func test_tap_loses_outside_the_window() -> void:
 	_assert_lost(late, "late")
 
 
+## What the stage draws green is what counts, to either edge and no further.
+func test_the_judged_window_is_the_one_it_hands_out() -> void:
+	for at: float in [0.405, 0.595]:
+		var hit := _tap()
+		hit.tick(at)
+		hit.press()
+		_assert_won(hit, "%s is just inside" % at)
+	for at: float in [0.395, 0.605]:
+		var miss := _tap()
+		miss.tick(at)
+		miss.press()
+		_assert_lost(miss, "%s is just outside" % at)
+
+
+func test_a_window_open_from_the_start_only_loses_late() -> void:
+	var at_once := _tap({"from_start": true, "one_pass": true})
+	assert_eq(at_once.window_from(), 0.0, "and the stage draws it that way")
+	assert_almost_eq(at_once.window_to(), 0.6, 0.001)
+	at_once.press()
+	_assert_won(at_once, "no press is too early")
+	var late := _tap({"from_start": true, "one_pass": true})
+	late.tick(0.61)
+	_assert_lost(late, "the window shut")
+
+
 func test_tap_counts_every_beat_it_needs() -> void:
 	var verb := _tap({"taps": 2})
 	verb.tick(0.5)

@@ -424,7 +424,8 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 	"reply_all": {"grace": 0.4},
 	"microwave_fish": {"speed": 0.3, "window": 0.12, "one_pass": true},
 	"fire_drill": {"shuffle_seconds": 0.9},
-	"boss_walks_by": {"speed_min": 0.45, "speed_max": 0.6, "window": 0.7, "one_pass": true},
+	"boss_walks_by": {"speed_min": 0.45, "speed_max": 0.6, "window": 0.7,
+			"one_pass": true, "from_start": true},
 }
 ## The first day each event can happen, and its odds: fun night per evening, the
 ## others per work slot. First guesses, for the bot to tune.
