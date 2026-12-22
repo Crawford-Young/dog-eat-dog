@@ -330,3 +330,57 @@ func test_every_microgame_writes_a_probe_line() -> void:
 	assert_eq(MicrogameTable.ROWS[line.microgame].group, "hazard")
 	assert_eq(line.failed, false)
 	assert_has(line, "seconds")
+
+
+# --- leftovers ---
+
+## Loses every other microgame and wins the rest, so both endings are played.
+func _alternate(game: MicrogameScene) -> void:
+	if (MicrogameTable.ROWS.keys().find(game._art_folder()) % 2) == 0:
+		_hand.win(game)
+	else:
+		game._verb._settle(false)
+
+
+## Orphans that are not in `before`, by name.
+func _new_orphans(before: Array) -> Array:
+	return Node.get_orphan_node_ids().filter(
+			func(id: int) -> bool: return id not in before).map(
+			func(id: int) -> String: return str(instance_from_id(id)))
+
+
+## Every hazard and the boss in one shift, then one more the shift ends under.
+func test_a_shift_and_its_microgames_leave_no_node_behind() -> void:
+	var before := Node.get_orphan_node_ids()
+	var main := _day("work_am")
+	var office: OfficeFloor = main._office
+	var parts := office.get_child_count()
+	for key: String in MicrogameTable.keys(MicrogameTable.HAZARD) + [OfficeFloor.BOSS_KEY, "printer"]:
+		office._plan.append({"at": 0.0, "key": key, "rng": RngSource.seeded(1).next_rng()})
+	await _play(main, _alternate,
+			func() -> bool: return office._plan.is_empty() and office.overlay() != null \
+					and office.overlay().current_game() != null)
+	assert_eq(main.state.obituary.size(), 3, "some were lost, some were won")
+	main._hosted.finished.emit(DONE.duplicate())
+	await wait_process_frames(2)
+	assert_eq(main.schedule.current(), "lunch")
+	assert_eq(office.get_child_count(), parts, "no overlay stays on the floor")
+	assert_eq(main._host.get_child_count(), 1, "only lunch is up")
+	assert_eq(_new_orphans(before), [])
+	main.free()
+	assert_eq(_new_orphans(before), [], "nor once the day itself is gone")
+
+
+func test_a_fun_night_leaves_no_node_behind() -> void:
+	var before := Node.get_orphan_node_ids()
+	var pool := MicrogameTable.keys(MicrogameTable.FUN_NIGHT).size()
+	_cfg.fun_night_games_min = pool
+	_cfg.fun_night_games_max = pool
+	var main := _to_fun_night()
+	await _play(main, _alternate, func() -> bool: return main.schedule.current() == "sleep")
+	assert_eq(main.state.obituary.size(), 3, "some were lost, some were won")
+	await wait_process_frames(2)
+	assert_eq(main._host.get_child_count(), 0, "the night and the bed beat are both gone")
+	assert_eq(_new_orphans(before), [])
+	main.free()
+	assert_eq(_new_orphans(before), [], "nor once the day itself is gone")
