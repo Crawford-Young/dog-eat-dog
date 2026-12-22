@@ -39,12 +39,12 @@ static func for_step(step: Dictionary, beat_speed: float, width: float,
 static func instruction(step: Dictionary) -> String:
 	match step.verb:
 		"tap":
-			var words := "PRESS SPACE or CLICK on the beat"
+			var words := "PRESS SPACE or CLICK in the green"
 			return words if step.presses <= 1 else "%s, %d times" % [words, step.presses]
 		"circle":
-			return "HOLD CLICK and CIRCLE the mouse, let go when it shines"
+			return "HOLD CLICK and CIRCLE the mouse, let go in the green"
 		"hold":
-			return "HOLD SPACE or CLICK, let go at the line"
+			return "HOLD SPACE or CLICK, let go in the green"
 	push_error("CookingVerbs: no verb %s" % step.verb)
 	return ""
 
