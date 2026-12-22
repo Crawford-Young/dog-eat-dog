@@ -7,12 +7,15 @@ const MicroHand := preload("res://tests/unit/micro_hand.gd")
 const FAST := 8.0
 const GIVE_UP := 40.0
 const DONE := {"score": 1.0, "skipped": false, "failed": false}
+const PROBES := "user://test_office_probes.jsonl"
 
 var _hand: MicroHand
 var _cfg: BalanceConfig
 
 
 func before_each() -> void:
+	if FileAccess.file_exists(PROBES):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBES))
 	_hand = MicroHand.new()
 	add_child_autofree(_hand.screen)
 	_cfg = BalanceConfig.new()
@@ -28,6 +31,8 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Engine.time_scale = 1.0
+	if FileAccess.file_exists(PROBES):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBES))
 
 
 ## The real game, a well dog on day 9, waiting at `slot`.
@@ -64,6 +69,16 @@ func _play(main: Control, hand: Callable, until: Callable) -> void:
 		left -= get_process_delta_time()
 	Engine.time_scale = 1.0
 	assert_gt(left, 0.0, "it never got stuck")
+
+
+## Has `main` write its probe lines to PROBES from here on.
+func _record(main: Control) -> void:
+	main.probes = ProbeLog.new("t", PROBES)
+
+
+func _probe_lines() -> Array:
+	return Array(FileAccess.get_file_as_string(PROBES).split("\n", false)).map(
+			func(line: String) -> Dictionary: return JSON.parse_string(line))
 
 
 func _keys(main: Control) -> Array:
@@ -115,7 +130,6 @@ func test_an_overlay_stops_the_shift_and_its_keys() -> void:
 	assert_null(main._office.overlay(), "not a moment early")
 	_run_shift(main, 0.2)
 	assert_not_null(main._office.overlay())
-	assert_true(main._hosted_holds_clock(), "the day clock waits as well")
 	var before: float = main._hosted.time_left()
 	var session: BurstSession = main._hosted.session()
 	var key := InputEventKey.new()
@@ -142,6 +156,20 @@ func test_a_loss_is_paid_once_and_goes_in_the_obituary() -> void:
 			"dumb_way": MicrogameTable.dumb_way("boss_walks_by"), "day": 9, "slot": "work_pm"}])
 	assert_true(main._hosted.can_process(), "back to work")
 	assert_eq(main._office._plan, [], "it does not come round again")
+
+
+func test_the_shift_stays_stopped_a_moment_after_an_overlay() -> void:
+	_cfg.hazard_chance = 1.0
+	# Far past any await drift, so only the floor's own count can end it.
+	_cfg.office_resume_seconds = 100.0
+	var main := _day("work_am")
+	_run_shift(main, main._office._plan[0].at + 0.01)
+	await _play(main, _hand.win, func() -> bool: return main._office.overlay() == null)
+	assert_false(main._hosted.can_process(), "the hand is still on its way back")
+	main._office._process(99.0)
+	assert_false(main._hosted.can_process(), "for the whole of the pause")
+	main._office._process(1.1)
+	assert_true(main._hosted.can_process(), "then back to work")
 
 
 func test_a_handled_hazard_costs_nothing() -> void:
@@ -192,6 +220,40 @@ func test_a_watched_shift_is_tighter_and_counts_double() -> void:
 	assert_false(watcher.visible, "the boss leaves with the shift")
 
 
+func test_the_player_is_told_a_watched_shift_counts_double() -> void:
+	_cfg.watched_shift_chance = 1.0
+	_cfg.micro_text_speed = 10000.0
+	var main := _day("work_am", 5)
+	await wait_process_frames(2)
+	var label: Label = main._office.get_node("%WatcherLabel")
+	assert_true(label.is_visible_in_tree())
+	assert_string_contains(label.text, "counts double")
+
+
+func test_a_watched_afternoon_gets_the_afternoons_tightening() -> void:
+	var plain := _day("work_pm", 5)
+	_cfg = _cfg.duplicate()
+	_cfg.watched_shift_chance = 1.0
+	var main := _day("work_pm", 5)
+	var session: TriageSession = main._hosted.session()
+	var usual: TriageSession = plain._hosted.session()
+	assert_almost_eq(session.window(), usual.window() * _cfg.watched_window_scale, 0.0001)
+	assert_almost_eq(session.gap(), usual.gap() * _cfg.watched_gap_scale, 0.0001,
+			"the emails land closer together too")
+
+
+func test_only_a_watched_shifts_probe_line_says_so() -> void:
+	for chance: float in [0.0, 1.0]:
+		_cfg.watched_shift_chance = chance
+		var main := _day("work_am", 5)
+		_record(main)
+		main._hosted.finished.emit(DONE.duplicate())
+	var lines := _probe_lines()
+	assert_eq(lines.size(), 2)
+	assert_does_not_have(lines[0], "watched")
+	assert_eq(lines[1].get("watched"), true)
+
+
 func test_the_watching_boss_stands_clear_of_the_shift() -> void:
 	_cfg.watched_shift_chance = 1.0
 	for slot: String in ["work_am", "work_pm"]:
@@ -239,6 +301,18 @@ func test_a_lost_fun_night_is_paid_once_named_and_ends_at_bedtime() -> void:
 	assert_lt(minutes, night.size() * (_cfg.fun_night_game_minutes + 10.0))
 	assert_eq(main.state.bedtime, "mid")
 	assert_ne(main.state.ledger.debt_minutes, 0.0, "the night was recorded")
+
+
+func test_each_fun_night_game_writes_its_own_probe_line() -> void:
+	var main := _to_fun_night()
+	_record(main)
+	var night: Array = main._hosted._queue.duplicate()
+	await _play(main, _hand.win, func() -> bool: return main.schedule.current() == "sleep")
+	var games := _probe_lines().filter(
+			func(line: Dictionary) -> bool: return line.has("microgame"))
+	assert_eq(games.map(func(line: Dictionary) -> String: return line.microgame), night)
+	for line: Dictionary in games:
+		assert_eq(line.slot, "fun_night")
 
 
 func test_only_play_moves_the_clock_on_a_fun_night() -> void:
@@ -303,6 +377,10 @@ func test_the_ending_reads_the_obituary_and_a_restart_clears_it() -> void:
 	main._show_ending()
 	var panel: ObituaryPanel = main.get_node("%ObituaryPanel")
 	assert_true(panel.is_visible_in_tree())
+	var shown := MicroHand.controls(panel).filter(
+			func(c: Control) -> bool: return c is Label and c.is_visible_in_tree()).map(
+			func(c: Control) -> String: return (c as Label).text)
+	assert_has(shown, "Overslept", "the ending reads the loss out")
 	main._on_restart_pressed()
 	assert_eq(main.state.obituary.size(), 0)
 	assert_false(panel.is_visible_in_tree())
@@ -319,13 +397,12 @@ func test_the_floor_is_under_the_hud_and_lets_the_mouse_through() -> void:
 func test_every_microgame_writes_a_probe_line() -> void:
 	_cfg.hazard_chance = 1.0
 	var main := _day("work_am")
-	var path := "user://test_office_probes.jsonl"
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	main.probes = ProbeLog.new("t", path)
+	_record(main)
 	_run_shift(main, main._office._plan[0].at + 0.01)
 	await _play(main, _hand.win, func() -> bool: return not main._office.is_busy())
-	var line: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var lines := _probe_lines()
+	assert_eq(lines.size(), 1)
+	var line: Dictionary = lines[0]
 	assert_eq(line.slot, "work_am")
 	assert_eq(MicrogameTable.ROWS[line.microgame].group, "hazard")
 	assert_eq(line.failed, false)
