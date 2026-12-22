@@ -217,10 +217,10 @@ func _refresh_clock_label() -> void:
 ## True while the hosted game shows something the real-time clock waits out as
 ## presentation: a lost game's gag (the loss cost is the penalty; user
 ## revision, issue #17), or free time's cards (an activity's minutes are charged
-## whole when its card ends, #19). An office overlay stops everything (#27).
+## whole when its card ends, #19).
 func _hosted_holds_clock() -> bool:
-	return _office.is_busy() or (is_instance_valid(_hosted) \
-			and not _hosted.is_queued_for_deletion() and _hosted.holds_clock())
+	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
+			and _hosted.holds_clock()
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.
