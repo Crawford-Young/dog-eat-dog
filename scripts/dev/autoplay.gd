@@ -39,8 +39,8 @@ extends SceneTree
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
-## The out-of-band pan (cooking) is measured too. The office stamp gags
-## (warning, rank news, late arrival) host no scene, so they take no row.
+## The office stamp gags (warning, rank news, late arrival) host no scene, so
+## they take no row.
 ## Exit 0 on a clean run; 1 on a stall (a node hosted over STALL_SECONDS,
 ## nothing hosted for IDLE_STALL_SECONDS, or the frame budget spent); 2 on
 ## bad args.
@@ -288,14 +288,12 @@ func _close_current() -> void:
 	_current_slot = ""
 
 
-## The schedule names the slot; a node whose scene is not that slot's is one
-## game.gd hosted out of band, named by where the schedule is paused.
+## The schedule names the slot; a node whose scene is not that slot's is a
+## fault worth its own row, named by where the schedule is paused.
 func _classify(node: Node) -> String:
 	var slot: String = _game.schedule.current()
 	if node.scene_file_path == _scene_slots.get(slot, ""):
 		return slot
-	if node.scene_file_path == _scene_slots.cooking:
-		return "cooking"
 	return "unknown(%s during %s)" % [node.scene_file_path.get_file(), slot]
 
 

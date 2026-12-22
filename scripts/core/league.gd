@@ -19,11 +19,14 @@ extends RefCounted
 ## `relegate` seats go down a role, and a titled rung's bottom `strip` seats
 ## lose a word instead. The mailroom relegates nobody (ride ruling 2026-10-15:
 ## "thats the lowest you can go"), so only its titled rungs have a drop zone;
-## plain mailroom's bottom `strip` seats just earn nothing.
+## plain mailroom's bottom `unrewarded` seats just miss the next word.
 const ROLES: Array[Dictionary] = [
-	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0, "strip": 2},
-	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2, "strip": 2},
-	{"name": "associate", "seats": 4, "season_days": 3, "promote": 0, "relegate": 2, "strip": 2},
+	{"name": "mailroom", "seats": 8, "season_days": 1, "promote": 2, "relegate": 0, "strip": 2,
+			"unrewarded": 2},
+	{"name": "junior", "seats": 6, "season_days": 2, "promote": 1, "relegate": 2, "strip": 2,
+			"unrewarded": 0},
+	{"name": "associate", "seats": 4, "season_days": 3, "promote": 0, "relegate": 2, "strip": 2,
+			"unrewarded": 0},
 ]
 const NAMES: Array[String] = [
 	"Biscuit", "Pepper", "Nugget", "Waffles", "Ziggy", "Pickles", "Gus", "Mochi",
@@ -178,7 +181,7 @@ func _settle(state: GameState, cfg: BalanceConfig) -> String:
 		state.rank = role - 1
 		_seat_in(state.rank, state.reputation, cfg)
 		return "relegated"
-	if title_words == 0 and spec.relegate == 0 and seat > seats() - spec.strip:
+	if title_words == 0 and seat > seats() - spec.unrewarded:
 		return ""
 	if title_words == TITLE_WORDS.size():
 		return ""

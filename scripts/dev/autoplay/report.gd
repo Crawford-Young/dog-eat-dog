@@ -5,15 +5,12 @@ extends RefCounted
 
 const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 
-## Report order: the day's slots as they run, out-of-band hosts beside the
-## slot they interrupt.
+## Report order: the day's slots as they run.
 const SLOT_ORDER: Array[String] = [
 	"wake", "retire_offer", "sick", "brush", "shower", "clothes", "breakfast",
 	"drive", "coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking",
 	"freetime", "sleep",
 ]
-## Hosted by game.gd outside the schedule's slot walk.
-const OUT_OF_BAND: Array[String] = ["cooking"]
 
 
 static func percentile(sorted: Array, fraction: float) -> float:
@@ -53,9 +50,8 @@ static func markdown(t: Dictionary) -> String:
 	var misses: Dictionary = t.get("misses", {})
 	for slot in _ordered_slots(t.seconds):
 		var s := slot_stats(t.seconds[slot])
-		var label: String = slot + (" (out-of-band)" if slot in OUT_OF_BAND else "")
 		lines.append("| %s | %d | %.2f | %.2f | %.2f | %s | %d |" % [
-			label, s.n, s.median, s.p90, s.max, _score_text(t.scores.get(slot, [])),
+			slot, s.n, s.median, s.p90, s.max, _score_text(t.scores.get(slot, [])),
 			misses.get(slot, 0),
 		])
 	lines.append("")

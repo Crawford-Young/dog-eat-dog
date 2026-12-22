@@ -118,7 +118,8 @@ func test_a_damaged_save_keeps_what_still_reads() -> void:
 
 
 func test_every_losable_slot_and_microgame_has_a_dumb_way_of_its_own() -> void:
-	var keys := Verdict.COUNTED_SLOTS.duplicate()
+	var keys: Array = Slots.ROWS.keys().filter(func(slot: String) -> bool:
+		return Slots.is_a(slot, Slots.COUNTED))
 	for group in [MicrogameTable.FUN_NIGHT, MicrogameTable.HAZARD, MicrogameTable.BOSS]:
 		keys.append_array(MicrogameTable.keys(group))
 	var seen := {}

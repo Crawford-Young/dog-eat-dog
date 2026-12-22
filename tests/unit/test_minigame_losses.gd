@@ -238,7 +238,7 @@ func _triage(fail_score: float, right: int, wrong: int) -> Minigame:
 	})
 	var session: TriageSession = node.session()
 	for i in right + wrong:
-		if session.inbox_size() == 0:
+		if session.icons().size() == 0:
 			session.tick(session.gap())
 		var work := TriageSession.is_work(session.front_icon())
 		var event := InputEventKey.new()

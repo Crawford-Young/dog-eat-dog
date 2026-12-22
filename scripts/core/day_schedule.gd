@@ -45,6 +45,13 @@ func set_slots(slots: Array[String]) -> void:
 	_index = 0
 
 
+## Puts `slot` right after the current one, for today only: the pan, once
+## dinner is cooked. On a copy, so the list handed in never changes.
+func insert_next(slot: String) -> void:
+	_slots = _slots.duplicate()
+	_slots.insert(_index + 1, slot)
+
+
 func current() -> String:
 	return _slots[_index]
 
