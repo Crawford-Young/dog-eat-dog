@@ -46,6 +46,8 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = stamp_hold
+	# Day 1 without its lessons: test_walkthrough covers them.
+	main.cfg.walkthrough_days = 0
 	if stamp_hold <= 0.0:
 		main.cfg.read_base_seconds = 0.0
 		main.cfg.read_seconds_per_word = 0.0

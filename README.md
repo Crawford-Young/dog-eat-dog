@@ -47,6 +47,8 @@ Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a lit
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
 
+**Day 1 teaches every game.** The first time each one comes up, a card shows the input in a few words and a moving picture. The day stands still behind it, clock included, and nothing is charged. Do the input once, press ENTER or click, and the game starts. The pan teaches each of its verbs and free time each activity, as they first turn up. From day 2 there are none; starting over brings them back.
+
 The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
 
 ## Web Export

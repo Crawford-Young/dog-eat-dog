@@ -387,6 +387,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## user://probes.jsonl and printed with a [probe] prefix (ProbeLog). Never
 ## written under a headless display, whatever this says.
 @export var probes_enabled: bool = true
+## Day 1's walkthrough (#29): the days that teach (0 turns it off), the beat
+## before a lesson can close, one turn of its demo, and how far a swipe or a
+## circle has to go to count as done.
+@export var walkthrough_days: int = 1
+@export var walkthrough_beat_seconds: float = 0.8
+@export var walkthrough_demo_seconds: float = 2.0
+@export var walkthrough_swipe_pixels: float = 100.0
+@export var walkthrough_circle_turns: float = 1.0
 
 ## The evening's activities (#20): one couch, five gambles, one way out. Solo
 ## ones swing tomorrow's bedtime refill (energy points), friends swings the
