@@ -17,6 +17,9 @@ var _key := ""
 var _game: Minigame
 var _gesture: LessonGesture
 var _beat_left := 0.0
+## Until the shown motion counts.
+var _read_left := 0.0
+var _try_hint := ""
 var _shown_msec := 0
 var _held_msec := 0
 
@@ -78,13 +81,17 @@ func _show(lesson: String, game: Minigame, cfg: BalanceConfig) -> void:
 	_game = game
 	_game.process_mode = Node.PROCESS_MODE_DISABLED
 	var row: Dictionary = Lessons.ROWS[lesson]
-	_gesture = LessonGesture.new(
-			row.close, cfg.walkthrough_swipe_pixels, cfg.walkthrough_circle_turns)
+	_gesture = LessonGesture.new(row.close, cfg.walkthrough_swipe_pixels,
+			cfg.walkthrough_circle_turns, cfg.walkthrough_glide_pixels)
 	_words.text = row.words
 	_more.text = row.more
-	_hint.text = READ_HINT if row.demo in ["show", "press"] else TRY_HINT
+	_try_hint = READ_HINT if row.demo in ["show", "press"] else TRY_HINT
 	_beat_left = cfg.walkthrough_beat_seconds
-	_hint.modulate.a = 0.0 if _beat_left > 0.0 else 1.0
+	# The hand is already pushing the mouse about when a glide lesson lands.
+	_read_left = _beat_left
+	if row.close == "glide":
+		_read_left = maxf(_beat_left, cfg.walkthrough_read_seconds)
+	_refresh_hint()
 	_demo.play(row, cfg.walkthrough_demo_seconds)
 	_shown_msec = Time.get_ticks_msec()
 	visible = true
@@ -102,18 +109,24 @@ func _close() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_up() or _beat_left <= 0.0:
+	if not is_up():
 		return
 	_beat_left -= delta
-	if _beat_left <= 0.0:
-		_hint.modulate.a = 1.0
+	_read_left -= delta
+	_refresh_hint()
+
+
+## No hint until something closes the lesson, and none to try it until trying does.
+func _refresh_hint() -> void:
+	_hint.modulate.a = 0.0 if _beat_left > 0.0 else 1.0
+	_hint.text = READ_HINT if _read_left > 0.0 else _try_hint
 
 
 func _input(event: InputEvent) -> void:
 	if not is_up() or (event is InputEventKey and event.physical_keycode == KEY_ESCAPE):
 		return
 	get_viewport().set_input_as_handled()
-	if _gesture.feed(event, _beat_left <= 0.0):
+	if _gesture.feed(event, _beat_left <= 0.0, _read_left <= 0.0):
 		_close()
 
 

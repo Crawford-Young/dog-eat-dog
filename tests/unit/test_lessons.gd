@@ -26,7 +26,7 @@ func _motion(relative: Vector2) -> InputEventMouseMotion:
 
 
 func _gesture(close: String) -> LessonGesture:
-	return LessonGesture.new(close, 100.0, 1.0)
+	return LessonGesture.new(close, 100.0, 1.0, 300.0)
 
 
 func test_every_counted_slot_of_day_one_has_a_lesson():
@@ -119,12 +119,21 @@ func test_a_circle_closes_and_a_straight_line_does_not():
 	assert_true(closed)
 
 
-func test_a_glide_closes_on_distance_never_under_a_held_button():
+func test_a_glide_is_a_deliberate_move_and_never_jitter():
+	var jitter := _gesture("glide")
+	for i in 200:
+		assert_false(jitter.feed(_motion(Vector2(4 if i % 2 else -4, 0))))
 	var gesture := _gesture("glide")
-	assert_false(gesture.feed(_motion(Vector2(60, 0))))
+	assert_false(gesture.feed(_motion(Vector2(200, 0))))
+	assert_false(gesture.feed(_motion(Vector2(-200, 0))), "back where it started")
+	assert_true(gesture.feed(_motion(Vector2(0, 301))))
+
+
+func test_a_glide_waits_for_a_held_button():
+	var gesture := _gesture("glide")
 	gesture.feed(_button(true))
-	assert_false(gesture.feed(_motion(Vector2(60, 0))), "the release would reach the game")
-	assert_true(_gesture("glide").feed(_motion(Vector2(101, 0))))
+	assert_false(gesture.feed(_motion(Vector2(400, 0))), "the release would reach the game")
+	assert_true(gesture.feed(_button(false)))
 
 
 func test_the_free_time_lesson_names_the_mouse():

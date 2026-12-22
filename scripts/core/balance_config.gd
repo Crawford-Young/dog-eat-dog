@@ -389,12 +389,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var probes_enabled: bool = true
 ## Day 1's walkthrough (#29): the days that teach (0 turns it off), the beat
 ## before a lesson can close, one turn of its demo, and how far a swipe or a
-## circle has to go to count as done.
+## circle has to go to count as done. Free time's push is a glide: it counts only
+## after the read seconds, and only for ground gained, not for a wiggle.
 @export var walkthrough_days: int = 1
 @export var walkthrough_beat_seconds: float = 0.8
 @export var walkthrough_demo_seconds: float = 2.0
 @export var walkthrough_swipe_pixels: float = 100.0
 @export var walkthrough_circle_turns: float = 1.0
+@export var walkthrough_read_seconds: float = 2.5
+@export var walkthrough_glide_pixels: float = 300.0
 
 ## The evening's activities (#20): one couch, five gambles, one way out. Solo
 ## ones swing tomorrow's bedtime refill (energy points), friends swings the

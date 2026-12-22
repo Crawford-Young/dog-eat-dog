@@ -346,6 +346,21 @@ func test_the_pans_food_is_placed_before_its_lesson_shows():
 	assert_almost_eq(held, pan._tap_row.position.y, 0.5)
 
 
+func test_a_moving_hand_cannot_close_the_free_time_lesson_before_it_is_read():
+	var main := _main("freetime", {"walkthrough_beat_seconds": 0.5, "walkthrough_read_seconds": 2.0})
+	var push := InputEventMouseMotion.new()
+	push.relative = Vector2(400, 0)
+	main.walkthrough()._process(0.6)
+	_send(push)
+	assert_eq(main.walkthrough().key(), "freetime", "enter works by now, a hand does not")
+	assert_eq(main.walkthrough()._hint.text, Walkthrough.READ_HINT)
+	main.walkthrough()._process(2.0)
+	assert_eq(main.walkthrough()._hint.text, Walkthrough.TRY_HINT)
+	assert_true(main.is_teaching(), "what came before does not count")
+	_send(push)
+	assert_false(main.is_teaching())
+
+
 func test_a_second_enter_closes_even_if_a_release_was_lost():
 	var main := _main()
 	_key(KEY_K, true)
