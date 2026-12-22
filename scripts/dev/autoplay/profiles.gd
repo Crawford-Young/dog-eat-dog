@@ -40,9 +40,11 @@ extends RefCounted
 ##   cook_every      dinner: cook when day % cook_every == 0, else takeout;
 ##                   1 = always cook. Cooks when takeout is greyed out (not
 ##                   enough savings)
-##   freetime_games  games let through each night before logging off. The
-##                   pull's dwell beats any log-off, so it takes one more
-##                   (sharp's 0 plays about one a night; #19 step 5 ruling)
+##   evening         the free-time activity it goes over and starts, one per
+##                   night in turn
+##   evening_plays   activities before it fights for log off. The rest are
+##                   hands off: a queued episode plays, or the habit pulls it
+##                   back to what it just did
 ##   retire          always take the retire offer (ends the run)
 
 const PROFILES := {
@@ -73,7 +75,8 @@ const PROFILES := {
 		"shoes_first": 0.0,
 		"coffee": ["both", "coffee", "water"],
 		"cook_every": 2,
-		"freetime_games": 0,
+		"evening": ["book"],
+		"evening_plays": 1,
 	},
 	"sloppy": {
 		"orient": Vector2(1.2, 1.6),
@@ -102,7 +105,8 @@ const PROFILES := {
 		"shoes_first": 0.25,
 		"coffee": ["water"],
 		"cook_every": 3,
-		"freetime_games": 2,
+		"evening": ["games", "episode", "friends", "doomscroll"],
+		"evening_plays": 2,
 	},
 }
 
@@ -121,13 +125,9 @@ static func policy_rows(profile: Dictionary) -> Array[String]:
 		],
 		"coffee: %s" % ", else ".join(PackedStringArray(profile.coffee)),
 		"dinner: %s (cook when takeout is unaffordable)" % dinner,
-		"free-time games per night: %s" % _freetime_text(profile.freetime_games),
+		"free time: starts %s, logs off after %d" % [
+			" / ".join(PackedStringArray(profile.evening)), profile.evening_plays,
+		],
 		"skippable chores skipped: %d%%" % roundi(profile.skip * 100.0),
 		"retire: take the offer the first morning it appears",
 	]
-
-
-static func _freetime_text(games: int) -> String:
-	if games == 0:
-		return "logs off at once; the pull takes one"
-	return "lets %d through, then logs off; the pull takes one more" % games

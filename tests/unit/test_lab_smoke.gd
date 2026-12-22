@@ -232,7 +232,7 @@ func test_the_debt_preset_drives_the_freetime_pull() -> void:
 	var lab := _fresh_lab()
 	var square: Dictionary = lab._params_for_debt("freetime", 0.0)
 	var behind: Dictionary = lab._params_for_debt("freetime", lab.cfg.sleep_debt_cap_minutes)
-	assert_lt(square.pull_strength, behind.pull_strength)
+	assert_lt(square.habit_bonus, behind.habit_bonus)
 
 
 func test_the_debt_preset_writes_the_sleep_beats_ledger_line() -> void:

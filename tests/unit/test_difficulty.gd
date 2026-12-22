@@ -149,42 +149,50 @@ func test_triage_mail_speeds_up_with_the_day() -> void:
 	assert_almost_eq(Difficulty.triage_params(50.0, cfg, 0, 0, 1.0).speed, 2.0, 0.0001)
 
 
-func test_the_temptation_pull_scales_with_sleep_debt() -> void:
+func test_the_habit_bonus_scales_with_sleep_debt() -> void:
 	# The habit spiral has depth: a late night makes the next one harder to
 	# resist, and five late nights harder still.
-	var cfg := BalanceConfig.new()
-	var rested := Difficulty.temptation_params(65.0, cfg, 0.0)
-	var behind := Difficulty.temptation_params(65.0, cfg, cfg.sleep_debt_cap_minutes * 0.5)
-	var wrecked := Difficulty.temptation_params(65.0, cfg, cfg.sleep_debt_cap_minutes)
-	assert_lt(rested.pull_strength, behind.pull_strength)
-	assert_lt(behind.pull_strength, wrecked.pull_strength)
-	assert_almost_eq(
-		wrecked.pull_strength - rested.pull_strength, cfg.temptation_habit_bonus, 0.001,
-		"a maxed debt adds exactly the full temptation_habit_bonus",
-	)
+	var rested := Difficulty.evening_params(65.0, cfg, 0.0)
+	var behind := Difficulty.evening_params(65.0, cfg, cfg.sleep_debt_cap_minutes * 0.5)
+	var wrecked := Difficulty.evening_params(65.0, cfg, cfg.sleep_debt_cap_minutes)
+	assert_eq(rested.habit_bonus, 0.0)
+	assert_lt(rested.habit_bonus, behind.habit_bonus)
+	assert_almost_eq(wrecked.habit_bonus, cfg.temptation_habit_bonus, 0.001,
+			"a maxed debt adds exactly the full temptation_habit_bonus")
+	assert_eq(rested.base_pull, wrecked.base_pull, "debt feeds the habit, not every button")
 
 
-func test_a_banked_surplus_pulls_no_harder_than_square() -> void:
-	var cfg := BalanceConfig.new()
-	assert_eq(
-		Difficulty.temptation_params(65.0, cfg, -240.0).pull_strength,
-		Difficulty.temptation_params(65.0, cfg, 0.0).pull_strength,
-	)
+func test_a_banked_surplus_adds_no_habit() -> void:
+	assert_eq(Difficulty.evening_params(65.0, cfg, -240.0).habit_bonus, 0.0)
 
 
-func test_temptation_params_carry_the_loop_tunables() -> void:
-	var p := Difficulty.temptation_params(50.0, cfg, 0.0)
+func test_evening_params_carry_the_tunables_and_no_config() -> void:
+	var p := Difficulty.evening_params(50.0, cfg, 0.0)
 	assert_almost_eq(p.dwell_time, cfg.temptation_dwell_time, 0.001)
 	assert_almost_eq(p.pull_growth, cfg.temptation_pull_growth, 0.001)
 	assert_almost_eq(p.pull_ceiling, cfg.temptation_pull_ceiling, 0.001)
 	assert_almost_eq(p.card_seconds, cfg.freetime_card_seconds, 0.001)
+	assert_almost_eq(p.autoplay_time, cfg.evening_autoplay_time, 0.001)
+	assert_almost_eq(p.outcome_hold, cfg.evening_outcome_hold, 0.001)
+	for kind in FreetimeActivities.KINDS:
+		assert_true(p.pull_leans.has(kind), kind)
+		assert_true(p.odds.has(kind), kind)
+	for value in p.values():
+		assert_false(value is BalanceConfig, "a game gets numbers, never the whole config")
 
 
-func test_temptation_ceiling_clears_the_worst_starting_pull() -> void:
+func test_the_pull_ceiling_clears_the_worst_starting_pull() -> void:
 	# the ceiling has to sit above the hardest pull the energy lerp + habit
 	# bonus can hand out, or a tired repeat offender starts already capped
-	var worst := Difficulty.temptation_params(0.0, cfg, cfg.sleep_debt_cap_minutes)
-	assert_gt(cfg.temptation_pull_ceiling, worst.pull_strength)
+	var worst := Difficulty.evening_params(0.0, cfg, cfg.sleep_debt_cap_minutes)
+	assert_gt(cfg.temptation_pull_ceiling, worst.base_pull + worst.habit_bonus)
+
+
+func test_no_lucky_evening_buys_back_a_late_night() -> void:
+	assert_lt(cfg.evening_energy_gain_cap, cfg.sleep_energy.mid - cfg.sleep_energy.late)
+	assert_lt(cfg.evening_energy_gain_cap, cfg.sleep_energy.early - cfg.sleep_energy.mid)
+	assert_gte(cfg.evening_energy_gain_cap, cfg.evening_games_energy_swing,
+			"one won game still pays in full")
 
 
 func test_coffee_boosts_burst_clarity_two_tiers() -> void:
@@ -394,7 +402,7 @@ func test_untimed_games_get_no_time_limit() -> void:
 	assert_false(Difficulty.triage_params(50.0, cfg).has("time_limit"))
 	assert_false(Difficulty.burst_params(50.0, cfg).has("time_limit"))
 	assert_false(Difficulty.listening_params(50.0, cfg).has("time_limit"))
-	assert_false(Difficulty.temptation_params(50.0, cfg, 0.0).has("time_limit"))
+	assert_false(Difficulty.evening_params(50.0, cfg, 0.0).has("time_limit"))
 
 
 func test_the_loss_thresholds_are_the_issue_17_rulings() -> void:

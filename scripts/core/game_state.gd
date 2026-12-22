@@ -7,6 +7,9 @@ var day: int = 1
 var brushed_today: bool = false
 var showered_today: bool = false
 var bedtime: String = "mid"
+## What tonight's solo activities added to or took off the bedtime refill (#20),
+## in energy points. waking_energy is its only reader.
+var evening_swing: float = 0.0
 var wallet := Wallet.new()
 var ledger := SleepLedger.new()
 ## Cached from ledger.max_energy(cfg) — a DERIVED value, refreshed whenever the
@@ -60,8 +63,11 @@ func waking_energy(cfg: BalanceConfig) -> float:
 		return clampf(sick_recovery, 0.0, energy_ceiling)
 	# Wave-2 QA ruling (issue #5): sleep is a blend of leftover energy and the
 	# bedtime target, not a full reset — exhaustion carries over.
+	# The evening's gambles move that target (#20), up only as far as the cap.
+	var refill: float = cfg.sleep_energy[bedtime] \
+			+ minf(evening_swing, cfg.evening_energy_gain_cap)
 	var waking: float = cfg.energy_carry_weight * energy \
-			+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[bedtime]
+			+ (1.0 - cfg.energy_carry_weight) * refill
 	if not brushed_today:
 		waking -= cfg.skip_brush_penalty
 	if not showered_today:
@@ -73,6 +79,7 @@ func start_next_day(cfg: BalanceConfig) -> void:
 	day += 1
 	refresh_ceiling(cfg)
 	energy = waking_energy(cfg)
+	evening_swing = 0.0
 	brushed_today = false
 	showered_today = false
 	coffee_today = false

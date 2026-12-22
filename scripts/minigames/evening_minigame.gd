@@ -1,12 +1,15 @@
+class_name EveningMinigame
 extends Minigame
 
 ## The evening on the couch (issue #20): free time's virtual-cursor fight with
 ## five activities instead of one. The OS cursor is captured; the sprite cursor
 ## moves by mouse deltas plus the pull of whichever activity has it, resting on
 ## a button plays that activity, and a left click on log off gets you out.
+## Each play holds the screen as a title card (#19); its bill and its line land
+## when the card ends, and the couch and the host's clock wait under it.
 ## EveningSession owns every rule; this file is the cursor and the copy.
 
-## Fired the instant an activity finishes, with FreetimeActivities.roll's
+## Fired when an activity's card ends, with FreetimeActivities.roll's
 ## outcome. This scene never touches a clock: game.gd is the only spender, so it
 ## only reports what the activity cost.
 signal activity_played(kind: String, outcome: Dictionary)
@@ -22,12 +25,19 @@ const ICONS := {
 const ICON_FONT_SIZE := 32
 ## A button warms toward this as the cursor rests on it, as in free time.
 const REST_TINT := Color(1.0, 0.55, 0.3)
+## The episode's picture while the TV is off.
+const TV_OFF_ALPHA := 0.3
+const CARD_ICON_FONT_SIZE := 64
 
 var _session: EveningSession
 var _cursor_pos: Vector2
 var _placed: bool = false
 var _captured: bool = false
 var _outcome_hold: float = 0.0
+var _card_seconds: float = 0.0
+## What the title card is showing; empty with no card up.
+var _card_outcome: Dictionary = {}
+var _card_left: float = 0.0
 ## Seconds the current outcome line has left on screen.
 var _line_left: float = 0.0
 ## The book won: input is dead, and the evening reports once its line is gone.
@@ -40,6 +50,10 @@ var _asleep: bool = false
 @onready var _autoplay: Control = %Autoplay
 @onready var _autoplay_bar: ProgressBar = %AutoplayBar
 @onready var _cancel_btn: Button = %CancelButton
+@onready var _card: Control = %Card
+@onready var _card_header: Label = %CardHeader
+@onready var _card_prop: Control = %CardProp
+@onready var _card_title: Label = %CardTitle
 @onready var _buttons: Dictionary = {
 	FreetimeActivities.GAMES: %GamesButton,
 	FreetimeActivities.DOOMSCROLL: %DoomscrollButton,
@@ -76,11 +90,21 @@ func centres() -> Dictionary:
 	return points
 
 
-## Falling asleep holds the last line like a loss holds its gag: presentation,
-## so the host's clock waits. Those seconds would otherwise eat into the early
-## band the book just won.
-func is_gagging() -> bool:
-	return _asleep or super()
+## True while an activity's title card is up: the cursor, the pull and the
+## countdown wait under it.
+func is_showing_card() -> bool:
+	return not _card_outcome.is_empty()
+
+
+## A card's minutes are charged whole when it ends. The asleep line is held for
+## the same reason a gag is: those seconds would eat into the early band the
+## book just won.
+func holds_clock() -> bool:
+	return is_showing_card() or _asleep or super()
+
+
+func probe_detail() -> Dictionary:
+	return _session.probe_detail() if _session else {}
 
 
 func _ready() -> void:
@@ -88,10 +112,11 @@ func _ready() -> void:
 		_buttons[kind].get_node(^"Prop").add_child(_prop(kind, ICONS[kind], ICON_FONT_SIZE))
 
 
-## `params` is EveningSession.params_for() plus the slot's "rng".
+## `params` is Difficulty.evening_params() plus the slot's "rng".
 func setup(params: Dictionary) -> void:
 	_session = EveningSession.new(params, RngSource.from_params(params))
 	_outcome_hold = params.outcome_hold
+	_card_seconds = params.card_seconds
 	_start()
 
 
@@ -109,40 +134,78 @@ func _process(delta: float) -> void:
 		_placed = true
 		_recenter_cursor()
 	_capture_cursor()
+	if is_showing_card():
+		_tick_card(delta)
+	else:
+		_tick_couch(delta)
+	_refresh()
+
+
+func _tick_couch(delta: float) -> void:
 	# The next episode starts without you, so the cursor stays where it is: it
 	# costs the evening, not the ground already made toward log off.
-	_land(_session.tick(delta))
+	_show_card(_session.tick(delta))
+	if is_showing_card():
+		return
 	_cursor_pos += _session.pull_offset(_cursor_pos, centres(), delta)
 	_cursor_pos = _cursor_pos.clamp(Vector2.ZERO, size)
-	_rest(delta)
-	_cursor.position = _cursor_pos - _cursor.size / 2.0
-	_buttons[FreetimeActivities.EPISODE].disabled = _session.is_tv_off()
-	_autoplay.visible = _session.is_autoplay_pending()
-	_autoplay_bar.value = _session.autoplay_fraction()
-
-
-func _rest(delta: float) -> void:
 	var under := ""
 	for kind in _buttons:
 		if _buttons[kind].get_rect().has_point(_cursor_pos):
 			under = kind
 	if under == "":
 		_session.leave()
-	else:
-		var outcome := _session.hover(under, delta)
-		if not outcome.is_empty():
-			# it finished and dumped you back on the couch
-			_recenter_cursor()
-			_land(outcome)
+		return
+	var outcome := _session.hover(under, delta)
+	if not outcome.is_empty():
+		# it finishes by dumping you back on the couch
+		_recenter_cursor()
+		_show_card(outcome)
+
+
+## Draws the couch as the session has it.
+func _refresh() -> void:
+	_cursor.position = _cursor_pos - _cursor.size / 2.0
+	_cursor.visible = not is_showing_card()
 	for kind in _buttons:
 		_buttons[kind].modulate = Color.WHITE.lerp(REST_TINT, _session.dwell_ratio(kind))
+	var tv: Button = _buttons[FreetimeActivities.EPISODE]
+	tv.disabled = _session.is_tv_off()
+	tv.get_node(^"Prop").modulate.a = TV_OFF_ALPHA if _session.is_tv_off() else 1.0
+	_autoplay.visible = _session.is_autoplay_pending() and not is_showing_card()
+	_autoplay_bar.value = _session.autoplay_fraction()
 
 
-## Shows an outcome and reports it; an empty one (nothing played) is ignored.
-## The line goes up whole: it is a verdict, not somebody talking.
-func _land(outcome: Dictionary) -> void:
+## The activity takes the screen. An empty outcome (nothing played) is ignored.
+func _show_card(outcome: Dictionary) -> void:
 	if outcome.is_empty():
 		return
+	_card_outcome = outcome
+	_card_left = _card_seconds
+	_card_header.text = FreetimeActivities.HEADERS[outcome.kind]
+	_card_title.text = outcome.title
+	for old in _card_prop.get_children():
+		_card_prop.remove_child(old)
+		old.queue_free()
+	_card_prop.add_child(_prop(outcome.kind, ICONS[outcome.kind], CARD_ICON_FONT_SIZE))
+	_card.visible = true
+	_outcome_label.visible = false
+	if _card_left <= 0.0:
+		_end_card()
+
+
+func _tick_card(delta: float) -> void:
+	_card_left -= delta
+	if _card_left <= 0.0:
+		_end_card()
+
+
+## The activity is over: its line goes up as its bill is reported. The line goes
+## up whole: it is a verdict, not somebody talking.
+func _end_card() -> void:
+	var outcome := _card_outcome
+	_card_outcome = {}
+	_card.visible = false
 	_outcome_label.text = outcome.line
 	_outcome_label.visible = true
 	_line_left = _outcome_hold
@@ -166,7 +229,7 @@ func _tick_line(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _running:
+	if not _running or is_showing_card():
 		return
 	if event is InputEventMouseMotion:
 		_cursor_pos += event.relative

@@ -139,11 +139,15 @@ func test_the_probe_carries_the_stamped_miss() -> void:
 
 func test_the_probe_carries_a_games_choice() -> void:
 	var main := _main("freetime")
-	_hosted(main).finished.emit(
-			{"score": 0.33, "skipped": false, "choice": "logoff", "games_played": 2})
+	var evening := _hosted(main) as EveningMinigame
+	evening.session().hover("friends", 10.0)
+	evening.session().hover("book", 10.0)
+	evening.finished.emit({"score": 0.33, "skipped": false, "choice": "logoff"})
 	var p: Dictionary = _lines()[0]
 	assert_eq(p.slot, "freetime")
 	assert_eq(p.choice, "logoff")
+	assert_eq(p.detail.played.map(func(a: Dictionary) -> String: return a.kind),
+			["friends", "book"], "what the evening went on, in order")
 
 
 # --- breathers ---------------------------------------------------------------

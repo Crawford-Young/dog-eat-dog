@@ -28,7 +28,7 @@ const SCENES := {
 	"drive_home": preload("res://scenes/minigames/drive.tscn"),
 	"dinner": preload("res://scenes/minigames/dinner.tscn"),
 	"cooking": preload("res://scenes/minigames/cooking.tscn"),
-	"freetime": preload("res://scenes/minigames/freetime.tscn"),
+	"freetime": preload("res://scenes/minigames/evening.tscn"),
 	"sleep": preload("res://scenes/minigames/sleep.tscn"),
 	"retire_offer": preload("res://scenes/minigames/retire_offer.tscn"),
 	"sick": preload("res://scenes/minigames/sick.tscn"),
@@ -70,7 +70,7 @@ var cfg: BalanceConfig = preload("res://resources/balance_default.tres")
 var clock: DayClock
 var _clock_running := false
 var _evening := false
-## Seconds left on the red that marks a free-time game's minutes landing.
+## Seconds left on the red that marks a free-time activity's minutes landing.
 var _jump_red_left := 0.0
 ## Dev/lab-only fast-forward — the day is still built by DaySchedule.build in
 ## full (the schedule invariant holds); this only skips INTO it, never
@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 
 
 ## The clock label's time and colour. The colour is the clock's zone, or red
-## while a free-time game's minutes land.
+## while a free-time activity's minutes land.
 func _refresh_clock_label() -> void:
 	_clock_label.text = _evening_hud() if _evening else "%s · in by %s" % [
 		clock.clock_text(cfg.morning_start_minutes),
@@ -181,14 +181,11 @@ func _refresh_clock_label() -> void:
 
 ## True while the hosted game shows something the real-time clock waits out as
 ## presentation: a lost game's gag (the loss cost is the penalty; user
-## revision, issue #17), or a free-time game's card (its minutes are charged
-## whole when the card ends, #19).
+## revision, issue #17), or free time's cards (an activity's minutes are charged
+## whole when its card ends, #19).
 func _hosted_holds_clock() -> bool:
-	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion():
-		return false
-	if _hosted.is_gagging():
-		return true
-	return _hosted is FreetimeMinigame and (_hosted as FreetimeMinigame).is_showing_game()
+	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
+			and _hosted.holds_clock()
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.
@@ -274,7 +271,7 @@ func _start_slot() -> void:
 	var node := _mount(slot)
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
 	if slot == "freetime":
-		(node as FreetimeMinigame).game_played.connect(_on_game_played)
+		(node as EveningMinigame).activity_played.connect(_on_activity_played)
 	_setup_hosted(node, slot)
 
 
@@ -379,7 +376,7 @@ func _params_for(slot: String) -> Dictionary:
 		"lunch":
 			return Difficulty.listening_params(state.energy, cfg)
 		"freetime":
-			return Difficulty.temptation_params(state.energy, cfg, state.ledger.debt_minutes)
+			return Difficulty.evening_params(state.energy, cfg, state.ledger.debt_minutes)
 		"dinner":
 			return {
 				"text_speed": cfg.typewriter_chars_per_sec,
@@ -415,13 +412,14 @@ func _params_for(slot: String) -> Dictionary:
 			return {}
 
 
-## The minigame only reports that a game finished, when its card ends —
+## The evening only reports that an activity finished, when its card ends —
 ## game.gd is the single spender of any DayClock (wave-3a invariant), same
-## shape as skip_time_cost charging the fixed penalty for a ducked chore. Each
-## game costs the clock freetime_game_minutes in one jump, so more games move
-## the bed minute (issue #12), and the label shows the jump red (#19).
-func _on_game_played() -> void:
-	clock.spend(cfg.freetime_game_minutes)
+## shape as skip_time_cost charging the fixed penalty for a ducked chore. Its
+## minutes land in one jump, so each one moves the bed minute (issue #12), and
+## the label shows the jump red (#19). Its swings are not taken here: the slot's
+## result carries the evening's sum.
+func _on_activity_played(_kind: String, outcome: Dictionary) -> void:
+	clock.spend(outcome.minutes)
 	_jump_red_left = cfg.freetime_jump_red_seconds
 	_refresh_clock_label()
 

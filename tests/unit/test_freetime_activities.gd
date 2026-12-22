@@ -25,7 +25,7 @@ func _rolls(kind: String, count: int = ROLLS) -> Array[Dictionary]:
 	var rng := _rng()
 	var rolls: Array[Dictionary] = []
 	for i in count:
-		rolls.append(FreetimeActivities.roll(kind, cfg, rng))
+		rolls.append(FreetimeActivities.roll(kind, Difficulty.evening_odds(cfg), rng))
 	return rolls
 
 
@@ -47,13 +47,13 @@ func test_the_five_kinds_are_the_spec_tables_rows() -> void:
 
 func test_every_outcome_carries_the_whole_contract() -> void:
 	for kind in FreetimeActivities.KINDS:
-		var outcome := FreetimeActivities.roll(kind, cfg, _rng())
+		var outcome := FreetimeActivities.roll(kind, Difficulty.evening_odds(cfg), _rng())
 		assert_eq(outcome.keys(), KEYS, "%s carries every key" % kind)
 		assert_eq(outcome.get("kind"), kind)
 
 
 func test_a_kind_nobody_offers_rolls_nothing() -> void:
-	assert_eq(FreetimeActivities.roll("karaoke", cfg, _rng()), {})
+	assert_eq(FreetimeActivities.roll("karaoke", Difficulty.evening_odds(cfg), _rng()), {})
 
 
 func test_solo_kinds_only_ever_move_energy() -> void:
@@ -120,11 +120,11 @@ func test_only_the_book_can_end_the_night() -> void:
 
 func test_falling_asleep_cuts_the_chapter_short() -> void:
 	cfg.evening_book_asleep_chance = 0.0
-	var awake := FreetimeActivities.roll("book", cfg, _rng())
+	var awake := FreetimeActivities.roll("book", Difficulty.evening_odds(cfg), _rng())
 	assert_eq(awake.get("minutes"), cfg.evening_book_minutes)
 	assert_false(awake.get("ends_night", true))
 	cfg.evening_book_asleep_chance = 1.0
-	var asleep := FreetimeActivities.roll("book", cfg, _rng())
+	var asleep := FreetimeActivities.roll("book", Difficulty.evening_odds(cfg), _rng())
 	assert_eq(asleep.get("minutes"), cfg.evening_book_asleep_minutes)
 	assert_true(asleep.get("ends_night", false))
 
@@ -136,7 +136,7 @@ func test_a_book_from_the_home_by_line_can_still_land_the_early_band() -> void:
 	clock.set_bands(BalanceConfig.BANDS, cfg.bed_band_lines())
 	clock.spend(cfg.home_budget())
 	cfg.evening_book_asleep_chance = 1.0
-	clock.spend(FreetimeActivities.roll("book", cfg, _rng()).get("minutes", INF))
+	clock.spend(FreetimeActivities.roll("book", Difficulty.evening_odds(cfg), _rng()).get("minutes", INF))
 	assert_eq(clock.band_name(), "early")
 
 
@@ -176,7 +176,7 @@ func test_a_retuned_loss_still_finds_a_bad_line() -> void:
 	cfg.evening_book_energy = -1.0
 	cfg.evening_book_asleep_chance = 0.0
 	for kind in ["episode", "book"]:
-		var line: String = FreetimeActivities.roll(kind, cfg, _rng()).get("line", "")
+		var line: String = FreetimeActivities.roll(kind, Difficulty.evening_odds(cfg), _rng()).get("line", "")
 		assert_has(FreetimeActivities.LINES.get(kind, {}).get("bad", []), line)
 
 
@@ -203,6 +203,15 @@ func test_all_the_lines_get_used() -> void:
 
 func test_the_same_seed_rolls_the_same_evening() -> void:
 	for kind in FreetimeActivities.KINDS:
-		var a := FreetimeActivities.roll(kind, cfg, _rng(42))
-		assert_eq(a, FreetimeActivities.roll(kind, cfg, _rng(42)))
+		var a := FreetimeActivities.roll(kind, Difficulty.evening_odds(cfg), _rng(42))
+		assert_eq(a, FreetimeActivities.roll(kind, Difficulty.evening_odds(cfg), _rng(42)))
 		assert_false(a.is_empty())
+
+
+func test_every_kind_has_titles_for_its_card_and_none_has_a_digit() -> void:
+	var digits := RegEx.create_from_string("[0-9]")
+	for kind in FreetimeActivities.KINDS:
+		assert_true(FreetimeActivities.HEADERS.has(kind), kind)
+		assert_gt(FreetimeActivities.TITLES[kind].size(), 1, "%s can avoid a repeat" % kind)
+		for title in FreetimeActivities.TITLES[kind]:
+			assert_null(digits.search(title), title)
