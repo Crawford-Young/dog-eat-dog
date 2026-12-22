@@ -9,6 +9,7 @@
 - After editing ANY `.tscn`/asset: `just import` before headless runs.
 - Web export preset is committed (`export_presets.cfg`) — Web preset only, no secrets. `thread_support=false` is load-bearing (nothreads template = no COOP/COEP headers needed). `exclude_filter` keeps dev tooling (GUT addon, tests/, node_modules, package.json, .gutconfig.json, scenes/dev/, scripts/dev/) out of the pck — GUT scenes otherwise break the export with `Cannot set object script`; the lab shipped in wave-1 packs until the dev dirs were added (wave 2).
 - `build/` carries a `.gdignore` (recreated by the `export-web` recipe — build/ is gitignored) so Godot never re-imports exported web icons as project resources.
+- An instanced Control under a non-Container Control needs a stored `layout_mode` (`layout_mode = 1` under its node): without one the export writes 0 and its anchors load as 0, while from source it still looks right. `test_instanced_layout.gd` holds it (#11).
 
 ## Game Rules That Bind Code
 

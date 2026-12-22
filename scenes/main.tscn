@@ -93,6 +93,7 @@ show_percentage = false
 
 [node name="Summary" parent="." instance=ExtResource("2")]
 unique_name_in_owner = true
+layout_mode = 1
 visible = false
 
 [node name="Ending" type="Panel" parent="."]
