@@ -23,8 +23,9 @@ const ICONS := {
 	FreetimeActivities.FRIENDS: "🍻",
 }
 const ICON_FONT_SIZE := 32
-## A button warms toward this as the cursor rests on it, as in free time.
-const REST_TINT := Color(1.0, 0.55, 0.3)
+## A button heats up toward this as the cursor rests on it. Past 1, so a dark
+## tile gets brighter, not darker.
+const REST_TINT := Color(2.4, 1.2, 0.6)
 ## The episode's picture while the TV is off.
 const TV_OFF_ALPHA := 0.3
 const CARD_ICON_FONT_SIZE := 64

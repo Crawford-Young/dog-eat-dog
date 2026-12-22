@@ -142,8 +142,9 @@ const ASLEEP_LINES: Array[String] = [
 
 
 ## One go at `kind`: {kind, minutes, energy_swing, reputation_swing, line,
-## ends_night}. `odds` is Difficulty.evening_odds. Every key is always there, and the swing a kind does not gamble
-## on stays 0, so a host never asks which kind it got. {} for an unknown kind.
+## ends_night}. `odds` is Difficulty.evening_odds. Every key is always there, and
+## the swing a kind does not gamble on stays 0, so a host never asks which kind it
+## got. {} for an unknown kind.
 static func roll(kind: String, odds: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	if not kind in KINDS:
 		return {}
