@@ -115,6 +115,51 @@ func test_the_road_rolls_downward() -> void:
 	assert_almost_eq(road.tiles()[0].position.y, before + 10.0, 0.01)
 
 
+## A road that is never painted, or painted once and never again, looks unbuilt.
+func test_the_road_is_repainted_as_it_rolls() -> void:
+	var road := RoadTile.new()
+	add_child_autofree(road)
+	road.size = Vector2(200, 330)
+	await wait_process_frames(2)
+	assert_eq(road.painted.size(), 0, "nothing to paint yet")
+	road.texture = _art("road", Vector2i(100, 50))
+	await wait_process_frames(2)
+	assert_eq(road.painted, road.tiles(), "a new picture shows")
+	assert_gt(road.painted.size(), 0)
+	road.travelled = 10.0
+	await wait_process_frames(2)
+	assert_almost_eq(road.painted[0].position.y, -90.0, 0.01, "and rolls")
+
+
+## The picture goes where the sim says the car is: its lane, and its distance
+## ahead of the dog up the screen.
+func test_every_car_is_drawn_where_the_sim_has_it() -> void:
+	var node := _drive()
+	node.set_process(false)
+	node.sim().request_switch(1)
+	for frame in 40:
+		node._process(0.1)
+	var road: Control = node.get_node("%Road")
+	var player: Control = node.get_node("%Player")
+	var sim: LaneSim = node.sim()
+	var lane_width := road.size.x / LaneSim.LANES
+	assert_ne(sim.lane, 0, "a lane that is not where the scene parks the car")
+	assert_eq(int((player.position.x + CAR_SIZE.x / 2.0) / lane_width), sim.lane)
+	assert_gt(player.position.y, road.size.y / 2.0, "low on the road, to see ahead")
+	var seen := 0
+	for i in sim.cars().size():
+		var car: Dictionary = sim.cars()[i]
+		var slot: Control = node.traffic_slots()[i]
+		assert_eq(int((slot.position.x + CAR_SIZE.x / 2.0) / lane_width), car.lane)
+		var ahead: float = car.pos - sim.distance
+		assert_almost_eq(player.position.y - slot.position.y, ahead * node.PIXELS_PER_UNIT, 0.01)
+		var on_road := Rect2(Vector2.ZERO, road.size).intersects(slot.get_rect())
+		if on_road:
+			seen += 1
+			assert_true(slot.visible, "on the road, so on screen")
+	assert_gt(seen, 0, "the check saw a car")
+
+
 func test_a_road_with_no_picture_draws_no_tiles() -> void:
 	var road := RoadTile.new()
 	add_child_autofree(road)

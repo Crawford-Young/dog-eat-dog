@@ -186,7 +186,7 @@ func probe_detail() -> Dictionary:
 
 
 ## The game's art folder under assets/props (`props/<folder>/gag.png` draws
-## the loss gag). Each losable game overrides it; "" draws only the emoji.
+## the loss gag). A game with art overrides it; "" draws only the emoji.
 func _art_folder() -> String:
 	return ""
 
