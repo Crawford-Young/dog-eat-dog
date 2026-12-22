@@ -3,9 +3,9 @@ extends RefCounted
 
 ## The evening on the couch (issue #20): five activities pull at the cursor,
 ## resting on one plays it — no click, that is still the joke — and whatever
-## was played last pulls hardest. An episode queues the next one by itself, the
-## book may put the dog to sleep, and otherwise only a deliberate log off ends
-## it. Pure: it rolls outcomes through FreetimeActivities and never touches a
+## was played last pulls hardest. An episode queues the next one by itself, on a
+## countdown only a cancel stops, the book may put the dog to sleep, and
+## otherwise only a deliberate log off ends it. Pure: it rolls outcomes through FreetimeActivities and never touches a
 ## clock.
 ##
 ## Five pulls, one winner: the cursor belongs to the activity with the most pull
@@ -32,6 +32,9 @@ var _autoplay_time: float
 var _dwell_kind: String = ""
 var _dwell: float = 0.0
 var _autoplay_left: float = 0.0
+## The queued episode was cancelled: until something else is played, episodes
+## neither pull nor play.
+var _tv_off: bool = false
 var _last_kind: String = ""
 var _activities: Dictionary = {}
 var _energy_swing: float = 0.0
@@ -87,6 +90,8 @@ func _init(params: Dictionary, rng: RandomNumberGenerator) -> void:
 ## the evening. Capped for the reason free time is: log off has to stay
 ## reachable however long the night runs.
 func pull_strength(kind: String) -> float:
+	if _tv_off and kind == FreetimeActivities.EPISODE:
+		return 0.0
 	var pull: float = _base_pulls[kind]
 	if kind == _last_kind:
 		pull += _pull_growth * plays() + _habit_bonus
@@ -117,9 +122,15 @@ func pull_offset(cursor: Vector2, centres: Dictionary, dt: float) -> Vector2:
 
 
 ## The cursor is resting on `kind`. Returns the outcome on the frame it plays,
-## {} otherwise. Moving straight onto another button starts a fresh rest.
+## {} otherwise. Moving straight onto another button starts a fresh rest. An
+## queued episode can't be rested into: the pull would replay it long before the
+## countdown ran out, and there would be nothing to cancel. A cancelled one
+## can't either, since the drift off the cancel button runs right over it.
 func hover(kind: String, dt: float) -> Dictionary:
 	if is_done() or not kind in FreetimeActivities.KINDS:
+		return {}
+	if kind == FreetimeActivities.EPISODE and (is_autoplay_pending() or _tv_off):
+		leave()
 		return {}
 	if kind != _dwell_kind:
 		_dwell_kind = kind
@@ -161,13 +172,22 @@ func autoplay_fraction() -> float:
 	return _autoplay_left / _autoplay_time if is_autoplay_pending() else 0.0
 
 
+## Stops the queued episode, if there is one, and turns the TV off with it.
+## Otherwise the pull would start the same episode a second later.
 func cancel_autoplay() -> void:
-	_autoplay_left = 0.0
+	if is_autoplay_pending():
+		_autoplay_left = 0.0
+		_tv_off = true
 
 
 func logoff() -> void:
 	if not is_done():
 		_end(LOGOFF)
+
+
+## True from a cancel until something else is played.
+func is_tv_off() -> bool:
+	return _tv_off
 
 
 func is_done() -> bool:
@@ -188,6 +208,9 @@ func score() -> float:
 	return 1.0 / (1.0 + plays())
 
 
+## The host applies the swings from here, once, at the end; activity_played's
+## copies are for showing the play as it lands. The minutes are the reverse: they
+## are only in activity_played, because the clock has to move during the evening.
 func result() -> Dictionary:
 	return {
 		"score": score(),
@@ -204,6 +227,7 @@ func _play(kind: String) -> Dictionary:
 	leave()
 	_activities[kind] += 1
 	_last_kind = kind
+	_tv_off = false
 	_energy_swing += outcome.energy_swing
 	_reputation_swing += outcome.reputation_swing
 	_autoplay_left = _autoplay_time if kind == FreetimeActivities.EPISODE else 0.0
@@ -214,4 +238,4 @@ func _play(kind: String) -> Dictionary:
 
 func _end(choice: String) -> void:
 	_choice = choice
-	cancel_autoplay()
+	_autoplay_left = 0.0

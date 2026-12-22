@@ -251,6 +251,39 @@ func test_cancelling_stops_the_next_episode() -> void:
 	assert_eq(s.plays(), 1)
 
 
+func test_resting_on_a_queued_episode_leaves_it_to_the_countdown() -> void:
+	var s := _session()
+	s.hover("episode", PLAY)
+	assert_eq(s.hover("episode", PLAY), {}, "already queued: resting can't jump the bar")
+	assert_almost_eq(s.dwell_ratio("episode"), 0.0, 0.001, "and doesn't look like it will")
+	assert_eq(s.plays(), 1)
+	assert_eq(s.tick(cfg.evening_autoplay_time).get("kind"), "episode")
+
+
+func test_cancelling_turns_the_tv_off_until_something_else_is_played() -> void:
+	var s := _session()
+	s.hover("episode", PLAY)
+	assert_gt(s.pull_strength("episode"), 0.0, "queued, it still has you")
+	s.cancel_autoplay()
+	assert_eq(s.pull_strength("episode"), 0.0)
+	var centres := _ring()
+	assert_ne(s.pulling_kind(centres.episode, centres), "episode")
+	assert_true(s.is_tv_off())
+	assert_eq(s.hover("episode", PLAY), {}, "drifting over it doesn't turn it back on")
+	s.hover("games", PLAY)
+	assert_false(s.is_tv_off())
+	assert_almost_eq(s.pull_strength("episode"), _session().pull_strength("episode"), 0.001)
+	assert_eq(s.hover("episode", PLAY).get("kind"), "episode")
+
+
+func test_cancelling_nothing_changes_nothing() -> void:
+	var s := _session()
+	var before := s.pull_strength("episode")
+	s.cancel_autoplay()
+	assert_eq(s.pull_strength("episode"), before)
+	assert_false(s.is_tv_off())
+
+
 func test_looking_away_is_not_cancelling() -> void:
 	var s := _session()
 	s.hover("episode", PLAY)

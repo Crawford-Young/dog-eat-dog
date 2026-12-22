@@ -40,10 +40,14 @@ focus_mode = 0
 text = "just a quick scroll"
 alignment = 2
 
-[node name="Prop" type="Control" parent="DoomscrollButton"]
+[node name="Prop" type="ColorRect" parent="DoomscrollButton"]
 anchor_bottom = 1.0
-offset_right = 56.0
+offset_left = 8.0
+offset_top = 10.0
+offset_right = 60.0
+offset_bottom = -10.0
 mouse_filter = 2
+color = Color(0.85, 0.85, 0.82, 1)
 
 [node name="FriendsButton" type="Button" parent="."]
 unique_name_in_owner = true
@@ -59,10 +63,14 @@ focus_mode = 0
 text = "see friends"
 alignment = 2
 
-[node name="Prop" type="Control" parent="FriendsButton"]
+[node name="Prop" type="ColorRect" parent="FriendsButton"]
 anchor_bottom = 1.0
-offset_right = 56.0
+offset_left = 8.0
+offset_top = 10.0
+offset_right = 60.0
+offset_bottom = -10.0
 mouse_filter = 2
+color = Color(0.85, 0.85, 0.82, 1)
 
 [node name="GamesButton" type="Button" parent="."]
 unique_name_in_owner = true
@@ -78,10 +86,14 @@ focus_mode = 0
 text = "one more game"
 alignment = 2
 
-[node name="Prop" type="Control" parent="GamesButton"]
+[node name="Prop" type="ColorRect" parent="GamesButton"]
 anchor_bottom = 1.0
-offset_right = 56.0
+offset_left = 8.0
+offset_top = 10.0
+offset_right = 60.0
+offset_bottom = -10.0
 mouse_filter = 2
+color = Color(0.85, 0.85, 0.82, 1)
 
 [node name="BookButton" type="Button" parent="."]
 unique_name_in_owner = true
@@ -97,10 +109,14 @@ focus_mode = 0
 text = "read a book"
 alignment = 2
 
-[node name="Prop" type="Control" parent="BookButton"]
+[node name="Prop" type="ColorRect" parent="BookButton"]
 anchor_bottom = 1.0
-offset_right = 56.0
+offset_left = 8.0
+offset_top = 10.0
+offset_right = 60.0
+offset_bottom = -10.0
 mouse_filter = 2
+color = Color(0.85, 0.85, 0.82, 1)
 
 [node name="EpisodeButton" type="Button" parent="."]
 unique_name_in_owner = true
@@ -116,10 +132,14 @@ focus_mode = 0
 text = "next episode"
 alignment = 2
 
-[node name="Prop" type="Control" parent="EpisodeButton"]
+[node name="Prop" type="ColorRect" parent="EpisodeButton"]
 anchor_bottom = 1.0
-offset_right = 56.0
+offset_left = 8.0
+offset_top = 10.0
+offset_right = 60.0
+offset_bottom = -10.0
 mouse_filter = 2
+color = Color(0.85, 0.85, 0.82, 1)
 
 [node name="LogoffButton" type="Button" parent="."]
 unique_name_in_owner = true

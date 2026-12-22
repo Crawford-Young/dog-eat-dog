@@ -270,6 +270,66 @@ func test_clicking_cancel_stops_the_next_episode() -> void:
 	assert_true(node.is_running())
 
 
+## The next three run the real pull and countdown together: a pull that re-plays
+## the episode by resting on it would leave the bar and its cancel for show.
+func _live_after_an_episode(energy: float) -> Minigame:
+	var real := BalanceConfig.new()
+	cfg.temptation_pull_ceiling = real.temptation_pull_ceiling
+	cfg.temptation_dwell_time = real.temptation_dwell_time
+	cfg.evening_autoplay_time = real.evening_autoplay_time
+	var node := _evening(energy, cfg.sleep_debt_cap_minutes)
+	await wait_process_frames(1)
+	node.set_process(false)
+	_move_to(node, _centre(node, "%EpisodeButton"))
+	node._process(cfg.temptation_dwell_time)
+	return node
+
+
+func test_hands_off_the_next_episode_waits_for_its_countdown() -> void:
+	for energy in [0.0, 55.0, 100.0]:
+		var node := await _live_after_an_episode(energy)
+		_run(node, cfg.evening_autoplay_time - 0.1)
+		assert_signal_emit_count(node, "activity_played", 1, "still counting at %s" % energy)
+		assert_lt((node.get_node("%AutoplayBar") as ProgressBar).value, 0.1, "nearly drained")
+		_run(node, 0.2)
+		assert_signal_emit_count(node, "activity_played", 2, "then it plays at %s" % energy)
+		assert_eq(_outcome(node).get("kind"), "episode")
+
+
+func test_after_a_cancel_letting_go_does_not_start_the_next_episode() -> void:
+	for energy in [0.0, 55.0, 100.0]:
+		var node := await _live_after_an_episode(energy)
+		_move_to(node, _centre(node, "%CancelButton"))
+		_click(node)
+		var tv := node.get_node("%EpisodeButton") as Button
+		_run(node, 0.05)
+		assert_true(tv.disabled, "the TV is off")
+		var seconds := 0.0
+		while node.session().plays() == 1 and seconds < 30.0:
+			_run(node, 0.05)
+			seconds += 0.05
+		assert_eq(node.session().plays(), 2, "the rest of the couch still pulls")
+		assert_ne(_outcome(node).get("kind"), "episode", "at %s" % energy)
+		assert_false(tv.disabled, "and back on once something else is played")
+
+
+func test_a_slow_hand_can_cancel_from_the_episode_button_in_time() -> void:
+	var node := await _live_after_an_episode(0.0)
+	_move_to(node, _centre(node, "%EpisodeButton"))
+	var target := _centre(node, "%CancelButton")
+	var seconds := 0.0
+	while node.cursor_position().distance_to(target) > 20.0 and seconds < 10.0:
+		_move_to(node, node.cursor_position().move_toward(target, 1000.0 / 60.0))
+		node._process(1.0 / 60.0)
+		seconds += 1.0 / 60.0
+	assert_lt(seconds, cfg.evening_autoplay_time * 0.5, "the pull is a fight, not a wall")
+
+
+func _run(node: Minigame, seconds: float) -> void:
+	for i in roundi(seconds * 60.0):
+		node._process(1.0 / 60.0)
+
+
 func test_playing_something_else_takes_the_bar_down() -> void:
 	var node := _evening()
 	await _play(node, "episode")
