@@ -12,8 +12,8 @@ const SKIPPABLE := "skippable"
 ## probe, and moves the day ramp.
 const COUNTED := "counted"
 ## Losing it pays the loss cost, on top of the slot's own effects. The drives,
-## work and free time go without on purpose: their miss is already charged as
-## lateness, the reputation feed, or the evening clock and the sleep ledger
+## work, free time and fun night go without on purpose: their miss is already
+## charged as lateness, reputation, or the evening clock and the sleep ledger
 ## (user ruling, issue #17), so paying here too would double it.
 const LOSS_COST := "loss_cost"
 ## Closes a league day: the afternoon's work, or the sick beat, since a sick
@@ -22,6 +22,9 @@ const LEAGUE_CLOSE := "league_close"
 ## An untimed choice card, no game (#18): no stamp, mark or loss, and a
 ## choice-only probe line.
 const BREATHER := "breather"
+## Its end is bedtime: the evening clock stops there and what it reads becomes
+## the night.
+const BEDTIME := "bedtime"
 
 ## `label` is the HUD's name for the slot. `clock` is the DayClock that runs
 ## during it, "morning", "evening" or none: the clock waits at the dinner card
@@ -52,7 +55,10 @@ const ROWS := {
 	"dinner": {"label": "dinner", "clock": "", "ramp": "", "traits": [BREATHER]},
 	"cooking": {"label": "the kitchen", "clock": "evening", "ramp": "",
 			"traits": [COUNTED, LOSS_COST]},
-	"freetime": {"label": "free time", "clock": "evening", "ramp": "", "traits": [COUNTED]},
+	"freetime": {"label": "free time", "clock": "evening", "ramp": "",
+			"traits": [COUNTED, BEDTIME]},
+	"fun_night": {"label": "mandatory fun", "clock": "evening", "ramp": "",
+			"traits": [COUNTED, BEDTIME]},
 	"sleep": {"label": "bed", "clock": "", "ramp": "", "traits": []},
 	"sick": {"label": "in bed", "clock": "", "ramp": "", "traits": [LEAGUE_CLOSE]},
 }

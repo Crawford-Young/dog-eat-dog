@@ -7,7 +7,7 @@ extends GutTest
 const DAY_ORDER: Array[String] = [
 	"wake", "retire_offer", "brush", "shower", "clothes", "breakfast", "drive", "warning",
 	"coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking", "freetime",
-	"sleep", "sick",
+	"fun_night", "sleep", "sick",
 ]
 
 
@@ -29,7 +29,13 @@ func _every_slot_a_day_can_hold() -> Array[String]:
 					pass
 				if day.current() == "dinner":
 					day.insert_next("cooking")
-				for slot in day.slots():
+				var fun := DaySchedule.new()
+				fun.set_slots(DaySchedule.build(s, cfg))
+				while fun.current() != "work_pm" and fun.advance():
+					pass
+				if fun.current() == "work_pm":
+					fun.replace_rest(DaySchedule.FUN_NIGHT_EVENING)
+				for slot in day.slots() + fun.slots():
 					if slot not in out:
 						out.append(slot)
 	return out
@@ -61,24 +67,26 @@ func test_every_trait_and_ramp_in_the_table_is_a_real_one() -> void:
 	for slot in Slots.ROWS:
 		for name in Slots.ROWS[slot].traits:
 			assert_has([Slots.SKIPPABLE, Slots.COUNTED, Slots.LOSS_COST, Slots.LEAGUE_CLOSE,
-					Slots.BREATHER], name, slot)
+					Slots.BREATHER, Slots.BEDTIME], name, slot)
 		if Slots.ramp(slot) != "":
 			assert_true(Slots.ramp(slot) in cfg, "%s ramps on a BalanceConfig field" % slot)
 
 
 func test_the_clocks_run_where_the_rulings_put_them() -> void:
 	assert_eq(_slots_on("morning"), ["wake", "brush", "shower", "clothes", "breakfast", "drive"])
-	assert_eq(_slots_on("evening"), ["drive_home", "cooking", "freetime"],
+	assert_eq(_slots_on("evening"), ["drive_home", "cooking", "freetime", "fun_night"],
 			"not dinner (the clock waits at the card) and not sleep (the night is settled)")
 
 
 func test_each_rules_slots() -> void:
 	assert_eq(_slots_that(Slots.SKIPPABLE), ["brush", "shower", "breakfast"])
 	assert_eq(_slots_that(Slots.COUNTED), ["wake", "brush", "shower", "clothes", "breakfast",
-			"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime"])
+			"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime",
+			"fun_night"])
 	assert_eq(_slots_that(Slots.LOSS_COST),
 			["wake", "brush", "shower", "clothes", "breakfast", "lunch", "cooking"])
 	assert_eq(_slots_that(Slots.LEAGUE_CLOSE), ["work_pm", "sick"])
+	assert_eq(_slots_that(Slots.BEDTIME), ["freetime", "fun_night"])
 	assert_eq(_slots_that(Slots.BREATHER), ["coffee", "dinner"])
 
 

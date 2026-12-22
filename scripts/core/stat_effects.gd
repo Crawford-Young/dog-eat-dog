@@ -68,12 +68,12 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 			state.ledger.record_sick_day(cfg)
 			state.refresh_ceiling(cfg)
 		"work_am":
-			state.record_score(result.score, cfg.reputation_weight_work_am)
+			_record_shift(result, cfg.reputation_weight_work_am, state)
 			state.apply_energy(-cfg.work_drain)
 			if state.coffee_today:
 				state.apply_energy(-cfg.coffee_crash_drain)
 		"work_pm":
-			state.record_score(result.score, cfg.reputation_weight_work_pm)
+			_record_shift(result, cfg.reputation_weight_work_pm, state)
 			state.apply_energy(-cfg.work_drain)
 		"lunch":
 			state.record_score(result.get("score", 0.0), cfg.reputation_weight_lunch)
@@ -95,19 +95,21 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 			# game.gd stamps the band and the bed minute onto the result before
 			# this runs — same shape as the overrun it stamps onto the drive.
 			# StatEffects never touches a clock (wave-3a invariant).
-			state.bedtime = result.get("band", "mid")
 			# The evening's swings, summed by its session and taken only here:
 			# solo ones wait for tomorrow's refill, friends are office talk (#20).
 			state.evening_swing = result.get("energy_swing", 0.0)
 			state.bump_reputation(result.get("reputation_swing", 0.0))
-			state.ledger.record_night(
-				result.get("bed_minute", float(cfg.bed_mid_line_minutes)),
-				float(cfg.morning_start_minutes),
-				cfg,
-			)
-			state.refresh_ceiling(cfg)
+			_end_night(result, state, cfg)
+		"fun_night":
+			# Its games are the whole evening: one swing for reputation, no dinner,
+			# and each lost one goes in the obituary under its own name (#27).
+			state.bump_reputation(result.get("reputation", 0.0))
+			for game: Dictionary in result.get("games", []):
+				state.remember_loss(slot, game)
+			_end_night(result, state, cfg)
 		"sleep":
 			pass  # the night was recorded at freetime; this beat only reads it out
+	state.remember_loss(slot, result)
 	# Charged last, so a restore that hits the ceiling cannot swallow it.
 	if result.get("failed", false) and Slots.is_a(slot, Slots.LOSS_COST):
 		state.bump_reputation(-cfg.fail_reputation_cost)
@@ -119,6 +121,23 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 static func _restore_unless_lost(result: Dictionary, state: GameState, cfg: BalanceConfig) -> void:
 	if not result.get("failed", false):
 		state.apply_energy(cfg.selfcare_restore)
+
+
+## A shift rolls reputation once, or as often as game.gd stamped it to count: a
+## watched one is worth two like it (#27).
+static func _record_shift(result: Dictionary, weight: float, state: GameState) -> void:
+	state.record_score(result.score, 1.0 - pow(1.0 - weight, result.get("counts_as", 1.0)))
+
+
+## Records the night game.gd stamped onto the evening's result.
+static func _end_night(result: Dictionary, state: GameState, cfg: BalanceConfig) -> void:
+	state.bedtime = result.get("band", "mid")
+	state.ledger.record_night(
+		result.get("bed_minute", float(cfg.bed_mid_line_minutes)),
+		float(cfg.morning_start_minutes),
+		cfg,
+	)
+	state.refresh_ceiling(cfg)
 
 
 static func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:

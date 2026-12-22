@@ -29,6 +29,7 @@ const SCENES := {
 	"dinner": preload("res://scenes/minigames/dinner.tscn"),
 	"cooking": preload("res://scenes/minigames/cooking.tscn"),
 	"freetime": preload("res://scenes/minigames/evening.tscn"),
+	"fun_night": preload("res://scenes/minigames/microgames/fun_night.tscn"),
 	"sleep": preload("res://scenes/minigames/sleep.tscn"),
 	"retire_offer": preload("res://scenes/minigames/retire_offer.tscn"),
 	"sick": preload("res://scenes/minigames/sick.tscn"),
@@ -105,6 +106,8 @@ var probes: ProbeLog
 var _probe_start := {}
 
 @onready var _host: Control = %MinigameHost
+## What the office does to a work shift, and whether tonight is mandatory (#27).
+@onready var _office: OfficeFloor = %OfficeFloor
 @onready var _summary: DaySummary = %Summary
 @onready var _day_label: Label = %DayLabel
 @onready var _dog_label: Label = %DogLabel
@@ -112,6 +115,8 @@ var _probe_start := {}
 @onready var _poster_label: Label = %PosterLabel
 @onready var _strip_label: Label = %StripLabel
 @onready var _stamp_label: Label = %StampLabel
+## The dumb way under a MISS stamp.
+@onready var _stamp_line_label: Label = %StampLineLabel
 @onready var _ending: Panel = %Ending
 @onready var _ending_label: Label = %EndingLabel
 @onready var _clock_label: Label = %ClockLabel
@@ -143,6 +148,7 @@ func _ready() -> void:
 	add_child(_ending_typer)
 	add_child(_walkthrough)
 	_ending_typer.bind(_ending_label)
+	_office.microgame_finished.connect(_record_microgame)
 	_summary.visible = false
 	_ending.visible = false
 	for label in [_poster_label, _strip_label]:
@@ -211,10 +217,10 @@ func _refresh_clock_label() -> void:
 ## True while the hosted game shows something the real-time clock waits out as
 ## presentation: a lost game's gag (the loss cost is the penalty; user
 ## revision, issue #17), or free time's cards (an activity's minutes are charged
-## whole when its card ends, #19).
+## whole when its card ends, #19). An office overlay stops everything (#27).
 func _hosted_holds_clock() -> bool:
-	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
-			and _hosted.holds_clock()
+	return _office.is_busy() or (is_instance_valid(_hosted) \
+			and not _hosted.is_queued_for_deletion() and _hosted.holds_clock())
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.
@@ -227,15 +233,15 @@ func _update_timer_bar() -> void:
 
 ## The one place that decides what the timer bar reads: the hosted game's own
 ## countdown, as a 1 -> 0 fraction, or -1 for no bar (nothing hosted, no
-## countdown, or a text beat, whose read is no deadline). The drives and free
-## time have no countdown — the clock never fails a minigame — so their bar is
+## countdown, or a text beat, whose read is no deadline). The drives, free time
+## and fun night have no countdown — the clock never fails a minigame — so their bar is
 ## the DayClock's time left: to 8:00 for the commute (so it starts
 ## part-drained), to home_by for the drive home, and to the 23:30 mid line for
-## free time, since the evening budget is derived as exactly that span.
+## the two evenings, since the evening budget is derived as exactly that span.
 func _timer_bar_fraction() -> float:
 	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion():
 		return -1.0
-	if _hosted_key == "drive" or _hosted_key == "freetime":
+	if _hosted_key in ["drive", "freetime", "fun_night"]:
 		return _left_fraction(clock.budget)
 	if _hosted_key == "drive_home":
 		return _left_fraction(cfg.home_budget())
@@ -301,6 +307,8 @@ func _start_slot() -> void:
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
 	if slot == "freetime":
 		(node as EveningMinigame).activity_played.connect(_on_activity_played)
+	if slot == "fun_night":
+		(node as FunNight).game_played.connect(_on_fun_night_game_played)
 	_setup_hosted(node, slot)
 
 
@@ -337,6 +345,8 @@ func _mount(scene_key: String) -> Minigame:
 ## Hands the mounted game its params, noting its start state for the probe.
 func _setup_hosted(node: Minigame, slot: String) -> void:
 	var params := _hosted_params(slot)
+	if slot in OfficeEvents.WORK_SLOTS:
+		params = _office.open_shift(slot, node, params, state, cfg)
 	var progress := _day_progress()
 	_probe_start = {
 		"day": state.day,
@@ -348,6 +358,8 @@ func _setup_hosted(node: Minigame, slot: String) -> void:
 		"time_limit": params.get("time_limit", params.get("shift_time")),
 		"mounted_msec": Time.get_ticks_msec(),
 	}
+	if _office.is_watched():
+		_probe_start["watched"] = true
 	node.setup(params)
 	node.lesson_changed.connect(_teach)
 	_teach()
@@ -408,6 +420,8 @@ func _params_for(slot: String) -> Dictionary:
 			return Difficulty.listening_params(state.energy, cfg)
 		"freetime":
 			return Difficulty.evening_params(state.energy, cfg, state.ledger.debt_minutes)
+		"fun_night":
+			return {"games": _office.tonight(), "cfg": cfg}
 		"dinner":
 			return {
 				"text_speed": cfg.typewriter_chars_per_sec,
@@ -450,13 +464,27 @@ func _params_for(slot: String) -> Dictionary:
 ## the label shows the jump red (#19). Its swings are not taken here: the slot's
 ## result carries the evening's sum.
 func _on_activity_played(_kind: String, outcome: Dictionary) -> void:
-	clock.spend(outcome.minutes)
+	_charge_jump(outcome.minutes)
+
+
+## The same for one game of a fun night, at a flat price (#27). What it did to
+## reputation, and its obituary line, wait for the night's own result.
+func _on_fun_night_game_played(result: Dictionary) -> void:
+	_charge_jump(cfg.fun_night_game_minutes)
+	_record_microgame(result)
+
+
+func _charge_jump(minutes: float) -> void:
+	clock.spend(minutes)
 	_jump_red_left = cfg.freetime_jump_red_seconds
 	_refresh_clock_label()
 
 
 func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	node.queue_free()
+	if _office.is_watched():
+		result["counts_as"] = OfficeEvents.watched_weight(cfg)
+	_office.close_shift()
 	if slot == "retire_offer" and result.get("choice") == "retire":
 		_show_ending()
 		return
@@ -477,13 +505,13 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	# minute; StatEffects leaves drive_home out of the loss cost.
 	if slot == "drive_home" and clock.elapsed > cfg.home_budget():
 		result["failed"] = true
-	if slot == "freetime":
-		# Freetime is the evening's till, exactly as the commute is the
-		# morning's: the clock stops here and what it reads becomes the night.
+	if Slots.is_a(slot, Slots.BEDTIME):
+		# The evening's till, exactly as the commute is the morning's: the
+		# clock stops here and what it reads becomes the night.
 		result["band"] = clock.band_name()
 		# The late band is free time's MISS (issue #17); the sleep ledger,
-		# not the loss cost, is what it pays.
-		if result["band"] == "late":
+		# not the loss cost, is what it pays. A fun night is lost on its games.
+		if slot == "freetime" and result["band"] == "late":
 			result["failed"] = true
 		_bed_minute = float(cfg.evening_start_minutes) + clock.elapsed
 		result["bed_minute"] = _bed_minute
@@ -497,6 +525,10 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	_verdicts.append(verdict)
 	_strip_label.text = Verdict.strip(_verdicts)
 	_show_stamp(verdict, STAMP_COLORS[verdict], VERDICT_FONT_SIZE)
+	if verdict == Verdict.MISS:
+		# A loss is named (#27). A fun night named its own as they came.
+		_stamp_line_label.text = Obituary.dumb_way_for(slot)
+		_stamp_line_label.visible = true
 	_hold_stamp(_continue_day.bind(slot, result), cfg.stamp_hold_seconds)
 
 
@@ -532,6 +564,21 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 		"detail": (node as Minigame).probe_detail(),
 	})
 	probes.record(entry)
+
+
+## One line per microgame, an overlay's or a fun night's (#27).
+func _record_microgame(result: Dictionary) -> void:
+	if probes == null or not cfg.probes_enabled:
+		return
+	probes.record({
+		"day": state.day,
+		"slot": schedule.current(),
+		"microgame": result.key,
+		"group": result.group,
+		"seconds": result.seconds,
+		"failed": result.failed,
+		"start_energy": _probe_start["start_energy"],
+	})
 
 
 ## The minute of day the slot's clock reads now, or null for a slot no clock
@@ -590,6 +637,7 @@ func _release_stamp() -> void:
 	var next := _after_stamp
 	_after_stamp = Callable()
 	_stamp_label.visible = false
+	_stamp_line_label.visible = false
 	next.call()
 
 
@@ -602,6 +650,8 @@ func _continue_day(slot: String, result: Dictionary) -> void:
 		return
 	if slot == "dinner" and result.get("choice") == "cook":
 		schedule.insert_next("cooking")
+	if slot == "work_pm" and not _office.tonight().is_empty():
+		schedule.replace_rest(DaySchedule.FUN_NIGHT_EVENING)
 	if Slots.is_a(slot, Slots.LEAGUE_CLOSE):
 		# QA ruling (issue #10 / finding 1): rank news lands right after
 		# afternoon work, same day, at the office — not as morning-in-bed news
@@ -682,10 +732,12 @@ func _show_summary() -> void:
 
 func _show_ending() -> void:
 	_clock_running = false
+	_office.close_shift()
 	for child in _host.get_children():
 		if child is CanvasItem:
 			(child as CanvasItem).visible = false
 	_ending.visible = true
+	(%ObituaryPanel as ObituaryPanel).setup({"obituary": state.obituary})
 	_ending_typer.play(
 		"the poster comes off the wall.\n%d days. %s, retired.\nthe old dog naps in the sun." % [
 			state.day,

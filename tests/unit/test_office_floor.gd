@@ -1,0 +1,296 @@
+extends GutTest
+
+## The lose-face events in the real day (issue #27): main.tscn hosts the shift, the
+## office floor drops the overlays on it, and fun night takes the evening.
+
+const MicroHand := preload("res://tests/unit/micro_hand.gd")
+const FAST := 8.0
+const GIVE_UP := 40.0
+const DONE := {"score": 1.0, "skipped": false, "failed": false}
+
+var _hand: MicroHand
+var _cfg: BalanceConfig
+
+
+func before_each() -> void:
+	_hand = MicroHand.new()
+	add_child_autofree(_hand.screen)
+	_cfg = BalanceConfig.new()
+	_cfg.stamp_hold_seconds = 0.0
+	_cfg.read_base_seconds = 0.0
+	_cfg.read_seconds_per_word = 0.0
+	_cfg.fun_night_chance = 0.0
+	_cfg.hazard_chance = 0.0
+	_cfg.boss_walk_chance = 0.0
+	_cfg.watched_shift_chance = 0.0
+
+
+func after_each() -> void:
+	Engine.time_scale = 1.0
+
+
+## The real game, a well dog on day 9, waiting at `slot`.
+func _day(slot: String, seed_value := 1, energy := 65.0) -> Control:
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	main.cfg = _cfg
+	main.rng = RngSource.seeded(seed_value)
+	main.start_from_slot = slot
+	main.state.day = 9
+	main.state.energy = energy
+	_hand.screen.add_child(main)
+	autofree(main)
+	return main
+
+
+## Puts the shift `seconds` in without playing it, and lets the floor look.
+func _run_shift(main: Control, seconds: float) -> void:
+	main._hosted._advance_timers(seconds)
+	main._office._process(0.0)
+
+
+## Plays overlays or a fun night with `hand` until `until` says so.
+func _play(main: Control, hand: Callable, until: Callable) -> void:
+	Engine.time_scale = FAST
+	var left := GIVE_UP
+	while left > 0.0 and not until.call():
+		var holder: Node = main._office.overlay()
+		if holder == null and main._hosted is FunNight:
+			holder = main._hosted
+		if is_instance_valid(holder) and holder.current_game() \
+				and holder.current_game().is_running():
+			hand.call(holder.current_game())
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	Engine.time_scale = 1.0
+	assert_gt(left, 0.0, "it never got stuck")
+
+
+func _keys(main: Control) -> Array:
+	return main._office._plan.map(func(event: Dictionary) -> String: return event.key)
+
+
+# --- when ---
+
+func test_both_events_of_a_shift_keep_clear_of_its_ends_and_each_other() -> void:
+	var firsts := {}
+	for i in 200:
+		var plan := OfficeFloor.plan(["printer", "boss_walks_by"], 25.0,
+				RngSource.seeded(i).next_rng(), _cfg)
+		assert_eq(plan.size(), 2)
+		assert_gte(plan[0].at, _cfg.office_event_lead_seconds)
+		assert_lte(plan[1].at, 25.0 - _cfg.office_event_tail_seconds)
+		assert_gte(plan[1].at - plan[0].at, _cfg.office_event_gap_seconds - 0.001)
+		firsts[plan[0].key] = true
+	assert_eq(firsts.size(), 2, "either can come first")
+
+
+func test_a_shift_too_short_for_an_event_goes_without() -> void:
+	var rng := RngSource.seeded(1).next_rng()
+	assert_eq(OfficeFloor.plan(["printer"], 5.0, rng, _cfg), [])
+	var room: float = _cfg.office_event_lead_seconds + _cfg.office_event_tail_seconds + 1.0
+	assert_eq(OfficeFloor.plan(["printer", "boss_walks_by"], room, rng, _cfg).size(), 1)
+
+
+func test_the_same_seed_is_the_same_shift_and_the_rolls_move_no_word() -> void:
+	var quiet := _day("work_am", 3)
+	_cfg = _cfg.duplicate()
+	_cfg.hazard_chance = 1.0
+	_cfg.boss_walk_chance = 1.0
+	var one := _day("work_am", 3)
+	var two := _day("work_am", 3)
+	assert_eq(_keys(one).size(), 2)
+	assert_eq(_keys(one), _keys(two))
+	assert_eq(one._office._plan[0].at, two._office._plan[0].at)
+	assert_eq(one._hosted.session().word, quiet._hosted.session().word)
+
+
+# --- an overlay on a shift ---
+
+func test_an_overlay_stops_the_shift_and_its_keys() -> void:
+	_cfg.hazard_chance = 1.0
+	var main := _day("work_am")
+	var at: float = main._office._plan[0].at
+	_run_shift(main, at - 0.1)
+	assert_null(main._office.overlay(), "not a moment early")
+	_run_shift(main, 0.2)
+	assert_not_null(main._office.overlay())
+	assert_true(main._hosted_holds_clock(), "the day clock waits as well")
+	var before: float = main._hosted.time_left()
+	var session: BurstSession = main._hosted.session()
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.unicode = session.remaining().unicode_at(0)
+	_hand.screen.push_input(key)
+	await wait_process_frames(3)
+	assert_eq(session.typed_count, 0, "a key typed under it never lands")
+	assert_eq(main._hosted.time_left(), before, "the shift timer waits")
+	main._office.close_shift()
+	_hand.screen.push_input(key)
+	assert_eq(session.typed_count, 1, "and the same key works again after")
+
+
+func test_a_loss_is_paid_once_and_goes_in_the_obituary() -> void:
+	_cfg.boss_walk_chance = 1.0
+	var main := _day("work_pm")
+	var before: float = main.state.reputation
+	_run_shift(main, main._office._plan[0].at + 0.01)
+	await _play(main, func(_g: MicrogameScene) -> void: pass,
+			func() -> bool: return not main._office.is_busy())
+	assert_almost_eq(main.state.reputation, before - _cfg.boss_reputation_cost, 0.0001)
+	assert_eq(main.state.obituary.to_array(), [{"key": "boss_walks_by",
+			"dumb_way": MicrogameTable.dumb_way("boss_walks_by"), "day": 9, "slot": "work_pm"}])
+	assert_true(main._hosted.can_process(), "back to work")
+	assert_eq(main._office._plan, [], "it does not come round again")
+
+
+func test_a_handled_hazard_costs_nothing() -> void:
+	_cfg.hazard_chance = 1.0
+	var main := _day("work_am")
+	var before: float = main.state.reputation
+	_run_shift(main, main._office._plan[0].at + 0.01)
+	await _play(main, _hand.win, func() -> bool: return not main._office.is_busy())
+	assert_eq(main.state.reputation, before)
+	assert_eq(main.state.obituary.size(), 0)
+
+
+func test_a_shift_that_ends_under_an_overlay_moves_on_unpaid() -> void:
+	_cfg.hazard_chance = 1.0
+	var main := _day("work_am")
+	_run_shift(main, main._office._plan[0].at + 0.01)
+	var overlay: OfficeOverlay = main._office.overlay()
+	var work: Minigame = main._hosted
+	main.state.reputation = 1.0
+	work.finished.emit(DONE.duplicate())
+	assert_eq(main.schedule.current(), "lunch")
+	assert_null(main._office.overlay())
+	assert_eq(main.state.reputation, 1.0)
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(overlay), "the overlay is gone")
+	assert_false(is_instance_valid(work), "and so is the shift")
+	assert_true(main._hosted.can_process())
+
+
+# --- a watched shift ---
+
+func test_a_watched_shift_is_tighter_and_counts_double() -> void:
+	var plain := _day("work_am", 5)
+	_cfg = _cfg.duplicate()
+	_cfg.watched_shift_chance = 1.0
+	var main := _day("work_am", 5)
+	var watcher: Control = main._office._watcher
+	assert_true(watcher.visible)
+	assert_false((plain._office._watcher as Control).visible)
+	assert_almost_eq(main._hosted.session().window(),
+			plain._hosted.session().window() * _cfg.watched_window_scale, 0.0001)
+	for day: Control in [plain, main]:
+		day.state.reputation = 0.0
+		day._hosted.finished.emit(DONE.duplicate())
+	var once: float = plain.state.reputation
+	assert_almost_eq(main.state.reputation, 1.0 - pow(1.0 - once, 2.0), 0.0001,
+			"what two such shifts would have done")
+	assert_false(watcher.visible, "the boss leaves with the shift")
+
+
+# --- fun night ---
+
+func _to_fun_night(seed_value := 1) -> Control:
+	_cfg.fun_night_chance = 1.0
+	var main := _day("work_pm", seed_value)
+	main._hosted.finished.emit(DONE.duplicate())
+	return main
+
+
+func test_fun_night_takes_the_whole_evening() -> void:
+	var main := _to_fun_night()
+	assert_eq(main.schedule.current(), "fun_night")
+	assert_eq(main.schedule.slots().slice(main.schedule.index()), ["fun_night", "sleep"])
+	assert_true(main.is_evening())
+	assert_gte(main._timer_bar_fraction(), 0.0, "the bar reads the evening clock")
+
+
+func test_a_lost_fun_night_is_paid_once_named_and_ends_at_bedtime() -> void:
+	var main := _to_fun_night()
+	var before: float = main.state.reputation
+	var night: Array = main._hosted._queue.duplicate()
+	await _play(main, func(game: MicrogameScene) -> void: game._verb._settle(false),
+			func() -> bool: return main.schedule.current() == "sleep")
+	assert_almost_eq(main.state.reputation, before - _cfg.fun_night_swing_max, 0.0001)
+	assert_eq(main.state.obituary.to_array().map(
+			func(entry: Dictionary) -> String: return entry.key), night)
+	var minutes: float = main.bed_minute() - _cfg.evening_start_minutes
+	assert_gte(minutes, night.size() * _cfg.fun_night_game_minutes)
+	assert_lt(minutes, night.size() * (_cfg.fun_night_game_minutes + 10.0))
+	assert_eq(main.state.bedtime, "mid")
+	assert_ne(main.state.ledger.debt_minutes, 0.0, "the night was recorded")
+
+
+func test_only_play_moves_the_clock_on_a_fun_night() -> void:
+	var main := _to_fun_night()
+	assert_true(main._hosted.holds_clock(), "not the title card")
+	await _play(main, func(_g: MicrogameScene) -> void: pass,
+			func() -> bool: return main._hosted.current_game() != null)
+	assert_false(main._hosted.holds_clock())
+	main._hosted.current_game()._fail("x")
+	assert_true(main._hosted.holds_clock(), "nor a gag")
+
+
+func test_a_sick_day_has_none_of_it() -> void:
+	_cfg.fun_night_chance = 1.0
+	_cfg.hazard_chance = 1.0
+	_cfg.boss_walk_chance = 1.0
+	_cfg.watched_shift_chance = 1.0
+	var main := _day("", 1, 0.0)
+	assert_eq(main.schedule.slots(), ["sick"])
+	assert_eq(_keys(main), [])
+	main._hosted.finished.emit(DONE.duplicate())
+	assert_true((main.get_node("%Summary") as Control).visible)
+	assert_eq(main.state.obituary.size(), 0)
+
+
+# --- the obituary ---
+
+func test_a_days_own_loss_is_named_on_its_stamp_and_in_the_obituary() -> void:
+	_cfg.stamp_hold_seconds = 0.8
+	var main := _day("wake")
+	main._hosted.finished.emit({"score": 0.0, "skipped": false, "failed": true})
+	var line: Label = main.get_node("%StampLineLabel")
+	assert_true(line.is_visible_in_tree())
+	assert_eq(line.text, Obituary.dumb_way_for("wake"))
+	assert_eq(main.state.obituary.lines(), [line.text])
+	main._release_stamp()
+	assert_false(line.visible)
+
+
+func test_the_ending_reads_the_obituary_and_a_restart_clears_it() -> void:
+	var main := _day("work_am")
+	main.state.obituary.record("wake", "Overslept", 1, "wake")
+	main._show_ending()
+	var panel: ObituaryPanel = main.get_node("%ObituaryPanel")
+	assert_true(panel.is_visible_in_tree())
+	main._on_restart_pressed()
+	assert_eq(main.state.obituary.size(), 0)
+	assert_false(panel.is_visible_in_tree())
+
+
+func test_the_floor_is_under_the_hud_and_lets_the_mouse_through() -> void:
+	var main := _day("work_am")
+	var floor_node: Control = main.get_node("%OfficeFloor")
+	assert_eq(floor_node.get_index(), main.get_node("%MinigameHost").get_index() + 1)
+	for control in MicroHand.controls(floor_node):
+		assert_eq(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, control.name)
+
+
+func test_every_microgame_writes_a_probe_line() -> void:
+	_cfg.hazard_chance = 1.0
+	var main := _day("work_am")
+	var path := "user://test_office_probes.jsonl"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	main.probes = ProbeLog.new("t", path)
+	_run_shift(main, main._office._plan[0].at + 0.01)
+	await _play(main, _hand.win, func() -> bool: return not main._office.is_busy())
+	var line: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	assert_eq(line.slot, "work_am")
+	assert_eq(MicrogameTable.ROWS[line.microgame].group, "hazard")
+	assert_eq(line.failed, false)
+	assert_has(line, "seconds")

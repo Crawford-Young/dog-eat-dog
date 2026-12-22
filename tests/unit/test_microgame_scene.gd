@@ -42,14 +42,14 @@ func _keys() -> Array[String]:
 			+ MicrogameTable.keys(MicrogameTable.BOSS)
 
 
-func _open(key: String, seed_value := 1, seconds := -1.0) -> MicrogameScene:
+func _open(key: String, seed_value := 1, seconds := -1.0, grace := 0.0) -> MicrogameScene:
 	var spec := MicrogameTable.spec(key, BalanceConfig.new())
 	if seconds > 0.0:
 		spec.seconds = seconds
 	var node: MicrogameScene = MicrogameScreen.instantiate()
 	_hand.screen.add_child(node)
 	node.setup({"spec": spec, "rng": RngSource.seeded(seed_value).next_rng(),
-			"fail_gag_seconds": 0.05})
+			"fail_gag_seconds": 0.05, "input_grace": grace})
 	return node
 
 
@@ -143,6 +143,41 @@ func test_a_press_outside_the_stage_picks_nothing() -> void:
 	_hand.tap(node.screen_at(Vector2(0.5, 0.5)) * Vector2(1.0, 0.0) + Vector2(0.0, 4.0))
 	assert_eq((node.verb() as PickVerb).picked(), "")
 	assert_true(node.is_running())
+
+
+## Off the stage is off the game, for the rows a press can lose as well.
+func test_a_press_outside_the_stage_counts_for_no_row() -> void:
+	for key: String in ["microwave_fish", "bowling", "reply_all"]:
+		var node := _open(key)
+		if key == "reply_all":
+			node.verb().tick(1.0)
+		_hand.tap(Vector2(4.0, 4.0))
+		assert_true(node.is_running(), key)
+		if key == "bowling":
+			assert_false((node.verb() as AimVerb).is_rolling(), "nothing was thrown")
+		node.free()
+
+
+## A click aimed at whatever was on screen before cannot lose the game that just
+## replaced it (#27).
+func test_a_press_in_the_input_grace_is_ignored() -> void:
+	for key: String in ["microwave_fish", "fire_drill"]:
+		var node := _open(key, 1, -1.0, 0.3)
+		_hand.lose(node)
+		_hand.tap(node.screen_at(MicroVerb.STAGE_CENTER))
+		assert_true(node.is_running(), "%s on frame 0" % key)
+		node._advance_timers(0.31)
+		_hand.tap(node.screen_at(MicroVerb.STAGE_CENTER))
+		_hand.lose(node)
+		assert_false(node.is_running(), "%s once it is over" % key)
+		node.free()
+
+
+func test_the_shipped_input_grace_leaves_every_row_time_to_play() -> void:
+	var cfg := BalanceConfig.new()
+	assert_gt(cfg.micro_input_grace_seconds, 0.0)
+	for key: String in cfg.micro_seconds:
+		assert_lt(cfg.micro_input_grace_seconds, cfg.micro_seconds[key] * 0.2, key)
 
 
 func test_the_other_buttons_and_the_wheel_do_nothing() -> void:

@@ -513,10 +513,25 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var watched_window_scale: float = 0.75
 @export var watched_gap_scale: float = 0.75
 @export var watched_shift_weight: float = 2.0
+## When a hazard or the boss may land in a shift, in real seconds of work: not
+## before the lead (the hand has found the keys), not in the tail (a last word is
+## never cut off), and two in one shift at least the gap apart. Resume is how long
+## the work stays stopped after one, for the hand to get back to the keys.
+@export var office_event_lead_seconds: float = 4.0
+@export var office_event_tail_seconds: float = 4.0
+@export var office_event_gap_seconds: float = 5.0
+@export var office_resume_seconds: float = 0.6
+## Game-minutes each fun night game takes off the evening, charged by game.gd as
+## its card ends. Three or four of them from 21:30 put bed at 22:45 to 23:15: a
+## mid night, whichever way it went.
+@export var fun_night_game_minutes: float = 25.0
 ## The beats around a microgame, in real seconds, and the typing pace of their
 ## lines (chars per second). Short on purpose: a fun night plays four of them.
 ## Gag is the pop on a loss, stamp the named one after it, line how long a typed
 ## win line stays up once it is all there.
+## Input grace is how long a microgame ignores the button at its start, so a click
+## meant for what was on screen before cannot lose it.
+@export var micro_input_grace_seconds: float = 0.3
 @export var micro_gag_seconds: float = 0.7
 @export var micro_stamp_seconds: float = 1.1
 @export var micro_line_hold_seconds: float = 0.8
