@@ -48,6 +48,7 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 	main.cfg.stamp_hold_seconds = stamp_hold
 	# Day 1 without its lessons: test_walkthrough covers them.
 	main.cfg.walkthrough_days = 0
+	main.cfg.stamp_line_hold_seconds = stamp_hold
 	# A walk past day 4 on a rolled seed is a plain one; test_office_floor has these.
 	main.cfg.fun_night_chance = 0.0
 	main.cfg.watched_shift_chance = 0.0
@@ -1944,6 +1945,7 @@ func _evening_day(tune: Callable = Callable()) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = BalanceConfig.new()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.cfg.temptation_pull_ceiling = 0.0
 	main.cfg.evening_book_asleep_chance = 0.0
 	if tune.is_valid():

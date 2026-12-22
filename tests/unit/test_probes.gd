@@ -39,6 +39,7 @@ func _main(start_from := "") -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.probes = ProbeLog.new("run-t", TMP)
 	main.start_from_slot = start_from
 	add_child_autofree(main)
@@ -160,6 +161,7 @@ func test_the_coffee_cart_writes_a_choice_only_line() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.probes = ProbeLog.new("run-t", TMP)
 	main.start_from_slot = "coffee"
 	main.state.wallet.savings = 20
@@ -196,6 +198,7 @@ func test_the_dinner_choice_writes_a_choice_only_line() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.probes = ProbeLog.new("run-t", TMP)
 	main.start_from_slot = "dinner"
 	main.state.wallet.savings = 30
@@ -244,6 +247,7 @@ func test_the_config_switch_silences_an_attached_recorder() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.cfg.probes_enabled = false
 	main.probes = ProbeLog.new("run-t", TMP)
 	add_child_autofree(main)

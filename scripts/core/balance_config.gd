@@ -51,6 +51,8 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## How long a game's HIT/MISS/SKIP stamp holds before the next slot mounts, in
 ## real seconds. The DayClock holds still through it, as it does for the gag.
 @export var stamp_hold_seconds: float = 0.8
+## The same for a stamp with a line under it: a MISS that names its dumb way.
+@export var stamp_line_hold_seconds: float = 1.8
 @export var fail_reputation_cost: float = 0.01
 @export var fail_energy_cost: float = 3.0
 ## Per-game time limits in real seconds, and the score floors that make a game

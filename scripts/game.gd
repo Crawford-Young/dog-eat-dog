@@ -525,11 +525,12 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	_verdicts.append(verdict)
 	_strip_label.text = Verdict.strip(_verdicts)
 	_show_stamp(verdict, STAMP_COLORS[verdict], VERDICT_FONT_SIZE)
-	if verdict == Verdict.MISS:
-		# A loss is named (#27). A fun night named its own as they came.
-		_stamp_line_label.text = Obituary.dumb_way_for(slot)
-		_stamp_line_label.visible = true
-	_hold_stamp(_continue_day.bind(slot, result), cfg.stamp_hold_seconds)
+	# A loss is named (#27). A fun night named its own as they came.
+	var line := Obituary.dumb_way_for(slot) if verdict == Verdict.MISS else ""
+	_stamp_line_label.text = line
+	_stamp_line_label.visible = line != ""
+	_hold_stamp(_continue_day.bind(slot, result),
+			cfg.stamp_hold_seconds if line == "" else cfg.stamp_line_hold_seconds)
 
 
 ## One probe line for a finished game, from its result as stamped and the
