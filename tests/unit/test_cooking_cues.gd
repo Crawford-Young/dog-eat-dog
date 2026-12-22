@@ -98,6 +98,61 @@ func test_the_pieces_ride_on_the_falling_line() -> void:
 					cues.global_position.y + cues.fall_y(node.verb().beat().position), 0.01)
 
 
+## The cues are painted, not only computed: every frame repaints them, and the
+## paint is lit exactly when a press or a release counts.
+func test_the_paint_lights_up_when_a_press_counts_and_goes_dark_after() -> void:
+	var tap := _cook([TAP])
+	var landing: PanCues = tap.get_node("%PanCues")
+	tap._process(0.5 / cfg.cook_beat_speed)
+	await _assert_painted(landing, true, "a tap on the beat's centre")
+	tap._process(0.3 / cfg.cook_beat_speed)
+	await _assert_painted(landing, false, "a tap off the beat")
+	for step in [STIR, HOLD]:
+		var node := _cook([step])
+		var cues: Control = node.get_node("%PlateCues" if step == HOLD else "%PanCues")
+		var accepts: Vector2 = node.verb().accept_range()
+		node._unhandled_input(_click(true))
+		await _assert_painted(cues, false, "%s, empty" % step.name)
+		node.verb().meter().value = (accepts.x + accepts.y) / 2.0
+		node._process(0.0)
+		await _assert_painted(cues, true, "%s, in the band" % step.name)
+		node.verb().meter().value = 1.0
+		node._process(0.0)
+		await _assert_painted(cues, false, "%s, past the band" % step.name)
+
+
+## Once the pan is lost no press counts, so nothing stays lit under the gag.
+func test_a_pan_that_ran_out_of_time_on_target_is_not_lit_under_its_gag() -> void:
+	for step in [TAP, STIR, HOLD]:
+		var node := _cook([step])
+		var cues: Control = node.get_node("%PlateCues" if step == HOLD else "%PanCues")
+		if step == TAP:
+			node._process(0.5 / cfg.cook_beat_speed)
+		else:
+			node._unhandled_input(_click(true))
+			var accepts: Vector2 = node.verb().accept_range()
+			node.verb().meter().value = (accepts.x + accepts.y) / 2.0
+			node._process(0.0)
+		await _assert_painted(cues, true, "%s, before the timeout" % step.name)
+		node._on_timeout()
+		await _assert_painted(cues, false, "%s, under the gag" % step.name)
+
+
+## The spoon passes under the gauge; the falling pieces pass over the mark.
+func test_the_spoon_is_under_the_cues_and_the_falling_pieces_over_them() -> void:
+	var node := _cook([STIR])
+	assert_lt(node.get_node("%StirSpot").get_index(), node.get_node("%PanCues").get_index())
+	assert_gt(node.get_node("%TapRow").get_index(), node.get_node("%Pan").get_index())
+
+
+## Waits for the engine's own repaint, with the pan's clock held still, and
+## reads what it painted.
+func _assert_painted(cues: Control, lit: bool, what: String) -> void:
+	cues.owner.set_process(false)
+	await wait_process_frames(2)
+	assert_eq(cues.painted_live, lit, what)
+
+
 func test_the_landing_mark_is_as_tall_as_the_window() -> void:
 	var fresh: PanCues = _cook([TAP], FRESH).get_node("%PanCues")
 	var wrecked: PanCues = _cook([TAP], WRECKED).get_node("%PanCues")
