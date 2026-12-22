@@ -136,6 +136,22 @@ func test_each_button_wears_its_emoji_and_the_font_has_it() -> void:
 		assert_true(_draws(art.get_theme_font(&"font"), art.text), "%s renders" % kind)
 
 
+## A tile is dark, so a tint that only takes light away would hide the one
+## warning the player gets that a rest has started.
+func test_a_tile_gets_brighter_as_the_cursor_rests_on_it() -> void:
+	cfg.temptation_dwell_time = 1.0
+	var node := _evening()
+	await wait_process_frames(1)
+	node.set_process(false)
+	node._cursor_pos = node.centres()["games"]
+	node._tick_couch(cfg.temptation_dwell_time * 0.5)
+	node._refresh()
+	var tile := node.get_node(BUTTONS["games"]) as Button
+	var paint := (tile.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color
+	assert_gt(node.session().dwell_ratio("games"), 0.0, "the rest has started")
+	assert_gt((paint * tile.modulate).get_luminance(), paint.get_luminance())
+
+
 func test_the_controls_never_eat_a_click() -> void:
 	var node := _evening()
 	await _play(node, "episode")
