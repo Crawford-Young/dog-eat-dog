@@ -74,6 +74,18 @@ func test_there_is_a_button_for_everything() -> void:
 		_lab.close()
 
 
+## The day ignores a press in a microgame's first moment, so the lab has to.
+func test_a_microgame_starts_with_the_days_input_grace() -> void:
+	var grace: float = _lab.cfg.micro_input_grace_seconds
+	_press("fire_drill")
+	var game := _hosted(MicrogameScene) as MicrogameScene
+	_hand.lose(game)
+	assert_true(game.is_running(), "the click that opened it cannot lose it")
+	game._advance_timers(grace + 0.01)
+	_hand.lose(game)
+	assert_false(game.is_running())
+
+
 func test_a_lost_microgame_lands_in_the_obituary() -> void:
 	_press("potluck")
 	await _lose_until(_menu_is_up)

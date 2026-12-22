@@ -65,7 +65,11 @@ func _add_button(label: String, on_pressed: Callable) -> void:
 
 
 func _play_microgame(key: String) -> void:
-	_open(MicrogameScreen, {"spec": MicrogameTable.spec(key, cfg), "fail_gag_seconds": cfg.micro_gag_seconds})
+	_open(MicrogameScreen, {
+		"spec": MicrogameTable.spec(key, cfg),
+		"fail_gag_seconds": cfg.micro_gag_seconds,
+		"input_grace": cfg.micro_input_grace_seconds,
+	})
 
 
 ## A fun night on the first day it can happen, however unlikely tonight was.
