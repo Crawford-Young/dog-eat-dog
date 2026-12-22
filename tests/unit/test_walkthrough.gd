@@ -8,13 +8,15 @@ extends GutTest
 var _screen: SubViewport
 
 
-func _main(slot := "") -> Control:
+func _main(slot := "", tweaks := {}) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
 	main.cfg.walkthrough_beat_seconds = 0.0
 	main.cfg.read_base_seconds = 0.0
 	main.cfg.read_seconds_per_word = 0.0
+	for tweak in tweaks:
+		main.cfg.set(tweak, tweaks[tweak])
 	main.rng = RngSource.seeded(3)
 	main.start_from_slot = slot
 	_screen = SubViewport.new()
@@ -105,8 +107,7 @@ func test_day_two_has_no_walkthrough_and_a_restart_replays_it():
 
 
 func test_zero_walkthrough_days_turns_it_off():
-	var main := _main()
-	main.cfg.walkthrough_days = 0
+	var main := _main("", {"walkthrough_days": 0})
 	assert_eq(_lesson(main), "")
 
 
@@ -181,12 +182,12 @@ func test_a_focused_button_underneath_ignores_enter():
 
 
 func test_nothing_closes_a_lesson_before_its_beat():
-	var main := _main()
-	main.cfg.walkthrough_beat_seconds = 0.5
-	_lesson(main)
+	var main := _main("", {"walkthrough_beat_seconds": 0.5})
+	assert_eq(main.walkthrough()._hint.modulate.a, 0.0, "no hint until it can close")
 	_enter()
 	assert_true(main.is_teaching())
 	main.walkthrough()._process(0.6)
+	assert_eq(main.walkthrough()._hint.modulate.a, 1.0)
 	_enter()
 	assert_false(main.is_teaching())
 
@@ -214,11 +215,6 @@ func test_free_time_teaches_the_pull_the_activity_then_log_off():
 	var evening: EveningMinigame = main._hosted
 	evening._show_card(evening.session()._play("games"))
 	assert_eq(_lesson(main), "evening_games")
-	var cursor := evening.cursor_position()
-	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(300, 0)
-	_send(motion)
-	assert_eq(evening.cursor_position(), cursor, "a frozen couch takes no motion")
 	_enter()
 	evening._end_card()
 	assert_eq(_lesson(main), "evening_logoff")
@@ -241,11 +237,94 @@ func test_a_probe_line_leaves_the_lesson_out_of_its_seconds():
 func test_the_walkthrough_is_drawn_over_the_whole_day():
 	var main := _main()
 	assert_eq(main.walkthrough().get_index(), main.get_child_count() - 1)
-	assert_eq(main.walkthrough().mouse_filter, Control.MOUSE_FILTER_IGNORE, "nothing up")
-	_lesson(main)
-	assert_eq(main.walkthrough().mouse_filter, Control.MOUSE_FILTER_STOP, "blocks while up")
 	for child in main.walkthrough().find_children("*", "Control", true, false):
 		assert_eq(child.mouse_filter, Control.MOUSE_FILTER_IGNORE, child.name)
+
+
+func test_a_game_is_held_from_its_mount_with_no_frame_between():
+	var main := _main("breakfast")
+	assert_true(main.is_teaching())
+	_key(KEY_SPACE, true)
+	assert_eq(main._hosted._beats_done, 0, "space spends no dish")
+
+
+func test_a_new_verb_is_held_before_it_goes_live():
+	var main := _main("dinner")
+	_finish(main, {"choice": "cook"})
+	assert_eq(main.walkthrough().key(), "cooking_tap")
+	_enter()
+	var pan: Minigame = main._hosted
+	pan._spoil_limit = 99
+	pan._commit()
+	pan._commit()
+	assert_eq(main.walkthrough().key(), "cooking_circle", "no frame needed")
+	_enter()
+	pan._commit()
+	_key(KEY_SPACE, true)
+	_key(KEY_SPACE, false)
+	assert_false(main.is_teaching())
+	assert_false(pan.verb()._holding)
+
+
+func test_an_activity_is_held_as_its_card_opens_and_as_it_ends():
+	var main := _main("freetime")
+	_enter()
+	var evening: EveningMinigame = main._hosted
+	evening._show_card(evening.session()._play("book"))
+	assert_eq(main.walkthrough().key(), "evening_book")
+	_enter()
+	evening._card_outcome.ends_night = false
+	evening._end_card()
+	assert_eq(main.walkthrough().key(), "evening_logoff")
+
+
+func test_a_lesson_blocks_motion_over_a_live_couch():
+	var main := _main("freetime")
+	var evening: EveningMinigame = main._hosted
+	# Awake under the lesson, so only the lesson can stop the motion.
+	evening.process_mode = Node.PROCESS_MODE_ALWAYS
+	var cursor := evening.cursor_position()
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(3, 0)
+	_send(motion)
+	assert_eq(evening.cursor_position(), cursor)
+	_enter()
+	_send(motion)
+	assert_eq(evening.cursor_position(), cursor + Vector2(3, 0))
+
+
+func test_the_couch_hides_its_unplaced_cursor_and_takes_the_mouse_back_after():
+	var main := _main("freetime")
+	var evening: EveningMinigame = main._hosted
+	assert_false(evening._cursor.visible)
+	assert_false(evening.has_cursor())
+	_enter()
+	evening._process(0.0)
+	assert_true(evening.has_cursor())
+	assert_true(evening._cursor.visible)
+	evening._show_card(evening.session()._play("games"))
+	evening._release_cursor()
+	_enter()
+	evening._process(0.0)
+	assert_true(evening.has_cursor(), "recaptured after a lesson that lost it")
+
+
+func test_an_input_held_across_the_close_keeps_the_lesson_up():
+	var main := _main("", {"walkthrough_beat_seconds": 0.5})
+	_key(KEY_K, true)
+	main.walkthrough()._process(0.6)
+	_enter()
+	assert_true(main.is_teaching(), "k's release would reach the game")
+	_key(KEY_K, false)
+	assert_false(main.is_teaching())
+
+
+func test_losing_the_window_forgets_what_was_held():
+	var main := _main()
+	_key(KEY_K, true)
+	main.walkthrough().notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_enter()
+	assert_false(main.is_teaching(), "never stuck")
 
 
 func test_the_pans_food_is_placed_before_its_lesson_shows():
@@ -256,6 +335,15 @@ func test_the_pans_food_is_placed_before_its_lesson_shows():
 	_enter()
 	pan._process(0.0)
 	assert_almost_eq(held, pan._tap_row.position.y, 0.5)
+
+
+func test_a_second_enter_closes_even_if_a_release_was_lost():
+	var main := _main()
+	_key(KEY_K, true)
+	_enter()
+	assert_true(main.is_teaching())
+	_enter()
+	assert_false(main.is_teaching())
 
 
 func test_every_lesson_fits_its_card():

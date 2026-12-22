@@ -2,8 +2,9 @@ class_name LessonGesture
 extends RefCounted
 
 ## Tells when the player has done a lesson's input once (#29). ENTER and a left
-## click close every kind. Anything pressed closes on its release, and only if
-## the press was seen here, so neither half ever reaches the game underneath.
+## click close every kind, on their release. A lesson stays up until everything
+## pressed under it is let go, so what closes it never acts in the game. A
+## release can still reach the game alone, if its press came before the lesson.
 
 const KINDS: Array[String] = [
 	"click", "space", "steer", "type", "swipe", "nod", "circle", "glide",
@@ -11,7 +12,6 @@ const KINDS: Array[String] = [
 const STEER_KEYS: Array[Key] = [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT]
 const ENTER_KEYS: Array[Key] = [KEY_ENTER, KEY_KP_ENTER]
 const STROKES := 2
-const MOUSE := -1
 
 var _kind: String
 var _swipe_pixels: float
@@ -21,8 +21,10 @@ var _up_down: GestureTracker
 var _travelled := 0.0
 var _turned := 0.0
 var _heading := Vector2.ZERO
-## Closing inputs now held down: physical keycodes, or MOUSE.
+## What was pressed under the lesson and is still held, by id: a physical
+## keycode, or minus a mouse button's index. True for one that closes.
 var _down := {}
+var _done := false
 
 
 func _init(kind: String, swipe_pixels: float, circle_turns: float) -> void:
@@ -33,24 +35,35 @@ func _init(kind: String, swipe_pixels: float, circle_turns: float) -> void:
 	_up_down = GestureTracker.new(GestureTracker.AXIS_Y, swipe_pixels)
 
 
-## True on the event that completes the input.
-func feed(event: InputEvent) -> bool:
+## True on the event that leaves the input done and nothing held. Before the
+## lesson's beat (`live` false) presses are only remembered, never counted. A
+## second closing input always closes, in case a release was lost.
+func feed(event: InputEvent, live := true) -> bool:
 	if event is InputEventMouseMotion:
-		return _move(event.relative) and _down.is_empty()
-	if event is InputEventMouseButton:
-		return event.button_index == MOUSE_BUTTON_LEFT and _press(MOUSE, event.pressed)
-	if event is InputEventKey and not event.echo:
-		if event.pressed and not _is_closing_key(event):
+		if not live or not _move(event.relative):
 			return false
-		return _press(event.physical_keycode, event.pressed)
-	return false
+		_done = true
+	elif event is InputEventMouseButton:
+		_hold(-event.button_index, event.pressed, live and event.button_index == MOUSE_BUTTON_LEFT)
+	elif event is InputEventKey and not event.echo:
+		_hold(event.physical_keycode, event.pressed, live and _is_closing_key(event))
+	return _done and _down.is_empty()
 
 
-func _press(id: int, pressed: bool) -> bool:
+## Forgets what is held, for a window that lost focus.
+func let_go() -> void:
+	_down.clear()
+
+
+func _hold(id: int, pressed: bool, closes: bool) -> void:
 	if pressed:
-		_down[id] = true
-		return false
-	return _down.erase(id)
+		_down[id] = closes
+		return
+	if _down.get(id, false):
+		if _done:
+			_down.clear()
+		_done = true
+	_down.erase(id)
 
 
 func _is_closing_key(event: InputEventKey) -> bool:

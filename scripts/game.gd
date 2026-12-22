@@ -184,12 +184,16 @@ func _process(delta: float) -> void:
 ## the clock label is drawn, since a slot can open on its lesson. The probe
 ## times the game, not the reading.
 func _hold_for_lesson() -> bool:
-	var held := _walkthrough.hold(_hosted, _hosted_key, state.day, cfg)
+	var held := _walkthrough.hold(_hosted)
 	if held and _clock_running:
 		_refresh_clock_label()
 	if _probe_start.has("mounted_msec"):
 		_probe_start["mounted_msec"] += _walkthrough.take_held_msec()
 	return held
+
+
+func _teach() -> void:
+	_walkthrough.teach(_hosted, _hosted_key, state.day, cfg)
 
 
 ## The clock label's time and colour. The colour is the clock's zone, or red
@@ -345,6 +349,8 @@ func _setup_hosted(node: Minigame, slot: String) -> void:
 		"mounted_msec": Time.get_ticks_msec(),
 	}
 	node.setup(params)
+	node.lesson_changed.connect(_teach)
+	_teach()
 
 
 ## The day-ramp speed `slot` runs at `progress` through the day; 1.0 unramped.

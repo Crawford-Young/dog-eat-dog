@@ -117,6 +117,7 @@ func _begin_step() -> void:
 	_place_row()
 	var instruction := CookingVerbs.instruction(step) + "\n"
 	_typer.play(instruction + step.prompt, _text_speed, instruction.length())
+	lesson_changed.emit()
 
 
 ## Shows only `verb_name`'s stage; the pan itself is never hidden, since every
