@@ -105,11 +105,20 @@ func holds_clock() -> bool:
 	return is_showing_card() or _asleep or super()
 
 
+## The couch first, then each activity as it opens, then the way out of it.
+func lesson() -> String:
+	if is_showing_card():
+		return "evening_" + str(_card_outcome.kind)
+	return "evening_logoff" if _session.plays() > 0 else ""
+
+
 func probe_detail() -> Dictionary:
 	return _session.probe_detail() if _session else {}
 
 
 func _ready() -> void:
+	# Unplaced until the first frame, which a day-1 lesson can hold back.
+	_cursor.visible = false
 	for kind in _buttons:
 		_buttons[kind].get_node(^"Prop").add_child(_prop(kind, ICONS[kind], ICON_FONT_SIZE))
 
@@ -198,6 +207,8 @@ func _show_card(outcome: Dictionary) -> void:
 	_outcome_label.visible = false
 	if _card_left <= 0.0:
 		_end_card()
+	else:
+		lesson_changed.emit()
 
 
 func _tick_card(delta: float) -> void:
@@ -220,6 +231,7 @@ func _end_card() -> void:
 		_running = false
 		_release_cursor()
 	activity_played.emit(outcome.kind, outcome)
+	lesson_changed.emit()
 
 
 func _tick_line(delta: float) -> void:
