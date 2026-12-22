@@ -391,6 +391,70 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var evening_friends_reputation_min: float = 0.03
 @export var evening_friends_reputation_max: float = 0.1
 
+# --- issue #27: dumb ways to lose face ---
+## How long each microgame runs, in real seconds: its only timer. Fun night's
+## are about 3 s, a hazard 2-3 s.
+@export var micro_seconds: Dictionary = {
+	"mini_golf": 3.0,
+	"bowling": 3.0,
+	"trust_fall": 3.0,
+	"karaoke": 3.0,
+	"potluck": 2.8,
+	"escape_room": 3.0,
+	"printer": 2.5,
+	"standing_desk": 2.8,
+	"reply_all": 2.5,
+	"microwave_fish": 2.5,
+	"fire_drill": 2.5,
+	"boss_walks_by": 2.2,
+}
+## Each microgame's difficulty, in its verb's own params (scripts/minigames/
+## microgames/*_verb.gd says what each one means). First guesses, set so a hand
+## that needs half a second to read the prompt can win every one
+## (test_microgame_table plays them all that way); the ride and the bot tune them.
+@export var micro_params: Dictionary = {
+	"mini_golf": {"speed": 0.6, "center": 0.65, "width": 0.2, "center_jitter": 0.15},
+	"bowling": {"speed": 0.3, "width": 0.24, "travel": 0.3},
+	"trust_fall": {"grace": 0.6, "wiggle": 0.05},
+	"karaoke": {"speed": 1.6, "window": 0.4, "taps": 3},
+	"potluck": {},
+	"escape_room": {"target": 8, "decay": 1.5},
+	"printer": {"target": 8},
+	"standing_desk": {"speed": 0.7, "center": 0.75, "width": 0.18, "sag": 0.5},
+	"reply_all": {"grace": 0.4},
+	"microwave_fish": {"speed": 0.3, "window": 0.12, "one_pass": true},
+	"fire_drill": {"shuffle_seconds": 0.9},
+	"boss_walks_by": {"speed_min": 0.45, "speed_max": 0.6, "window": 0.7, "one_pass": true},
+}
+## The first day each event can happen, and its odds: fun night per evening, the
+## others per work slot. First guesses, for the bot to tune.
+@export var fun_night_first_day: int = 4
+@export var fun_night_chance: float = 0.15
+@export var hazard_first_day: int = 2
+@export var hazard_chance: float = 0.3
+@export var boss_walk_first_day: int = 3
+@export var boss_walk_chance: float = 0.2
+@export var watched_shift_first_day: int = 5
+@export var watched_shift_chance: float = 0.15
+## Fun night draws this many microgames, no repeats.
+@export var fun_night_games_min: int = 3
+@export var fun_night_games_max: int = 4
+## Reputation (0..1) at stake. A fun night always moves it by at least the min,
+## up or down, and by the max when every game went the same way; the other two
+## only ever cost. For scale, lateness_debit_cap is 0.12.
+@export var fun_night_swing_min: float = 0.08
+@export var fun_night_swing_max: float = 0.16
+@export var hazard_reputation_cost: float = 0.03
+@export var boss_reputation_cost: float = 0.06
+## A shift with the boss watching: how much of each word's and email's window is
+## left, how much of the gap between emails, and how many shifts it counts as.
+## The gap is in because it is triage's pace: a hand quick enough to beat the
+## arrivals never meets the email window at all. 0.75 leaves a junior a 1.0 s
+## word, about the 0.9 s the ride probes measured; a first guess past that.
+@export var watched_window_scale: float = 0.75
+@export var watched_gap_scale: float = 0.75
+@export var watched_shift_weight: float = 2.0
+
 
 ## The morning's game-minute budget, derived. game.gd builds every DayClock
 ## from this; nothing stores it.
