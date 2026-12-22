@@ -256,3 +256,13 @@ func test_the_pans_food_is_placed_before_its_lesson_shows():
 	_enter()
 	pan._process(0.0)
 	assert_almost_eq(held, pan._tap_row.position.y, 0.5)
+
+
+func test_every_lesson_fits_its_card():
+	var main := _main()
+	var card: Control = main.walkthrough().get_node(^"Card")
+	for key in Lessons.ROWS:
+		for line: String in ["words", "more"]:
+			var label: Label = main.walkthrough().get("_" + line)
+			label.text = Lessons.ROWS[key][line]
+			assert_lte(label.get_minimum_size().x, card.size.x - 48.0, "%s %s" % [key, line])
