@@ -4,7 +4,7 @@ extends Control
 ## Day 1's lesson card (#29), drawn over the whole day. game.gd calls teach()
 ## as a game mounts and whenever its lesson changes: the first time a key turns
 ## up it freezes the game, before any input can reach it, and shows the row.
-## While it is up it eats every input, and it goes when the player does
+## While it is up it eats every input but ESC, and it goes when the player does
 ## the shown input once, or on ENTER or a click.
 
 const SCENE := "res://scenes/ui/walkthrough.tscn"
@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_up():
+	if not is_up() or (event is InputEventKey and event.physical_keycode == KEY_ESCAPE):
 		return
 	get_viewport().set_input_as_handled()
 	if _gesture.feed(event, _beat_left <= 0.0):
