@@ -246,3 +246,13 @@ func test_the_walkthrough_is_drawn_over_the_whole_day():
 	assert_eq(main.walkthrough().mouse_filter, Control.MOUSE_FILTER_STOP, "blocks while up")
 	for child in main.walkthrough().find_children("*", "Control", true, false):
 		assert_eq(child.mouse_filter, Control.MOUSE_FILTER_IGNORE, child.name)
+
+
+func test_the_pans_food_is_placed_before_its_lesson_shows():
+	var main := _main("dinner")
+	_finish(main, {"choice": "cook"})
+	var pan: Minigame = main._hosted
+	var held: float = pan._tap_row.position.y
+	_enter()
+	pan._process(0.0)
+	assert_almost_eq(held, pan._tap_row.position.y, 0.5)
