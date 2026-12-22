@@ -1,4 +1,5 @@
-godot := env_var_or_default("GODOT", "C:/Users/young/AppData/Local/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.1-stable_win64_console.exe")
+# GODOT overrides; else the winget 4.7.1 console exe on Windows and `godot` on PATH elsewhere (cloud sessions, CI)
+godot := env_var_or_default("GODOT", if os() == "windows" { "C:/Users/young/AppData/Local/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.1-stable_win64_console.exe" } else { "godot" })
 
 # run the game
 run:
@@ -12,6 +13,10 @@ edit:
 lab:
     "{{godot}}" --path . res://scenes/dev/lab.tscn
 
+# playtest lab for the evening's activities (#20), riding on its own evening clock
+evening-lab:
+    "{{godot}}" --path . res://scenes/dev/evening_lab.tscn
+
 # headless unit tests
 test:
     "{{godot}}" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=.gutconfig.json
@@ -23,6 +28,10 @@ test-one file:
 # headless autoplay bot — just autoplay days=30 seed=1 profile=sharp [out=report.json]
 autoplay *args:
     "{{godot}}" --headless --fixed-fps 60 --path . -s res://scripts/dev/autoplay.gd -- {{args}}
+
+# dev lab for the lose-face microgames (#27): each one, fun night, overlays, obituary
+face-lab:
+    "{{godot}}" --path . res://scenes/dev/face_lab.tscn
 
 # import assets headlessly (after adding/editing scenes or assets)
 import:

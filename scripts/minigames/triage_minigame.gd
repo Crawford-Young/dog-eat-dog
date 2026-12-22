@@ -4,10 +4,16 @@ extends Minigame
 ## A (or Left) replies to the one on top and D (or Right) trashes it, by its
 ## subject icon. The shift timer ends the triage. Score = correct sorts /
 ## emails shown; a triage under fail_score is an inbox-avalanche MISS that
-## keeps its real score, because the work EMA reads it (#17).
+## keeps its real score, because the reputation feed reads it (#17).
 
 ## The inbox avalanche.
 const FAIL_GAG := "📨"
+## The keys for each action; the player presses them and the autoplay bot taps
+## the first. The bins' labels in triage.tscn name the first.
+const ACTION_KEYS := {
+	TriageSession.Action.REPLY: [KEY_A, KEY_LEFT],
+	TriageSession.Action.TRASH: [KEY_D, KEY_RIGHT],
+}
 ## The subject icons by TriageSession icon index: [art slot, placeholder].
 ## The first TriageSession.WORK_ICONS are work (reply), the rest junk (trash).
 const ICONS := [
@@ -43,6 +49,10 @@ var _drawn: Array = []
 @onready var _pile: HBoxContainer = %PileRow
 @onready var _reply_slot: Control = %ReplySlot
 @onready var _trash_slot: Control = %TrashSlot
+@onready var _bins := {
+	TriageSession.Action.REPLY: _reply_slot,
+	TriageSession.Action.TRASH: _trash_slot,
+}
 @onready var _shift_bar: ProgressBar = %ShiftBar
 @onready var _tally: Label = %TallyLabel
 
@@ -98,20 +108,19 @@ func _on_timeout() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not _running or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	match event.physical_keycode:
-		KEY_A, KEY_LEFT:
-			_sort(true)
-		KEY_D, KEY_RIGHT:
-			_sort(false)
+	for action in ACTION_KEYS:
+		if event.physical_keycode in ACTION_KEYS[action]:
+			_sort(action)
+			return
 
 
-func _sort(reply: bool) -> void:
-	var outcome := _session.sort(reply)
+func _sort(action: TriageSession.Action) -> void:
+	var outcome := _session.sort(action)
 	if outcome == TriageSession.IGNORED:
 		return
 	if _flash_bin:
 		_flash_bin.modulate = Color.WHITE
-	_flash_bin = _reply_slot if reply else _trash_slot
+	_flash_bin = _bins[action]
 	_flash_bin.modulate = RIGHT_FLASH if outcome == TriageSession.CORRECT else WRONG_FLASH
 	_flash_left = FLASH_SECONDS
 	_render()

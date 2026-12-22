@@ -2,14 +2,9 @@ class_name Verdict
 extends RefCounted
 
 ## The HUD's read of a finished slot (issue #17): HIT, MISS or a muted SKIP,
-## stamped mid-screen and marked on the day's strip. Only the playable slots
-## of the #11 loss table, plus the drive home since its home_by line (#18), get
-## one; narration beats, sleep, the retire offer, sick and the breathers (the
-## coffee cart and the dinner choice, #18) are not games. The pan that cook
-## hosts is.
+## stamped mid-screen and marked on the day's strip. Only the games get one
+## (Slots.COUNTED).
 
-const COUNTED_SLOTS: Array[String] = ["wake", "brush", "shower", "clothes", "breakfast",
-		"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime"]
 const HIT := "HIT"
 const MISS := "MISS"
 const SKIP := "SKIP"
@@ -23,7 +18,7 @@ const MARKS := {HIT: "✅", MISS: "❌", SKIP: "–"}
 ## game goes dead to input (`_running` gates its SkipButton), so a result
 ## never carries both.
 static func of(slot: String, result: Dictionary) -> String:
-	if slot not in COUNTED_SLOTS:
+	if not Slots.is_a(slot, Slots.COUNTED):
 		return ""
 	if result.get("failed", false):
 		return MISS

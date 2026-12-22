@@ -5,7 +5,7 @@ extends GutTest
 ## summary hand-off — not per-minigame behaviour, which its own suite covers.
 ##
 ## Wave 2: the day list is built fresh every morning (sick short-circuit, retire
-## offer, warning beat, coffee cart), so every walk drives
+## offer, warning stamp, coffee cart), so every walk drives
 ## DaySchedule.build(state, cfg) — never a fixed slot list.
 ##
 ## Wave 3a: the morning is a triage run against a draining clock (shower,
@@ -39,18 +39,51 @@ func _current_minigame(host: Control) -> Minigame:
 
 
 ## The verdict stamp holds the next slot back for stamp_hold_seconds of real
-## frames, and a synchronous walk ticks none, so walks run with no hold by
-## default. The hold's own tests pass the shipped length.
+## frames, and the office stamp gags for their reading time; a synchronous walk
+## ticks none, so walks run with no hold by default. The holds' own tests pass
+## the shipped lengths.
 func _fresh_main(stamp_hold := 0.0) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = stamp_hold
+	if stamp_hold <= 0.0:
+		main.cfg.read_base_seconds = 0.0
+		main.cfg.read_seconds_per_word = 0.0
 	add_child_autofree(main)
+	return main
+
+
+## A walk scores every game 1.0, which tops a one-day mailroom season and pays
+## the junior salary at that close; five coworkers who post a perfect day keep
+## the dog in the mailroom, sixth on the tie and mid-table, so its close makes
+## it senior mailroom and the day pays that rung (evening ride ruling
+## 2026-10-15; the bottom 2 would earn nothing).
+func _mailroom_main() -> Control:
+	var main := _fresh_main()
+	_seat_coworkers(main, 1.0)
+	for coworker in main.state.league.coworkers.slice(5):
+		coworker.skill = 0.0
+		coworker.reputation = 0.0
 	return main
 
 
 func _held_main() -> Control:
 	return _fresh_main(BalanceConfig.new().stamp_hold_seconds)
+
+
+## Puts the shipped reading time back, so an office stamp gag holds.
+func _reading(main: Control) -> Control:
+	var shipped := BalanceConfig.new()
+	main.cfg.read_base_seconds = shipped.read_base_seconds
+	main.cfg.read_seconds_per_word = shipped.read_seconds_per_word
+	return main
+
+
+## Ticks past the gag stamp up now: its reading time, plus a hair.
+func _release_gag(main: Control) -> void:
+	main._process(TextBeat.read_seconds(
+		_stamp(main).text, main.cfg.read_base_seconds, main.cfg.read_seconds_per_word
+	) + 0.01)
 
 
 ## The morning rebuild game.gd runs at _ready and at next-day, for tests that
@@ -74,45 +107,38 @@ func _result_for(slot: String, overrides: Dictionary) -> Dictionary:
 func _walk(main: Control, overrides: Dictionary = {}, until: String = "") -> void:
 	var host: Control = main.get_node("%MinigameHost")
 	for slot in DaySchedule.build(main.state, main.cfg):
+		if slot == "warning":
+			continue  # a stamp gag hosts no scene, and with no hold it is gone
 		var node := _current_minigame(host)
 		assert_not_null(node, "a minigame is hosted for slot %s" % slot)
 		node.finished.emit(_result_for(slot, overrides))
 		if slot == until:
 			return
-		if slot == "work_pm":
-			_finish_rank_news_beat_if_pending(main, host)
 		if slot == "dinner":
 			_finish_cooking_beat_if_pending(main, host)
 
 
-## QA ruling (issue #10 / finding 1): promotion/demotion/warning news is a
-## same-day office beat hosted right after work_pm, OUTSIDE the normal slot
-## schedule — schedule.current() stays "work_pm" (advance() never ran) while
-## it's up. Drive it like any other beat before the walk moves on, unless the
-## caller stopped exactly at "work_pm" to inspect the pending beat itself.
-func _finish_rank_news_beat_if_pending(main: Control, host: Control) -> void:
-	if main.schedule.current() != "work_pm":
-		return
-	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
-
-
-## Same shape as the rank-news helper: T8's cooking pan is out-of-band the same
-## way, so schedule.current() stays "dinner" (advance() never ran) while the
-## pan is up. A no-op for takeout — that branch advances the schedule itself,
-## so current() has already moved past "dinner" by the time this checks.
+## Cooking joins the day only when dinner is cooked, so a built day does not
+## name it. A no-op for takeout, which walks straight past.
 func _finish_cooking_beat_if_pending(main: Control, host: Control) -> void:
-	if main.schedule.current() != "dinner":
+	if main.schedule.current() != "cooking":
 		return
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 
 
-## Summary and ending copy type themselves out, so the label is still empty on
-## the frame they start — skip() flushes the whole line synchronously.
+func _summary_label(main: Control, unique_name: String) -> String:
+	return (main.get_node("%Summary").get_node("%" + unique_name) as Label).text
+
+
+## Everything the summary shows, one label a line.
 func _summary_text(main: Control) -> String:
-	main._summary_typer.skip()
-	return (main.get_node("%SummaryLabel") as Label).text
+	var shown := main.get_node("%Summary").find_children("*", "Label", true, false).filter(
+		func(label: Label) -> bool: return label.is_visible_in_tree())
+	return "\n".join(shown.map(func(label: Label) -> String: return label.text))
 
 
+## The ending types itself out, so its label is still empty on the frame it
+## starts — skip() flushes the whole line synchronously.
 func _ending_text(main: Control) -> String:
 	main._ending_typer.skip()
 	return (main.get_node("%EndingLabel") as Label).text
@@ -121,7 +147,7 @@ func _ending_text(main: Control) -> String:
 func test_a_whole_day_runs_through_to_the_summary() -> void:
 	var main := _fresh_main()
 	_walk(main)
-	var summary: Panel = main.get_node("%Summary")
+	var summary: DaySummary = main.get_node("%Summary")
 	assert_true(summary.visible, "the day ends on the summary panel")
 
 
@@ -130,26 +156,27 @@ func test_a_full_day_pays_the_days_salary() -> void:
 	# the raw salary. This fixed walk buys no coffee/takeout (coffee "water",
 	# dinner "cook"), so the only drain past the paycheque is the daily
 	# living cost.
-	var main := _fresh_main()
+	var main := _mailroom_main()
 	_walk(main)
+	assert_eq(main.state.league.title_words, 1, "precondition: senior mailroom")
+	var pay := League.pay(0, 1, main.cfg)
+	assert_gt(pay, main.cfg.salaries[0], "the title's raise")
 	assert_eq(
 		main.state.wallet.savings,
-		main.cfg.salaries[0] - main.cfg.daily_living_cost,
-		"the mailroom salary, minus the day's living cost, lands at close",
+		pay - main.cfg.daily_living_cost,
+		"the senior mailroom pay, minus the day's living cost, lands at close",
 	)
-	assert_string_contains(_summary_text(main), "paid %d bone-bucks" % main.cfg.salaries[0])
-	assert_string_contains(
-		_summary_text(main), "rent and kibble took %d" % main.cfg.daily_living_cost
-	)
+	assert_eq(_summary_label(main, "PayAmount"), "+%d" % pay)
+	assert_eq(_summary_label(main, "CostAmount"), "-%d" % main.cfg.daily_living_cost)
 
 
 ## #11 "HUD layout": savings against the target is the score, top-right.
 func test_the_poster_scores_savings_against_the_retirement_target() -> void:
-	var main := _fresh_main()
+	var main := _mailroom_main()
 	var poster: Label = main.get_node("%PosterLabel")
 	assert_eq(poster.text, "🦴 0 / %d to retire" % main.cfg.retirement_target)
 	_walk(main)
-	var banked: int = main.cfg.salaries[0] - main.cfg.daily_living_cost
+	var banked: int = League.pay(0, 1, main.cfg) - main.cfg.daily_living_cost
 	assert_eq(
 		poster.text,
 		"🦴 %d / %d to retire" % [banked, main.cfg.retirement_target],
@@ -158,15 +185,6 @@ func test_the_poster_scores_savings_against_the_retirement_target() -> void:
 	main._on_next_day_pressed()
 	assert_eq(poster.text, "🦴 %d / %d to retire" % [banked, main.cfg.retirement_target])
 	assert_true(poster.visible, "the score is always up")
-
-
-func test_the_rank_stays_on_the_top_left() -> void:
-	var main := _fresh_main()
-	var rank: Label = main.get_node("%RankLabel")
-	assert_eq(rank.text, "mailroom")
-	main.state.rank = 2
-	main._start_slot()
-	assert_eq(rank.text, RankLadder.RANK_NAMES[2])
 
 
 func test_coffee_buys_focus_now_and_pays_for_it_at_work() -> void:
@@ -186,13 +204,8 @@ func test_coffee_buys_focus_now_and_pays_for_it_at_work() -> void:
 	)
 
 
-func test_both_day_end_panels_wrap_their_copy() -> void:
+func test_the_ending_wraps_its_copy() -> void:
 	var main := _fresh_main()
-	assert_ne(
-		(main.get_node("%SummaryLabel") as Label).autowrap_mode,
-		TextServer.AUTOWRAP_OFF,
-		"summary lines run long (the senior tease, the wobble warning) — wrap them",
-	)
 	assert_ne(
 		(main.get_node("%EndingLabel") as Label).autowrap_mode,
 		TextServer.AUTOWRAP_OFF,
@@ -260,16 +273,15 @@ func test_both_spends_eight_and_lifts_both_shifts() -> void:
 func test_a_sick_morning_is_one_unpaid_day_in_the_blanket() -> void:
 	var main := _fresh_main()
 	main.state.energy = 5.0
-	main.state.promote_streak = 2
+	# A sick day is a league day (#19); coworkers who post nothing keep the dog
+	# on top, so day two plays the plain mailroom morning.
+	_seat_coworkers(main, 0.0)
 	_reseed(main)
 	assert_eq(DaySchedule.build(main.state, main.cfg), ["sick"], "a wrecked morning is the whole day")
 	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
-	assert_true((main.get_node("%Summary") as Panel).visible, "the sick day still closes on a summary")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "the sick day still closes on a summary")
 	assert_eq(main.state.wallet.savings, 0, "no work, no pay")
 	assert_string_contains(_summary_text(main), "no pay today")
-	assert_eq(main.state.rank, 0, "the ladder never ran")
-	assert_false(main.state.warning, "a sick day is not a performance judgement")
-	assert_eq(main.state.promote_streak, 2, "the streak waits out the blanket, it is not reset")
 	main._on_next_day_pressed()
 	assert_almost_eq(
 		main.state.energy, main.cfg.sick_reset_max, 0.001, "a full burrow resets to the good end"
@@ -294,22 +306,22 @@ func test_the_retire_offer_leads_the_day_and_ends_the_game() -> void:
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 	_current_minigame(host).finished.emit(RETIRE)
 	assert_true((main.get_node("%Ending") as Panel).visible, "retiring ends the game")
-	assert_false((main.get_node("%Summary") as Panel).visible, "no day summary after retiring")
+	assert_false((main.get_node("%Summary") as DaySummary).visible, "no day summary after retiring")
 	var ending := _ending_text(main)
 	assert_string_contains(ending, "the poster comes off the wall.")
 	assert_string_contains(ending, "mailroom, retired.")
 
 
 func test_staying_one_more_day_keeps_the_day_running() -> void:
-	var main := _fresh_main()
+	var main := _mailroom_main()
 	main.state.wallet.savings = main.cfg.retirement_target
 	_reseed(main)
 	_walk(main)
 	assert_false((main.get_node("%Ending") as Panel).visible, "staying is not an ending")
-	assert_true((main.get_node("%Summary") as Panel).visible, "the day finishes as normal")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "the day finishes as normal")
 	assert_eq(
 		main.state.wallet.savings,
-		main.cfg.retirement_target + (main.cfg.salaries[0] - main.cfg.daily_living_cost),
+		main.cfg.retirement_target + (League.pay(0, 1, main.cfg) - main.cfg.daily_living_cost),
 		"one more day is one more paycheque, minus that day's living cost",
 	)
 
@@ -327,67 +339,6 @@ func test_restarting_after_the_ending_starts_a_fresh_dog() -> void:
 	assert_eq(main.state.day, 1, "day one again")
 	assert_eq(main.state.wallet.savings, 0, "the poster is blank again")
 	assert_eq(main.schedule.current(), "wake", "a fresh morning is hosted")
-
-
-func test_a_bad_day_earns_a_warning_the_cat_delivers_tomorrow() -> void:
-	# QA ruling (issue #10 / finding 1): the "warned" news lands as a
-	# same-day office beat right after work_pm, not in the day-end summary.
-	var main := _fresh_main()
-	_walk(main, {"work_am": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
-	var host: Control = main.get_node("%MinigameHost")
-	var beat := _current_minigame(host)
-	beat._typer.skip()
-	assert_string_contains(
-		(beat.get_node("%Line") as Label).text,
-		"the cat glanced at your screen today. twice.",
-		"the office delivers the news same-day",
-	)
-	beat.finished.emit({"score": 1.0, "skipped": false})
-	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
-		_current_minigame(host).finished.emit(_result_for(slot, {}))
-		_finish_cooking_beat_if_pending(main, host)
-	assert_false(
-		_summary_text(main).contains("the cat glanced at your screen today. twice."),
-		"rank news does not repeat in the day-end summary",
-	)
-	main._on_next_day_pressed()
-	assert_true(
-		DaySchedule.build(main.state, main.cfg).has("warning"),
-		"the warning beat is on tomorrow's list",
-	)
-
-
-func test_a_sustained_promotion_announces_at_the_office_before_the_summary() -> void:
-	# QA ruling (issue #10 / finding 1): rank news is a same-day office beat,
-	# blocking the summary until it's dismissed.
-	var main := _fresh_main()
-	main.state.performance = 0.9
-	main.state.promote_streak = main.cfg.promote_sustain_days - 1
-	_reseed(main)
-	_walk(main, {}, "work_pm")
-	assert_eq(
-		main.schedule.current(), "work_pm", "the office beat blocks advance() until it finishes"
-	)
-	var host: Control = main.get_node("%MinigameHost")
-	var beat := _current_minigame(host)
-	beat._typer.skip()
-	assert_string_contains(
-		(beat.get_node("%Line") as Label).text,
-		"new desk. same dog, better title.",
-		"the beat shows the promoted copy",
-	)
-	assert_false(
-		(main.get_node("%Summary") as Panel).visible,
-		"the summary must not appear while the office beat is still up",
-	)
-	beat.finished.emit({"score": 1.0, "skipped": false})
-	assert_eq(main.state.rank, 1, "the promotion actually landed")
-	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
-		_current_minigame(host).finished.emit(_result_for(slot, {}))
-		_finish_cooking_beat_if_pending(main, host)
-	assert_true(
-		(main.get_node("%Summary") as Panel).visible, "the day still closes on a summary afterward"
-	)
 
 
 func test_the_summary_telegraphs_a_tomorrow_that_might_not_happen() -> void:
@@ -433,7 +384,7 @@ func test_the_tomorrow_projection_matches_what_the_next_day_actually_does() -> v
 			s.ledger.debt_minutes = debt
 			s.refresh_ceiling(main.cfg)
 			main.state = s
-			var projected: float = main._tomorrow_energy()
+			var projected: float = main.state.waking_energy(main.cfg)
 			s.start_next_day(main.cfg)
 			assert_almost_eq(
 				s.energy,
@@ -613,51 +564,51 @@ func test_the_summary_notices_a_day_spent_unwashed() -> void:
 	)
 
 
-## The late beat is hosted OUTSIDE the schedule, same shape as the rank news:
+## The late stamp sits OUTSIDE the schedule, same shape as the rank news:
 ## advance() never runs for it, so schedule.current() stays "drive" while it is
-## up. Its own finished signal resumes the day.
+## up. Its reading time running out resumes the day.
 func test_arriving_late_slinks_in_and_debits_the_day() -> void:
-	var main := _fresh_main()
+	var main := _reading(_fresh_main())
 	var host: Control = main.get_node("%MinigameHost")
 	var clock_label: Label = main.get_node("%ClockLabel")
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	for slot in DaySchedule.build(main.state, main.cfg):
 		if slot == "drive":
 			main.clock.spend(999.0)
 		_current_minigame(host).finished.emit(_result_for(slot, {}))
 		if slot == "drive":
-			assert_eq(main.schedule.current(), "drive", "the late beat blocks advance()")
+			assert_eq(main.schedule.current(), "drive", "the late stamp holds advance() back")
 			assert_almost_eq(
-				main.state.performance,
+				main.state.reputation,
 				before - main.cfg.lateness_debit_cap,
 				0.001,
 				"a wildly late arrival takes the capped debit",
 			)
 			main._process(0.0)
 			assert_false(clock_label.visible, "the clock stops once the overrun is banked")
-			var beat := _current_minigame(host)
-			beat._typer.skip()
-			assert_string_contains((beat.get_node("%Line") as Label).text, "you slink in at ")
-			beat.finished.emit(DONE)
-		if slot == "work_pm":
-			_finish_rank_news_beat_if_pending(main, host)
+			assert_string_contains(_stamp(main).text, "you slink in at ")
+			_release_gag(main)
+		if slot == "work_pm" and main.schedule.current() == "work_pm":
+			_release_gag(main)  # a bad morning's rank news
 		if slot == "dinner":
 			_finish_cooking_beat_if_pending(main, host)
 	assert_true(
-		(main.get_node("%Summary") as Panel).visible, "a late day still closes on a summary"
+		(main.get_node("%Summary") as DaySummary).visible, "a late day still closes on a summary"
 	)
 
 
-func test_arriving_on_time_skips_the_late_beat_entirely() -> void:
+func test_arriving_on_time_skips_the_late_stamp_entirely() -> void:
 	var main := _fresh_main()
 	var host: Control = main.get_node("%MinigameHost")
 	_walk(main, {}, "drive")
 	assert_eq(main.schedule.current(), "coffee", "on time, the day just moves on")
-	assert_almost_eq(main.state.performance, 0.5, 0.001, "no debit for a punctual dog")
+	# A walk ticks no clock, so the dog arrives with the whole morning spare.
+	assert_almost_eq(main.state.reputation, 0.5 + main.cfg.boss_bump, 0.001,
+			"no debit for a punctual dog, only the in-before-the-boss bump")
 	assert_eq(
 		_current_minigame(host).scene_file_path,
 		"res://scenes/minigames/coffee.tscn",
-		"the coffee cart is hosted next, not a late beat",
+		"the coffee cart is hosted next, no late stamp",
 	)
 
 
@@ -672,7 +623,7 @@ func test_the_evening_clock_runs_from_the_drive_home_to_bed() -> void:
 
 func test_the_evening_clock_is_hidden_at_the_sleep_beat() -> void:
 	# The night is already decided by the time the beat plays — letting the HUD
-	# tick behind that copy would be a lie, same reasoning as the late beat.
+	# tick behind that copy would be a lie, same reasoning as the late stamp.
 	var main := _fresh_main()
 	main.schedule.set_slots(["sleep"] as Array[String])
 	main._start_slot()
@@ -703,13 +654,13 @@ func test_an_early_evening_banks_sleep() -> void:
 
 
 ## The integration the day-reaches-summary tests only imply: picking cook
-## actually hosts the pan out-of-band, and finishing the pan actually resumes
+## actually puts the pan next in the day, and finishing it actually resumes
 ## the day at the next slot — not just "the day eventually ends".
 func test_picking_cook_hosts_the_pan_and_the_day_resumes() -> void:
 	var main := _fresh_main()
 	var host: Control = main.get_node("%MinigameHost")
 	_walk(main, {}, "dinner")
-	assert_eq(main.schedule.current(), "dinner", "the pan blocks advance() until it finishes")
+	assert_eq(main.schedule.current(), "cooking", "the pan is one of today's slots")
 	assert_eq(
 		_current_minigame(host).scene_file_path,
 		"res://scenes/minigames/cooking.tscn",
@@ -759,14 +710,14 @@ func test_the_wobble_telegraphs_the_debt_sick_day_a_night_early() -> void:
 	# Every ladder/sick consequence telegraphs one day ahead. The ceiling adds a
 	# new ROUTE to the sick morning, so the existing telegraph has to cover it —
 	# it does, for free, because game.gd already runs is_sick_morning (in _show_summary) over
-	# _tomorrow_energy and _tomorrow_energy clamps to the ceiling.
+	# GameState.waking_energy, which clamps to the ceiling.
 	var cfg := BalanceConfig.new()
 	var main := _fresh_main()
 	main.state.bedtime = "late"
 	main.state.energy = 30.0
 	main.state.ledger.debt_minutes = cfg.sleep_debt_cap_minutes
 	main.state.refresh_ceiling(cfg)
-	assert_true(Difficulty.is_sick_morning(main._tomorrow_energy(), cfg))
+	assert_true(Difficulty.is_sick_morning(main.state.waking_energy(main.cfg), cfg))
 
 
 func test_a_banked_week_absorbs_one_late_night_without_a_sick_day() -> void:
@@ -819,39 +770,43 @@ func test_the_debt_never_shows_up_as_a_number_outside_the_sleep_beat() -> void:
 		)
 
 
-func test_playing_a_game_costs_the_evening_clock_its_price() -> void:
-	# issue #12: each game costs the evening clock its price, so more games
-	# move the bed minute. game.gd spends the clock — the minigame only
-	# reports that a game finished.
+func test_a_game_is_charged_when_its_card_ends_and_shown_red() -> void:
+	# issue #12: each game costs the evening clock its price, so more games move
+	# the bed minute. #19 step 2: the scene reports a game only when its card
+	# ends, and game.gd spends the price then, all at once, with the clock label
+	# forced red for the jump. The real-time clock holds while the card is up.
 	var main := _fresh_main()
 	main.schedule.set_slots(["freetime"] as Array[String])
 	main._start_slot()
-	var host: Control = main.get_node("%MinigameHost")
-	var node := _current_minigame(host)
+	var node := _current_minigame(main.get_node("%MinigameHost"))
+	node.set_process(false)
+	node._process(0.0)
+	node._cursor_pos = node.get_node("%GameButton").get_rect().get_center()
+	node._process(main.cfg.temptation_dwell_time)
 	var before: float = main.clock.elapsed
-	node.emit_signal("game_played")
-	node.emit_signal("game_played")
+	main._process(0.5)
+	assert_eq(main.clock.elapsed, before, "no real time is spent while the card is up")
+	node._process(main.cfg.freetime_card_seconds)
 	assert_eq(
 		main.clock.elapsed,
-		before + 2 * main.cfg.freetime_game_minutes,
-		"two games played costs two game_played charges, no more no less",
+		before + main.cfg.freetime_game_minutes,
+		"the card's end charges one game, no more no less",
 	)
-
-
-func test_a_finished_game_announces_itself() -> void:
-	var scene: PackedScene = load("res://scenes/minigames/freetime.tscn")
-	var node := scene.instantiate()
-	add_child_autofree(node)
-	node.setup({
-		"pull_strength": 60.0,
-		"dwell_time": 0.25,
-		"pull_growth": 90.0,
-		"pull_ceiling": 600.0,
-	})
-	watch_signals(node)
-	node._cursor_pos = node._game_btn.get_rect().get_center()
-	node._tick_dwell(10.0)
-	assert_signal_emitted(node, "game_played")
+	var clock_label: Label = main.get_node("%ClockLabel")
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["red"],
+			"the jump shows red, though the band has time left")
+	assert_string_contains(clock_label.text, DayClock.format_minutes(
+			main.cfg.evening_start_minutes + int(before + main.cfg.freetime_game_minutes)))
+	main._process(0.1)
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["red"],
+			"the red holds through its window, not just the jump's frame")
+	var resumed: float = main.clock.elapsed
+	main._process(0.5)
+	assert_almost_eq(main.clock.elapsed, resumed + 0.5 * main.cfg.clock_scale, 0.0001,
+			"with the card gone the clock runs on real time again")
+	main._process(main.cfg.freetime_jump_red_seconds - 0.6 + 0.01)
+	assert_eq(clock_label.get_theme_color("font_color"), main.ZONE_COLORS["calm"],
+			"then the label drains back to its zone")
 
 
 ## T11 round-1 instrument (user request): a lab preset that starts the day at
@@ -863,7 +818,7 @@ func test_start_from_slot_fast_forwards_past_the_morning() -> void:
 	main.start_from_slot = "drive_home"
 	add_child_autofree(main)
 	assert_eq(main.schedule.current(), "drive_home", "the day fast-forwards past the morning")
-	assert_true(main._evening, "entering an evening slot flips the evening clock")
+	assert_true(main.is_evening(), "entering an evening slot flips the evening clock")
 
 
 ## No guard on an unmatched name — pinned as the accepted dev-surface
@@ -884,6 +839,27 @@ func test_the_timer_bar_hides_while_the_minigame_has_no_countdown() -> void:
 	main._process(0.0)
 	assert_false(bar.visible, "an untimed game shows no bar")
 	assert_eq(bar.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the bar never eats a click")
+
+
+func test_a_text_beat_shows_no_timer_bar_though_it_reads_on_a_countdown() -> void:
+	for slot in ["sleep", "sick"]:
+		var main := _reading(_fresh_main())
+		main.schedule.set_slots([slot] as Array[String])
+		main._start_slot()
+		main._process(0.0)
+		assert_true(_current_minigame(main.get_node("%MinigameHost")).has_countdown(),
+				"precondition: %s runs on the base countdown" % slot)
+		assert_false(main.get_node("%TimerBar").visible, "a read is no deadline: %s" % slot)
+
+
+func test_the_beats_read_for_the_shipped_reading_time() -> void:
+	var main := _held_main()
+	for slot in ["sleep", "sick"]:
+		var params: Dictionary = main._params_for(slot)
+		assert_eq(params.read_base, main.cfg.read_base_seconds, slot)
+		assert_eq(params.read_per_word, main.cfg.read_seconds_per_word, slot)
+		assert_eq(params.read_grace, main.cfg.read_grace_seconds, slot)
+		assert_false(params.has("hold"), "no hand-rolled hold is left: %s" % slot)
 
 
 func test_the_timer_bar_tracks_the_hosted_countdown() -> void:
@@ -934,11 +910,11 @@ func _stamped(main: Control, slot: String) -> Dictionary:
 func test_arriving_past_eight_stamps_the_drive_a_miss() -> void:
 	var main := _fresh_main()
 	main.clock.spend(main.clock.budget + 5.0)
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	var energy: float = main.state.energy
 	assert_true(_stamped(main, "drive").failed, "late is the drive's MISS")
 	assert_almost_eq(
-		main.state.performance,
+		main.state.reputation,
 		before - 5.0 * main.cfg.lateness_debit_per_min,
 		0.0001,
 		"the lateness debit is the whole charge — no generic loss cost on top",
@@ -950,6 +926,18 @@ func test_arriving_on_time_is_not_a_drive_miss() -> void:
 	var main := _fresh_main()
 	main.clock.spend(main.clock.budget - 1.0)
 	assert_false(_stamped(main, "drive").failed)
+
+
+## In before the boss (#19): the minutes to spare at 8:00 are stamped on the
+## drive's result, like the overrun, and StatEffects pays the bump from them.
+func test_the_drive_stamps_its_minutes_to_spare() -> void:
+	var main := _fresh_main()
+	main.clock.spend(main.clock.budget - main.cfg.boss_slack_minutes)
+	var before: float = main.state.reputation
+	var result := _stamped(main, "drive")
+	assert_almost_eq(result.slack, main.cfg.boss_slack_minutes, 0.0001)
+	assert_almost_eq(main.state.reputation, before + main.cfg.boss_bump, 0.0001,
+			"in before the boss")
 
 
 func test_getting_home_by_the_line_stamps_the_drive_home_a_hit() -> void:
@@ -967,13 +955,13 @@ func test_getting_home_past_the_line_stamps_the_drive_home_a_miss() -> void:
 	main.schedule.set_slots(["drive_home", "dinner"] as Array[String])
 	main._start_slot()
 	main.clock.spend(main.cfg.home_budget() + 0.5)
-	var performance: float = main.state.performance
+	var reputation: float = main.state.reputation
 	var energy: float = main.state.energy
 	var result := _stamped(main, "drive_home")
 	assert_true(result.failed, "past home_by is the drive home's MISS")
 	assert_eq(Verdict.of("drive_home", result), Verdict.MISS)
 	# Wave-B ruling: the miss is paid through the evening clock and sleep.
-	assert_eq(main.state.performance, performance, "no generic loss cost")
+	assert_eq(main.state.reputation, reputation, "no generic loss cost")
 	assert_eq(main.state.energy, energy, "and no loss energy either")
 	assert_eq(main.clock.elapsed, main.cfg.home_budget() + 0.5,
 			"the stamp charges the evening clock nothing on top")
@@ -984,11 +972,11 @@ func test_a_late_band_night_stamps_free_time_a_miss() -> void:
 	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
 	main._start_slot()
 	main.clock.spend(main.cfg.evening_budget() + 1.0)
-	var before: float = main.state.performance
+	var before: float = main.state.reputation
 	var result := _stamped(main, "freetime")
 	assert_eq(result.band, "late", "precondition")
 	assert_true(result.failed, "the late band is free time's MISS")
-	assert_eq(main.state.performance, before, "the sleep ledger is the charge, not the loss cost")
+	assert_eq(main.state.reputation, before, "the sleep ledger is the charge, not the loss cost")
 
 
 func test_a_mid_band_night_is_not_a_free_time_miss() -> void:
@@ -1123,6 +1111,106 @@ func test_a_skipped_chore_stamps_a_muted_skip() -> void:
 	assert_lt(_stamp(main).get_theme_color("font_color").a, 1.0, "a skip is muted")
 
 
+# --- office stamp gags (#19) -------------------------------------------------
+
+
+func test_the_warning_slot_stamps_its_copy_and_hosts_no_scene() -> void:
+	var main := _reading(_fresh_main())
+	var host: Control = main.get_node("%MinigameHost")
+	var hosted := host.get_child_count()
+	_join(main, 1)
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	assert_eq(host.get_child_count(), hosted, "a stamp gag, not a scene")
+	assert_true(_stamp(main).visible)
+	assert_eq(_stamp(main).text, main.REVIEW_COPY, "the review copy, whole at once")
+	assert_eq(main.schedule.current(), "warning")
+	main._process(main.cfg.read_base_seconds)
+	assert_true(_stamp(main).visible, "it reads for the base plus its words")
+	_release_gag(main)
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_no_scene_backs_the_office_stamps_any_more() -> void:
+	var main := _fresh_main()
+	assert_false(main.SCENES.has("warning"))
+	assert_false(ResourceLoader.exists("res://scenes/minigames/warning.tscn"))
+
+
+## Every slot draws one RNG, used or not, so the stream never depends on which
+## slots host a scene.
+func test_the_warning_slot_still_draws_its_rng() -> void:
+	var main := _fresh_main()
+	main.rng = RngSource.seeded(7)
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	var expected := RngSource.seeded(7)
+	expected.next_rng()  # the warning's
+	expected.next_rng()  # the coffee cart's, mounted as the gag let go
+	assert_eq(main.rng._master.state, expected._master.state)
+
+
+func test_a_gag_stamp_wraps_smaller_than_a_verdict() -> void:
+	var main := _reading(_fresh_main())
+	var stamp := _stamp(main)
+	main.schedule.set_slots(["warning", "breakfast"] as Array[String])
+	main._start_slot()
+	var gag_size := stamp.get_theme_font_size("font_size")
+	assert_ne(stamp.autowrap_mode, TextServer.AUTOWRAP_OFF, "a sentence wraps, never overflows")
+	_release_gag(main)
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit(DONE.duplicate())
+	assert_eq(stamp.text, "HIT", "precondition: a verdict follows the gag")
+	assert_lt(gag_size, stamp.get_theme_font_size("font_size"), "the verdict is back to full size")
+
+
+func _click() -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	return ev
+
+
+func test_a_click_moves_past_a_gag_stamp_once_its_grace_has_passed() -> void:
+	var main := _reading(_fresh_main())
+	main.cfg.read_base_seconds = 100.0
+	var host: Control = main.get_node("%MinigameHost")
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	main._unhandled_input(_click())
+	assert_true(_stamp(main).visible, "a click still in flight cannot swallow the copy")
+	main._process(main.cfg.read_grace_seconds + 0.01)
+	main._unhandled_input(_click())
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_space_moves_past_a_gag_stamp_once_its_grace_has_passed() -> void:
+	var main := _reading(_fresh_main())
+	main.cfg.read_base_seconds = 100.0
+	var host: Control = main.get_node("%MinigameHost")
+	main.schedule.set_slots(["warning", "coffee"] as Array[String])
+	main._start_slot()
+	var space := InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	space.pressed = true
+	main._unhandled_input(space)
+	assert_true(_stamp(main).visible, "a SPACE still in flight cannot swallow the copy")
+	main._process(main.cfg.read_grace_seconds + 0.01)
+	main._unhandled_input(space)
+	assert_false(_stamp(main).visible)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
+
+
+func test_a_click_never_cuts_a_verdict_stamp_short() -> void:
+	var main := _held_main()
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit(DONE.duplicate())
+	main._process(main.cfg.stamp_hold_seconds * 0.9)
+	assert_gt(main.cfg.stamp_hold_seconds * 0.9, main.cfg.read_grace_seconds, "precondition")
+	main._unhandled_input(_click())
+	assert_true(_stamp(main).visible, "HIT / MISS / SKIP always hold their full length")
+
+
 func test_a_slot_that_is_not_a_game_gets_no_stamp_and_no_hold() -> void:
 	var main := _held_main()
 	var host: Control = main.get_node("%MinigameHost")
@@ -1171,13 +1259,13 @@ func test_the_clock_holds_still_during_the_stamp_and_effects_land_once() -> void
 	)
 	var elapsed: float = main.clock.elapsed
 	var energy: float = main.state.energy
-	var performance: float = main.state.performance
+	var reputation: float = main.state.reputation
 	main._process(main.cfg.stamp_hold_seconds * 0.5)
 	assert_eq(main.clock.elapsed, elapsed, "no clock spent during the stamp")
 	main._process(main.cfg.stamp_hold_seconds * 0.5 + 0.01)
 	assert_eq(main.clock.elapsed, elapsed, "nor on the frame the hold ends")
 	assert_eq(main.state.energy, energy, "the loss cost is not charged again after the hold")
-	assert_eq(main.state.performance, performance)
+	assert_eq(main.state.reputation, reputation)
 	main._process(1.0)
 	assert_almost_eq(main.clock.elapsed, elapsed + main.cfg.clock_scale, 0.001,
 			"and the clock resumes with the next slot")
@@ -1190,10 +1278,14 @@ func test_a_held_commute_still_slinks_in_late_after_the_stamp() -> void:
 	main._start_slot()
 	main.clock.spend(main.clock.budget + 5.0)
 	_current_minigame(host).finished.emit(DONE.duplicate())
-	assert_true(_nothing_hosted(main), "the late beat waits for the stamp too")
+	assert_true(_nothing_hosted(main), "the late stamp waits for the verdict")
 	main._process(main.cfg.stamp_hold_seconds + 0.01)
-	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/warning.tscn")
-	assert_eq(main.schedule.current(), "drive", "still the out-of-band late beat")
+	assert_true(_stamp(main).visible)
+	assert_string_contains(_stamp(main).text, "you slink in at ", "the verdict gives way to the gag")
+	assert_true(_nothing_hosted(main))
+	assert_eq(main.schedule.current(), "drive", "still the out-of-band late stamp")
+	_release_gag(main)
+	assert_eq(_current_minigame(host).scene_file_path, "res://scenes/minigames/coffee.tscn")
 
 
 func test_the_strip_marks_every_game_of_the_day_in_order() -> void:
@@ -1461,7 +1553,7 @@ func test_takeout_reaches_free_time_on_the_drive_homes_minute() -> void:
 func test_a_pan_hosted_from_a_dinner_first_day_runs_on_the_evening_clock() -> void:
 	var main := _fresh_main()
 	_at_dinner(main).finished.emit({"score": 1.0, "skipped": false, "choice": "cook"})
-	assert_true(main._evening, "the pan opened the evening")
+	assert_true(main.is_evening(), "the pan opened the evening")
 	assert_eq(main.clock.budget, main.cfg.evening_budget(), "on the evening's own clock")
 	assert_ne(main.clock.band_name(), "", "a banded one, so the HUD has a band to name")
 	main._process(1.0)
@@ -1500,3 +1592,339 @@ func test_cook_hosts_the_pan_at_once_and_the_pan_is_stamped() -> void:
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 	assert_eq(_stamp(main).text, "HIT", "the pan is the game")
 	assert_eq(_strip(main), "✅")
+
+
+# --- the league (#19) ----------------------------------------------------------
+
+
+## Holds every coworker at `value`: with no daily noise they post exactly it.
+func _seat_coworkers(main: Control, value: float) -> void:
+	main.cfg.league_day_drift = 0.0
+	for coworker in main.state.league.coworkers:
+		coworker.skill = value
+		coworker.reputation = value
+
+
+## Moves the dog into `role`'s table, as a promotion would.
+func _join(main: Control, role: int) -> void:
+	main.state.rank = role
+	main.state.league.start(role, main.state.reputation, main.cfg, RngSource.seeded(5).next_rng())
+	main._update_rank_label()
+
+
+func _rank_text(main: Control) -> String:
+	return (main.get_node("%RankLabel") as Label).text
+
+
+func test_the_hud_reads_the_title_and_the_seat() -> void:
+	var main := _fresh_main()
+	var league: League = main.state.league
+	assert_eq(_rank_text(main), "mailroom · #%d of 8" % league.seat, "no arrow before a close")
+	league.moved = 2
+	league.title_words = 1
+	main._update_rank_label()
+	assert_eq(_rank_text(main), "senior mailroom · #%d of 8 %s" % [
+		league.seat, League.SEAT_UP % 2])
+	league.moved = -3
+	main._update_rank_label()
+	assert_string_ends_with(_rank_text(main), League.SEAT_DOWN % 3)
+
+
+## The longest title wraps under itself (#19): on one line it measured 418 px
+## in a 384 px label and ran under the summary.
+func test_the_longest_standing_stays_clear_of_the_summary() -> void:
+	var main := _fresh_main()
+	var label: Label = main.get_node("%RankLabel")
+	var league: League = main.state.league
+	league.title_words = League.TITLE_WORDS.size()
+	for role in League.ROLES.size():
+		league.role = role
+		league.moved = -(league.seats() - 1)
+		league.seat = league.seats()
+		main._update_rank_label()
+		await wait_process_frames(1)
+		var font := label.get_theme_font(&"font")
+		var font_size := label.get_theme_font_size(&"font_size")
+		var drawn := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT,
+				label.size.x, font_size)
+		assert_lte(label.global_position.x + drawn.x,
+				(main.get_node("%Summary") as Control).global_position.x, label.text)
+		assert_eq(label.get_visible_line_count(), label.get_line_count(), "every line shows")
+		assert_lte(label.get_line_count(), 2, label.text)
+
+
+func test_a_season_won_announces_at_the_office_before_the_summary() -> void:
+	# QA ruling (issue #10 / finding 1): rank news is a same-day office stamp,
+	# holding the day back until it is read.
+	var main := _fresh_main()
+	_seat_coworkers(main, 0.1)
+	main.state.reputation = 0.9
+	_reseed(main)
+	_reading(main)
+	_walk(main, {}, "work_pm")
+	assert_eq(main.schedule.current(), "work_pm", "the office stamp holds advance() back")
+	assert_eq(_stamp(main).text, main.EVENT_COPY["promoted"] % "junior",
+			"the stamp shows the promoted copy")
+	assert_true(_nothing_hosted(main), "a stamp gag hosts no scene")
+	assert_false((main.get_node("%Summary") as DaySummary).visible,
+			"the summary must not appear while the office stamp is still up")
+	_release_gag(main)
+	assert_eq(main.schedule.current(), "drive_home", "read, the day moves on")
+	assert_eq(main.state.rank, 1, "the promotion actually landed")
+	assert_string_starts_with(_rank_text(main), "junior · #", "the HUD is in the new table")
+
+
+## Ride rulings 2026-10-15: the mailroom is the floor, and its bottom 2 earn
+## nothing ("Nothing (Recommended)"): no title, and no office talk tomorrow.
+func test_the_mailroom_floor_earns_nothing_with_no_talk_tomorrow() -> void:
+	var main := _fresh_main()
+	_seat_coworkers(main, 0.9)
+	main.state.reputation = 0.1
+	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
+	assert_eq(main.state.league.last_close.seat, 8, "precondition: the last seat")
+	assert_eq(main.state.league.last_close.events, [])
+	assert_eq(main._league_news(main.state.league.last_close), "", "no office stamp")
+	assert_eq(main.state.league.title_words, 0, "still plain")
+	assert_eq(main.state.rank, 0, "never fired")
+	var host: Control = main.get_node("%MinigameHost")
+	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
+		_current_minigame(host).finished.emit(_result_for(slot, {}))
+		_finish_cooking_beat_if_pending(main, host)
+	main._on_next_day_pressed()
+	assert_false(DaySchedule.build(main.state, main.cfg).has("warning"),
+			"no talk on tomorrow's list")
+
+
+## Ruling 2026-10-15: the morning of a season's last day warns a dog sitting
+## in the relegation zone.
+func test_the_last_days_morning_warns_a_dog_in_the_relegation_zone() -> void:
+	var main := _fresh_main()
+	_join(main, 1)
+	_seat_coworkers(main, 0.9)
+	main.state.reputation = 0.1
+	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
+	assert_false(main.state.league.last_close.season_end, "day 1 of 2 settles nothing")
+	assert_true(main.state.warning)
+	assert_true(DaySchedule.build(main.state, main.cfg).has("warning"))
+
+
+## Ruling 2026-10-15, reversing "sick days never touch the ladder": a sick day
+## is a league day. The dog posts nothing while the coworkers post theirs.
+func test_a_sick_day_is_a_league_day_and_the_dog_falls_behind() -> void:
+	var main := _fresh_main()
+	for coworker in main.state.league.coworkers:
+		coworker.reputation = 0.5
+		coworker.skill = 0.9
+	main.cfg.league_day_drift = 0.0
+	main.state.reputation = 0.6
+	main.state.energy = 5.0
+	_reseed(main)
+	assert_eq(main.schedule.current(), "sick")
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
+	var close: Dictionary = main.state.league.last_close
+	assert_eq(close.run_day, 1, "the sick day closed a league day")
+	assert_eq(close.seat, 8, "the coworkers' day passed the dog in bed")
+	assert_eq(close.events, [], "the mailroom floor earns nothing")
+	assert_eq(main.state.reputation, 0.6, "the dog posted nothing")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "and the day still closes")
+
+
+func test_the_summary_shows_the_whole_table_with_its_zones() -> void:
+	var main := _fresh_main()
+	_walk(main)
+	assert_eq(_summary_label(main, "League"), "MAILROOM")
+	assert_eq(_summary_label(main, "Season"), DaySummary.FINAL, "a one-day season ends nightly")
+	var text := _summary_text(main).split("\n")
+	assert_true(text.has(DaySummary.PROMOTION))
+	assert_false(text.has(DaySummary.RELEGATION), "the mailroom is the floor")
+	for row in main.state.league.last_close.rows:
+		assert_true(text.has(row.name), "%s, of the season played, is listed" % row.name)
+
+
+## A lab day started past the office closes no league day, and yesterday's
+## table is not today's.
+func test_the_summary_never_shows_an_older_days_table() -> void:
+	var main := _fresh_main()
+	_walk(main)
+	main._on_next_day_pressed()
+	main._show_summary()
+	assert_eq(main.state.league.last_close.run_day, 1, "precondition: the last close is old")
+	assert_false((main.get_node("%Summary").get_node("%Table") as Control).visible)
+
+
+## Every season end, and both warning talks, read as an email (#19 plan:
+## "per my last email" stamp copy).
+func test_the_league_news_reads_per_my_last_email() -> void:
+	var main := _fresh_main()
+	for event in ["promoted", "relegated", "title_inflation", "title_stripped"]:
+		assert_string_starts_with(main.EVENT_COPY[event], "per my last email", event)
+	assert_string_starts_with(main.REVIEW_COPY, "per my last email")
+
+
+## Ride ruling 2026-10-15: no PIP is left anywhere in the copy.
+func test_no_pip_copy_is_left() -> void:
+	var main := _fresh_main()
+	assert_false(main.EVENT_COPY.has("pip"))
+	assert_false("PIP_COPY" in main)
+
+
+func test_the_news_names_the_role_or_the_title_the_close_left() -> void:
+	var main := _fresh_main()
+	main.state.rank = 1
+	assert_eq(main._league_news({"events": ["promoted"]}), main.EVENT_COPY["promoted"] % "junior")
+	main.state.rank = 0
+	assert_eq(main._league_news({"events": ["relegated"]}), main.EVENT_COPY["relegated"] % "mailroom")
+	main.state.league.title_words = 2
+	assert_eq(main._league_news({"events": ["title_inflation"]}),
+			main.EVENT_COPY["title_inflation"] % "lead senior mailroom")
+	main.state.league.title_words = 1
+	assert_eq(main._league_news({"events": ["title_stripped"]}),
+			main.EVENT_COPY["title_stripped"] % "senior mailroom")
+	assert_eq(main._league_news({"events": []}), "", "a day that settled nothing is no news")
+
+
+func test_reaching_the_top_role_adds_the_senior_tease() -> void:
+	var main := _fresh_main()
+	main.state.rank = League.ROLES.size() - 1
+	assert_eq(main._league_news({"events": ["promoted"]}),
+			"%s\n%s" % [main.EVENT_COPY["promoted"] % "associate", main.SENIOR_TEASE])
+
+
+## A sick day's season end is news too, read in bed before the summary, and
+## never repeated in it.
+func test_a_sick_days_season_news_lands_before_the_summary() -> void:
+	var main := _reading(_fresh_main())
+	_seat_coworkers(main, 0.9)
+	for coworker in main.state.league.coworkers.slice(4):
+		coworker.skill = 0.1
+		coworker.reputation = 0.1
+	main.state.reputation = 0.5
+	main.state.energy = 5.0
+	_reseed(main)
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
+	var news: String = main.EVENT_COPY["title_inflation"] % "senior mailroom"
+	assert_eq(_stamp(main).text, news)
+	assert_false((main.get_node("%Summary") as DaySummary).visible, "the news holds the summary back")
+	_release_gag(main)
+	assert_true((main.get_node("%Summary") as DaySummary).visible)
+	assert_false(_summary_text(main).contains(news))
+
+
+func test_the_ending_retires_the_dog_under_its_title() -> void:
+	var main := _fresh_main()
+	main.state.league.title_words = 1
+	main.state.wallet.savings = main.cfg.retirement_target
+	_reseed(main)
+	var host: Control = main.get_node("%MinigameHost")
+	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
+	_current_minigame(host).finished.emit(RETIRE)
+	assert_string_contains(_ending_text(main), "senior mailroom, retired.")
+
+
+## The coworkers come from the run's seed on a stream of their own, so a seed
+## reproduces the office and the slots' rolls are where they always were.
+func test_the_league_is_seeded_from_the_run_on_its_own_stream() -> void:
+	var mains: Array[Control] = []
+	for i in 2:
+		var main: Control = load("res://scenes/main.tscn").instantiate()
+		main.rng = RngSource.seeded(3)
+		add_child_autofree(main)
+		mains.append(main)
+	assert_eq(mains[0].state.league.coworkers, mains[1].state.league.coworkers)
+	var expected := RngSource.seeded(3)
+	expected.next_rng()  # the wake's, and nothing else
+	assert_eq(mains[0].rng._master.state, expected._master.state)
+
+
+func test_restarting_seats_the_fresh_dog_in_the_mailroom() -> void:
+	var main := _fresh_main()
+	main.state.wallet.savings = main.cfg.retirement_target
+	_reseed(main)
+	var host: Control = main.get_node("%MinigameHost")
+	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
+	_current_minigame(host).finished.emit(RETIRE)
+	main._on_restart_pressed()
+	assert_eq(main.state.league.coworkers.size(), 7)
+	assert_string_starts_with(_rank_text(main), "mailroom · #")
+
+
+## A junior season is two walked days and two closes: day 1 settles nothing
+## and day 2 settles the season. A second close on either day would show here,
+## as a settled day 1 or a promoted table already on its second day.
+func test_a_junior_season_closes_once_a_day_for_two_days() -> void:
+	var main := _fresh_main()
+	_join(main, 1)
+	_seat_coworkers(main, 0.5)
+	_walk(main)
+	var league: League = main.state.league
+	assert_eq(league.last_close.run_day, 1)
+	assert_false(league.last_close.season_end, "day 1 of 2 settles nothing")
+	assert_eq(league.day, 2, "one close: tomorrow is the season's day 2")
+	main._on_next_day_pressed()
+	_walk(main)
+	assert_eq(league.last_close.run_day, 2)
+	assert_eq(league.last_close.role, 1, "the close was the junior season's")
+	assert_true(league.last_close.season_end)
+	assert_eq(league.last_close.events, ["promoted"])
+	assert_eq(league.role, 2)
+	assert_eq(league.day, 1, "one close: the associate table is on its first day")
+
+
+## The sick beat closes the season's last day once, and the summary after it
+## closes nothing more.
+func test_a_sick_last_day_settles_the_season_once() -> void:
+	var main := _fresh_main()
+	_join(main, 1)
+	_seat_coworkers(main, 0.1)
+	var above: Array = main.state.league.coworkers.slice(0, 2)
+	for coworker in above:
+		coworker.skill = 0.99
+		coworker.reputation = 0.99
+	_walk(main)
+	assert_eq(main.state.league.day, 2, "precondition: the last day is next")
+	main._on_next_day_pressed()
+	main.state.energy = 5.0
+	_reseed(main)
+	assert_eq(main.schedule.current(), "sick")
+	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
+	var league: League = main.state.league
+	assert_true((main.get_node("%Summary") as DaySummary).visible)
+	assert_eq(league.last_close.run_day, 2)
+	assert_eq(league.last_close.seat, 3, "the dog stayed mid-table in bed")
+	assert_eq(league.last_close.events, ["title_inflation"])
+	assert_eq(league.title_words, 1, "one title, not two")
+	assert_eq(league.day, 1, "one close: the next season is on its first day")
+
+
+# --- title rungs (#19 step 7) ---------------------------------------------------
+
+
+## Evening ride ruling 2026-10-15: a title word is a promotion with a raise, so
+## the news announces it; "compensation is unchanged" is no longer true.
+func test_the_title_news_announces_the_raise_and_the_strip_takes_it_back() -> void:
+	var main := _fresh_main()
+	assert_false(main.EVENT_COPY["title_inflation"].contains("unchanged"))
+	assert_string_contains(main.EVENT_COPY["title_inflation"], "raise")
+	assert_string_contains(main.EVENT_COPY["title_stripped"], "raise")
+
+
+## The whole strip, through the day: senior mailroom's last seat stamps the
+## strip at the office, the HUD drops the word, the summary shows the table
+## the strip was played on, and the day pays the plain rung.
+func test_a_senior_mailroom_in_the_bottom_two_is_stripped_at_the_office() -> void:
+	var main := _reading(_fresh_main())
+	main.state.league.title_words = 1
+	_seat_coworkers(main, 0.9)
+	main.state.reputation = 0.1
+	_walk(main, {"work_am": BAD_WORK, "lunch": BAD_WORK, "work_pm": BAD_WORK}, "work_pm")
+	assert_eq(main.state.league.last_close.events, ["title_stripped"])
+	assert_eq(_stamp(main).text, main.EVENT_COPY["title_stripped"] % "mailroom")
+	assert_string_starts_with(_rank_text(main), "mailroom · #8 of 8", "the word is gone")
+	_release_gag(main)
+	var host: Control = main.get_node("%MinigameHost")
+	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
+		_current_minigame(host).finished.emit(_result_for(slot, {}))
+		_finish_cooking_beat_if_pending(main, host)
+	assert_eq(_summary_label(main, "League"), "SENIOR MAILROOM", "the rung the season was played on")
+	assert_string_contains(_summary_text(main), DaySummary.TITLE_LOSS)
+	assert_eq(_summary_label(main, "PayAmount"), "+%d" % main.cfg.salaries[0], "and its raise")

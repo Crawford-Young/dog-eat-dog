@@ -67,6 +67,15 @@ func _space() -> InputEventKey:
 	return event
 
 
+## A left-button press or release at `at`: how the player grabs and drops.
+func _left_mouse(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	return event
+
+
 func _type_char(node: Node, c: String) -> void:
 	var event := InputEventKey.new()
 	event.pressed = true
@@ -143,9 +152,9 @@ func test_dressing_in_time_is_not_a_miss() -> void:
 	var dog: Control = node.get_node("%DogZone")
 	for item_name in ["Shirt", "Pants", "Shoes", "Collar"]:
 		var item: Control = node.get_node("%Items").get_node(item_name)
-		node._held = item
+		node._unhandled_input(_left_mouse(item.get_global_rect().get_center(), true))
 		item.global_position = dog.global_position
-		node._try_wear()
+		node._unhandled_input(_left_mouse(dog.get_global_rect().get_center(), false))
 	assert_eq(_result(node), {"score": 1.0, "skipped": false, "failed": false})
 
 
@@ -162,7 +171,7 @@ func test_dressed_at_the_timeout_is_not_a_miss() -> void:
 
 func _breakfast_presses(node: Minigame, hits: Array[bool]) -> void:
 	for hit in hits:
-		node._beat.position = 0.5 if hit else 0.0
+		node.beat().position = 0.5 if hit else 0.0
 		node._unhandled_input(_space())
 
 
@@ -197,39 +206,18 @@ func _cook(params: Dictionary) -> Minigame:
 	return _host(COOKING, params, LONG)
 
 
-func test_the_spoil_limit_ends_the_pan_as_a_miss() -> void:
-	var node := _cook({"tolerance": 0.0, "text_speed": 300.0, "spoil_limit": 3})
-	node._commit("chop", 0.0)
-	node._commit("transfer", 0.0)
-	assert_true(node.is_running(), "two spoils still cook")
-	node._commit("stir", 0.0)
-	assert_false(node.is_running(), "the third spoil loses the pan at once")
-	await wait_seconds(WAIT)
-	assert_signal_emit_count(node, "finished", 1)
-	var result := _result(node)
-	assert_true(result.failed)
-	assert_eq(result.spoiled, 3, "the session result rides along")
-	assert_almost_eq(result.score, 0.25, 0.0001, "and so does its real score")
-
-
-func test_two_spoils_finish_the_pan_without_a_miss() -> void:
-	var node := _cook({"tolerance": 0.0, "text_speed": 300.0, "spoil_limit": 3})
-	node._commit("chop", 0.0)
-	node._commit("transfer", 0.0)
-	node._commit("stir", 1.0)
-	node._commit("pour", 1.0)
-	assert_signal_emit_count(node, "finished", 1)
-	assert_eq(_result(node), {"score": 0.5, "skipped": false, "failed": false, "spoiled": 2})
-
-
+## A press while the loss gag plays reaches nothing. Two presses at the
+## beat's left end miss the drop, which spoils it, and a limit of one loses the
+## pan there.
 func test_a_lost_pan_ignores_further_presses() -> void:
-	var node := _cook({"tolerance": 0.0, "text_speed": 300.0, "spoil_limit": 1, "window": 1.0})
-	node._commit("chop", 0.0)
-	var index: int = node._session.index
+	var node := _cook({"tolerance": 0.0, "text_speed": 300.0, "spoil_limit": 1})
 	node._unhandled_input(_space())
 	node._unhandled_input(_space())
-	node._unhandled_input(_space())
-	assert_eq(node._session.index, index, "input is dead during the gag")
+	assert_false(node.is_running(), "precondition: the spoil lost the pan")
+	var step: Dictionary = node.session().step()
+	for i in 3:
+		node._unhandled_input(_space())
+	assert_eq(node.session().step(), step, "input is dead during the gag")
 
 
 func test_cooking_runs_while_it_cooks() -> void:
@@ -250,7 +238,7 @@ func _triage(fail_score: float, right: int, wrong: int) -> Minigame:
 	})
 	var session: TriageSession = node.session()
 	for i in right + wrong:
-		if session.inbox_size() == 0:
+		if session.icons().size() == 0:
 			session.tick(session.gap())
 		var work := TriageSession.is_work(session.front_icon())
 		var event := InputEventKey.new()
@@ -265,7 +253,7 @@ func test_a_triage_under_the_fail_score_is_an_avalanche_miss_that_keeps_its_scor
 	await wait_seconds(WAIT + 0.2)
 	assert_signal_emit_count(node, "finished", 1)
 	assert_true(_result(node).failed)
-	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the work EMA reads the real score")
+	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the reputation feed reads the real score")
 	assert_true(_gag_shown(node), "the inbox-avalanche gag pops")
 
 
@@ -306,7 +294,7 @@ func test_a_burst_under_the_fail_score_is_a_rejected_miss_that_keeps_its_score()
 	await wait_seconds(WAIT + 0.2)
 	assert_signal_emit_count(node, "finished", 1)
 	assert_true(_result(node).failed)
-	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the work EMA reads the real score")
+	assert_almost_eq(_result(node).score, 0.25, 0.0001, "the reputation feed reads the real score")
 	assert_true(_gag_shown(node), "the REJECTED gag pops")
 
 

@@ -22,6 +22,9 @@ extends RefCounted
 ## inverted (asserted for a fast and a slow actor). The read delay is the dog's
 ## eyes, not the inbox, so play speed does not shorten it.
 
+## What the dog does with the email on top.
+enum Action { REPLY, TRASH }
+
 ## Icons 0..WORK_ICONS-1 are work (reply); the rest are junk (trash).
 const ICON_COUNT := 6
 const WORK_ICONS := 3
@@ -81,6 +84,11 @@ static func is_work(icon: int) -> bool:
 	return icon < WORK_ICONS
 
 
+## The action that files `icon` right: reply for work, trash for junk.
+static func right_action(icon: int) -> Action:
+	return Action.REPLY if is_work(icon) else Action.TRASH
+
+
 ## The top email's window, in seconds.
 func window() -> float:
 	return _window
@@ -94,10 +102,6 @@ func gap() -> float:
 ## The most emails the inbox holds, the top one included.
 func capacity() -> int:
 	return _capacity
-
-
-func inbox_size() -> int:
-	return _inbox.size()
 
 
 ## The waiting emails' icons, top first.
@@ -140,12 +144,12 @@ func focus_fraction() -> float:
 	return clampf(1.0 - _focus_left / _read_delay, 0.0, 1.0)
 
 
-## Files the top email as reply (`reply` true) or trash once it reads, and
-## says how that went; IGNORED with nothing legible on top.
-func sort(reply: bool) -> int:
+## Files the top email by `action` once it reads, and says how that went;
+## IGNORED with nothing legible on top.
+func sort(action: Action) -> int:
 	if not is_legible():
 		return IGNORED
-	var right := is_work(_inbox[0].icon) == reply
+	var right := action == right_action(_inbox[0].icon)
 	if right:
 		correct += 1
 	else:

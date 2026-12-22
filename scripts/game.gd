@@ -1,11 +1,14 @@
 extends Control
 
 ## Game flow: build the morning's schedule, host one minigame at a time, close
-## the day (pay, rank ladder), show a summary, loop. Energy is shown ONLY as the
-## dog's state text — never a number (spec rule). Money is fine to show: the
-## poster line, top-right, is the retirement counter and the run's score.
+## the league day and then the day (pay), show a summary, loop. Energy is shown
+## ONLY as the dog's state text — never a number (spec rule). Money is fine to
+## show: the poster line, top-right, is the retirement counter and the run's
+## score.
 ## Each game ends on a HIT/MISS/SKIP stamp that holds the next slot back, and
-## the day's verdicts line up as a strip under the day label (issue #17).
+## the day's verdicts line up as a strip under the day label (issue #17). The
+## office's news (the warning, rank news, a late arrival) is a silent stamp on
+## the same label, held for its reading time (#19).
 ##
 ## Wave 3a: this script is the ONLY spender of the morning DayClock — it turns
 ## real seconds into game-minutes in _process and charges the fixed skip costs
@@ -28,75 +31,38 @@ const SCENES := {
 	"freetime": preload("res://scenes/minigames/freetime.tscn"),
 	"sleep": preload("res://scenes/minigames/sleep.tscn"),
 	"retire_offer": preload("res://scenes/minigames/retire_offer.tscn"),
-	"warning": preload("res://scenes/minigames/warning.tscn"),
 	"sick": preload("res://scenes/minigames/sick.tscn"),
 }
 const DOG_STATES := ["a husk", "running on fumes", "kinda tired", "doing okay", "bright-eyed"]
-const SLOT_LABELS := {
-	"wake": "morning",
-	"brush": "bathroom",
-	"shower": "bathroom",
-	"clothes": "bedroom",
-	"breakfast": "kitchen",
-	"drive": "the commute",
-	"coffee": "coffee cart",
-	"work_am": "work, morning",
-	"lunch": "lunch",
-	"work_pm": "work, afternoon",
-	"drive_home": "the drive home",
-	"dinner": "dinner",
-	"cooking": "the kitchen",
-	"freetime": "free time",
-	"sleep": "bed",
-	"retire_offer": "morning",
-	"warning": "the office",
-	"sick": "in bed",
-}
-const WARNING_COPY := "the cat calls you in. \"you seem tired lately. we just want you at your best.\" the door clicks shut very softly."
+## The warning slot's talk (#19): the telegraph on the morning of a season's
+## last day, to a dog in its rung's drop zone, so it reads true for a strip as
+## for a relegation. The mailroom's one-day season has no such morning.
+const REVIEW_COPY := "per my last email: the review period closes today. you are currently in the bottom two. no pressure. circling back at five."
+## A season's end as the office's news: the role or the new title fills the %s.
 const EVENT_COPY := {
-	"promoted": "new desk. same dog, better title.",
-	"demoted": "they moved your things down a floor. gently.",
-	"warned": "the cat glanced at your screen today. twice.",
-	"warning_cleared": "the cat nods at you in the hallway. crisis averted.",
-	"sick_no_pay": "no pay today. the blanket understood.",
+	"promoted": "per my last email: please welcome our newest %s. your old desk has already been reassigned.",
+	"relegated": "per my last email: effective immediately, you will be supporting the %s team. from a lower floor.",
+	"title_inflation": "per my last email: your title is now %s. a modest raise has been approved. congratulations.",
+	"title_stripped": "per my last email: following a review, your title is now %s. the raise has been reversed. no further action is needed.",
 }
 const SENIOR_TEASE := "word is, senior roles go to dogs the office knows. maybe eat lunch with people more."
-## Telegraphed a night early so a sick morning is never a surprise.
-const WOBBLE_COPY := "the dog can barely lift its head. tomorrow might not happen."
 const LATE_COPY := "you slink in at %s. the cat checks the clock. says nothing. writes nothing down. probably."
-const STINK_COPY := "the stink kept its own desk chair today"
-## The slots the morning clock runs during — everything from waking up to
-## parking the car. Once the dog is at the office, time stops mattering.
-const MORNING_TIMED := ["wake", "brush", "shower", "clothes", "breakfast", "drive"]
-## The slots the evening clock runs during. Sleep is NOT one of them: the bed
-## minute is settled the moment freetime ends, so the beat is a readout. Nor
-## is the dinner card: the clock waits while the dog picks (ride ruling
-## 2026-10-14), so only the pan that cook hosts spends the evening.
-const EVENING_TIMED := ["drive_home", "cooking", "freetime"]
-## Chores that can be ducked out of. Skipping buys no time back — it costs a
-## flat penalty, so ducking out is a stat trade, never a clock trade.
-const SKIP_SLOTS := ["brush", "shower", "breakfast"]
 const ZONE_COLORS := {
 	"calm": Color(1.0, 1.0, 1.0),
 	"amber": Color(1.0, 0.8, 0.3),
 	"red": Color(1.0, 0.35, 0.3),
 }
-## The day-ramp max each ramped slot reads (Difficulty.*_params), so a probe
-## can state the ramp the game ran at; any other slot runs at 1.0.
-const RAMP_MAXES := {
-	"breakfast": "day_ramp_breakfast_max",
-	"work_am": "day_ramp_burst_max",
-	"work_pm": "day_ramp_triage_max",
-}
-## Untimed choice cards that are no game (#18). Each writes a choice-only probe
-## line, so a ride shows whether every option gets picked.
-const BREATHER_SLOTS := ["coffee", "dinner"]
 ## A skip is neither a win nor a loss, so it stamps muted (issue #17 ruling).
 const STAMP_COLORS := {
 	Verdict.HIT: Color(0.45, 0.9, 0.45),
 	Verdict.MISS: Color(1.0, 0.35, 0.3),
 	Verdict.SKIP: Color(0.8, 0.8, 0.8, 0.55),
 }
+## A verdict is one word at full size; the office's news is a sentence, so it
+## wraps smaller, in plain white.
+const VERDICT_FONT_SIZE := 96
+const NEWS_STAMP_FONT_SIZE := 32
+const NEWS_STAMP_COLOR := Color(1.0, 1.0, 1.0)
 
 var state := GameState.new()
 var schedule := DaySchedule.new()
@@ -104,6 +70,8 @@ var cfg: BalanceConfig = preload("res://resources/balance_default.tres")
 var clock: DayClock
 var _clock_running := false
 var _evening := false
+## Seconds left on the red that marks a free-time game's minutes landing.
+var _jump_red_left := 0.0
 ## Dev/lab-only fast-forward — the day is still built by DaySchedule.build in
 ## full (the schedule invariant holds); this only skips INTO it, never
 ## reshapes it. "" starts from the morning as normal.
@@ -127,6 +95,9 @@ var _verdicts: Array[String] = []
 ## What runs once the stamp's hold is over; invalid while nothing is held.
 var _after_stamp := Callable()
 var _stamp_left := 0.0
+## A click or SPACE lets the stamp go once _stamp_left is at or below this. A
+## verdict sets it below zero, so only its full hold ends it.
+var _stamp_skip_at := -1.0
 ## The play probes (#18 step 12): null means none are written. Built in _ready
 ## unless one is assigned first (tests point one at a temp path).
 var probes: ProbeLog
@@ -134,8 +105,7 @@ var probes: ProbeLog
 var _probe_start := {}
 
 @onready var _host: Control = %MinigameHost
-@onready var _summary: Panel = %Summary
-@onready var _summary_label: Label = %SummaryLabel
+@onready var _summary: DaySummary = %Summary
 @onready var _day_label: Label = %DayLabel
 @onready var _dog_label: Label = %DogLabel
 @onready var _rank_label: Label = %RankLabel
@@ -146,13 +116,20 @@ var _probe_start := {}
 @onready var _ending_label: Label = %EndingLabel
 @onready var _clock_label: Label = %ClockLabel
 @onready var _timer_bar: Range = %TimerBar
-@onready var _summary_typer := TypewriterLabel.new()
 @onready var _ending_typer := TypewriterLabel.new()
 
 
+## Read-only: is the evening clock the one running? The lab's day readout reads it.
+func is_evening() -> bool:
+	return _evening
+
+
+## Read-only: the bed minute freetime stamped, or the seeded default before it.
+func bed_minute() -> float:
+	return _bed_minute
+
+
 func _ready() -> void:
-	add_child(_summary_typer)
-	_summary_typer.bind(_summary_label)
 	add_child(_ending_typer)
 	_ending_typer.bind(_ending_label)
 	_summary.visible = false
@@ -163,6 +140,7 @@ func _ready() -> void:
 	_bed_minute = float(cfg.bed_mid_line_minutes)
 	if probes == null and ProbeLog.should_write(cfg.probes_enabled, DisplayServer.get_name()):
 		probes = ProbeLog.new(ProbeLog.new_run_id())
+	_seat_league()
 	schedule.set_slots(DaySchedule.build(state, cfg))
 	if start_from_slot != "":
 		while schedule.current() != start_from_slot and schedule.advance():
@@ -176,6 +154,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_timer_bar()
 	_clock_label.visible = _clock_running
+	_jump_red_left = maxf(_jump_red_left - delta, 0.0)
 	# The stamp is presentation, like the gag: no clock is spent while it
 	# holds, nor on the frame it lets the next slot in.
 	if _after_stamp.is_valid():
@@ -183,24 +162,33 @@ func _process(delta: float) -> void:
 		return
 	if not _clock_running:
 		return
-	# A lost game's gag is presentation; the loss cost is the penalty, so the
-	# clock holds still while it plays (user revision, issue #17).
-	if not _hosted_is_gagging():
+	if not _hosted_holds_clock():
 		clock.spend(delta * cfg.clock_scale)
+	_refresh_clock_label()
+
+
+## The clock label's time and colour. The colour is the clock's zone, or red
+## while a free-time game's minutes land.
+func _refresh_clock_label() -> void:
 	_clock_label.text = _evening_hud() if _evening else "%s · in by %s" % [
 		clock.clock_text(cfg.morning_start_minutes),
 		DayClock.format_minutes(cfg.work_start_minutes),
 	]
-	_clock_label.add_theme_color_override(
-		"font_color",
-		ZONE_COLORS[clock.zone(cfg.clock_amber_fraction, cfg.clock_red_fraction)],
-	)
+	var zone := "red" if _jump_red_left > 0.0 \
+			else clock.zone(cfg.clock_amber_fraction, cfg.clock_red_fraction)
+	_clock_label.add_theme_color_override("font_color", ZONE_COLORS[zone])
 
 
-## True while the hosted game is playing its loss gag.
-func _hosted_is_gagging() -> bool:
-	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
-			and _hosted.is_gagging()
+## True while the hosted game shows something the real-time clock waits out as
+## presentation: a lost game's gag (the loss cost is the penalty; user
+## revision, issue #17), or a free-time game's card (its minutes are charged
+## whole when the card ends, #19).
+func _hosted_holds_clock() -> bool:
+	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion():
+		return false
+	if _hosted.is_gagging():
+		return true
+	return _hosted is FreetimeMinigame and (_hosted as FreetimeMinigame).is_showing_game()
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.
@@ -212,12 +200,12 @@ func _update_timer_bar() -> void:
 
 
 ## The one place that decides what the timer bar reads: the hosted game's own
-## countdown, as a 1 -> 0 fraction, or -1 for no bar (nothing hosted, or no
-## countdown). The drives and free time have no countdown — the clock never
-## fails a minigame — so their bar is the DayClock's time left: to 8:00 for the
-## commute (so it starts part-drained), to home_by for the drive home, and to
-## the 23:30 mid line for free time, since the evening budget is derived as
-## exactly that span.
+## countdown, as a 1 -> 0 fraction, or -1 for no bar (nothing hosted, no
+## countdown, or a text beat, whose read is no deadline). The drives and free
+## time have no countdown — the clock never fails a minigame — so their bar is
+## the DayClock's time left: to 8:00 for the commute (so it starts
+## part-drained), to home_by for the drive home, and to the 23:30 mid line for
+## free time, since the evening budget is derived as exactly that span.
 func _timer_bar_fraction() -> float:
 	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion():
 		return -1.0
@@ -225,7 +213,7 @@ func _timer_bar_fraction() -> float:
 		return _left_fraction(clock.budget)
 	if _hosted_key == "drive_home":
 		return _left_fraction(cfg.home_budget())
-	if not _hosted.has_countdown():
+	if _hosted is TextBeat or not _hosted.has_countdown():
 		return -1.0
 	return _hosted.time_fraction()
 
@@ -267,28 +255,48 @@ func _enter_evening() -> void:
 
 func _start_slot() -> void:
 	var slot := schedule.current()
-	if slot in EVENING_TIMED:
+	if Slots.clock(slot) == "evening":
 		_enter_evening()
-	_clock_running = slot in MORNING_TIMED or slot in EVENING_TIMED
+	_clock_running = Slots.clock(slot) != ""
 	# Shown or hidden as the slot mounts, not on the next frame: a stamp that
 	# releases into an untimed slot would otherwise leave the clock up a frame.
 	_clock_label.visible = _clock_running
-	_day_label.text = "day %d — %s" % [state.day, SLOT_LABELS[slot]]
+	_day_label.text = "day %d — %s" % [state.day, Slots.label(slot)]
 	_dog_label.text = "dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)]
-	_rank_label.text = RankLadder.RANK_NAMES[state.rank]
+	_update_rank_label()
 	_update_score()
+	if slot == "warning":
+		# Every slot draws one RNG, used or not, so the stream never depends
+		# on which slots host a scene.
+		rng.next_rng()
+		_stamp_news(REVIEW_COPY)
+		return
 	var node := _mount(slot)
 	node.finished.connect(_on_finished.bind(slot, node), CONNECT_ONE_SHOT)
 	if slot == "freetime":
-		# String form: node is typed Minigame here, and game_played lives only
-		# on the freetime subclass, so a typed `node.game_played.connect(...)`
-		# would not resolve against the base class.
-		node.connect("game_played", _on_game_played)
+		(node as FreetimeMinigame).game_played.connect(_on_game_played)
 	_setup_hosted(node, slot)
 
 
 func _update_score() -> void:
 	_poster_label.text = "🦴 %d / %d to retire" % [state.wallet.savings, cfg.retirement_target]
+
+
+## Seats `state` in its role's league, on the run's own league stream, so the
+## coworkers follow the seed and move no slot's rolls.
+func _seat_league() -> void:
+	state.league.start(state.rank, state.reputation, cfg, rng.derived("league"))
+
+
+## "senior mailroom · #3 of 8 +2": the title, the seat as of the last close,
+## and the seats it moved there.
+func _update_rank_label() -> void:
+	var league := state.league
+	var standing := "%s · #%d of %d" % [
+		League.title(league.role, league.title_words), league.seat, league.seats(),
+	]
+	var move := League.move_text(league.moved)
+	_rank_label.text = standing if move == "" else "%s %s" % [standing, move]
 
 
 ## Instantiates `scene_key`'s scene into the host and makes it the hosted game.
@@ -319,9 +327,8 @@ func _setup_hosted(node: Minigame, slot: String) -> void:
 
 ## The day-ramp speed `slot` runs at `progress` through the day; 1.0 unramped.
 func _ramp(slot: String, progress: float) -> float:
-	if not RAMP_MAXES.has(slot):
-		return 1.0
-	return Difficulty.day_ramp(progress, cfg.get(RAMP_MAXES[slot]))
+	var ramp_max := Slots.ramp(slot)
+	return 1.0 if ramp_max == "" else Difficulty.day_ramp(progress, cfg.get(ramp_max))
 
 
 ## A playable slot's params plus what game.gd hands every one of them.
@@ -384,13 +391,11 @@ func _params_for(slot: String) -> Dictionary:
 			# read a ledger that already moved. Debt is stated ONCE, here,
 			# in clock-minutes — never as a persistent gauge.
 			var slept := float(cfg.morning_start_minutes) + 1440.0 - _bed_minute
-			return {
+			return cfg.read_params().merged({
 				"bedtime": state.bedtime,
 				"bed_clock": DayClock.format_minutes(int(_bed_minute)),
 				"ledger": state.ledger.ledger_text(slept, cfg),
-				"text_speed": cfg.typewriter_chars_per_sec,
-				"hold": cfg.sleep_hold_time,
-			}
+			})
 		"coffee":
 			var prices := cfg.shop_prices()
 			return {
@@ -401,29 +406,24 @@ func _params_for(slot: String) -> Dictionary:
 			}
 		"retire_offer":
 			return {"text_speed": cfg.typewriter_chars_per_sec}
-		"warning":
-			return {
-				"text": WARNING_COPY,
-				"text_speed": cfg.typewriter_chars_per_sec,
-				"hold": cfg.sleep_hold_time,
-			}
 		"sick":
-			return {
+			return cfg.read_params().merged({
 				"burrow_target": cfg.sick_burrow_target,
 				"burrow_time": cfg.sick_burrow_time,
-				"text_speed": cfg.typewriter_chars_per_sec,
-				"hold": cfg.sleep_hold_time,
-			}
+			})
 		_:
 			return {}
 
 
-## The minigame only reports that a game finished — game.gd is the single
-## spender of any DayClock (wave-3a invariant), same shape as skip_time_cost
-## charging the fixed penalty for a ducked chore. Each game costs the clock
-## freetime_game_minutes, so more games move the bed minute (issue #12).
+## The minigame only reports that a game finished, when its card ends —
+## game.gd is the single spender of any DayClock (wave-3a invariant), same
+## shape as skip_time_cost charging the fixed penalty for a ducked chore. Each
+## game costs the clock freetime_game_minutes in one jump, so more games move
+## the bed minute (issue #12), and the label shows the jump red (#19).
 func _on_game_played() -> void:
 	clock.spend(cfg.freetime_game_minutes)
+	_jump_red_left = cfg.freetime_jump_red_seconds
+	_refresh_clock_label()
 
 
 func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
@@ -431,12 +431,14 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	if slot == "retire_offer" and result.get("choice") == "retire":
 		_show_ending()
 		return
-	if slot in SKIP_SLOTS and result.get("skipped", false):
+	if Slots.is_a(slot, Slots.SKIPPABLE) and result.get("skipped", false):
 		clock.spend(cfg.skip_time_cost)
 	if slot == "drive":
 		# The commute is the morning's till: whatever the clock overran by is
 		# stamped on the result here, and StatEffects charges it below.
 		result["overrun"] = clock.overrun()
+		# And whatever it had to spare, for the in-before-the-boss bump (#19).
+		result["slack"] = clock.remaining()
 		# Late is the drive's MISS (issue #17). Stamped, never charged again:
 		# StatEffects leaves drive out of the loss cost, the debit is the bill.
 		if clock.overrun() > 0.0:
@@ -465,10 +467,8 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 		return
 	_verdicts.append(verdict)
 	_strip_label.text = Verdict.strip(_verdicts)
-	_stamp_label.text = verdict
-	_stamp_label.add_theme_color_override("font_color", STAMP_COLORS[verdict])
-	_stamp_label.visible = true
-	_hold_stamp(_continue_day.bind(slot, result))
+	_show_stamp(verdict, STAMP_COLORS[verdict], VERDICT_FONT_SIZE)
+	_hold_stamp(_continue_day.bind(slot, result), cfg.stamp_hold_seconds)
 
 
 ## One probe line for a finished game, from its result as stamped and the
@@ -477,7 +477,7 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 	if probes == null or not cfg.probes_enabled:
 		return
-	if slot in BREATHER_SLOTS:
+	if Slots.is_a(slot, Slots.BREATHER):
 		# StatEffects has not run yet, so these are the savings the dog chose with.
 		probes.record({
 			"day": state.day,
@@ -487,7 +487,7 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 			"savings": state.wallet.savings,
 		})
 		return
-	if slot not in Verdict.COUNTED_SLOTS:
+	if not Slots.is_a(slot, Slots.COUNTED):
 		return
 	var entry := _probe_start.duplicate()
 	var mounted: int = entry["mounted_msec"]
@@ -508,19 +508,46 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 ## The minute of day the slot's clock reads now, or null for a slot no clock
 ## runs during (the office).
 func _clock_minute(slot: String) -> Variant:
-	if slot in MORNING_TIMED:
-		return cfg.morning_start_minutes + clock.elapsed
-	if slot in EVENING_TIMED:
-		return cfg.evening_start_minutes + clock.elapsed
+	match Slots.clock(slot):
+		"morning":
+			return cfg.morning_start_minutes + clock.elapsed
+		"evening":
+			return cfg.evening_start_minutes + clock.elapsed
 	return null
 
 
+## Puts `text` up mid-screen on %StampLabel, a verdict or the office's news.
+func _show_stamp(text: String, color: Color, font_size: int) -> void:
+	_stamp_label.text = text
+	_stamp_label.add_theme_color_override("font_color", color)
+	_stamp_label.add_theme_font_size_override("font_size", font_size)
+	_stamp_label.visible = true
+
+
+## The office's news as a silent stamp (#19's "stamp gag"): no scene, the
+## copy whole at once, held for its reading time, then the day walks on. A
+## click or SPACE lets it go early once read_grace_seconds have passed.
+func _stamp_news(text: String) -> void:
+	_show_stamp(text, NEWS_STAMP_COLOR, NEWS_STAMP_FONT_SIZE)
+	var seconds := TextBeat.read_seconds(text, cfg.read_base_seconds, cfg.read_seconds_per_word)
+	_hold_stamp(_advance, seconds, seconds - cfg.read_grace_seconds)
+
+
 ## The one place the stamp holds the day: `next` (whatever the finished game
-## leads to, in or out of band) runs once stamp_hold_seconds of frames pass.
-func _hold_stamp(next: Callable) -> void:
+## leads to, in or out of band) runs once `seconds` of frames pass, or on a
+## click or SPACE once _stamp_left is down to `skip_at` (never, by default).
+func _hold_stamp(next: Callable, seconds: float, skip_at := -1.0) -> void:
 	_after_stamp = next
-	_stamp_left = cfg.stamp_hold_seconds
+	_stamp_left = seconds
+	_stamp_skip_at = skip_at
 	if _stamp_left <= 0.0:
+		_release_stamp()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _after_stamp.is_valid() and _stamp_left <= _stamp_skip_at \
+			and TextBeat.is_move_on(event):
+		get_viewport().set_input_as_handled()
 		_release_stamp()
 
 
@@ -537,136 +564,91 @@ func _release_stamp() -> void:
 	next.call()
 
 
-## Where a finished slot leads: the late beat, the pan, rank news, the next
-## slot or the summary. Effects are already applied; this only routes.
+## Where a finished slot leads: the late stamp, rank news, the next slot (the
+## pan, when dinner is cooked) or the summary. Effects are already applied;
+## this only routes.
 func _continue_day(slot: String, result: Dictionary) -> void:
 	if slot == "drive" and clock.overrun() > 0.0:
-		_show_late_beat()
+		_show_late_stamp()
 		return
 	if slot == "dinner" and result.get("choice") == "cook":
-		_show_cooking()
-		return
-	if slot == "work_pm":
+		schedule.insert_next("cooking")
+	if Slots.is_a(slot, Slots.LEAGUE_CLOSE):
 		# QA ruling (issue #10 / finding 1): rank news lands right after
 		# afternoon work, same day, at the office — not as morning-in-bed news
-		# in the close-of-day summary.
-		var rank_events := RankLadder.evaluate(state, cfg)
-		if not rank_events.is_empty():
-			_show_rank_news(rank_events)
+		# in the close-of-day summary. A sick day's lands after its beat.
+		var news := _league_news(state.league.close_day(state, cfg))
+		_update_rank_label()
+		if news != "":
+			_show_rank_news(news, slot)
 			return
+	_advance()
+
+
+## The next slot, or the summary once the day's slots are done.
+func _advance() -> void:
 	if schedule.advance():
 		_start_slot()
 	else:
 		_show_summary()
 
 
-## Hosted OUTSIDE the normal slot schedule — schedule.advance() is never
-## called for it, so schedule.current() stays "work_pm" while it's up. Its own
-## finished signal resumes the normal advance()/_show_summary flow. One beat
-## even with multiple events: every matching EVENT_COPY line is joined.
-func _show_rank_news(rank_events: Array[String]) -> void:
-	_day_label.text = "day %d — the office" % state.day
-	var lines: Array[String] = []
-	for event in rank_events:
-		if EVENT_COPY.has(event):
-			lines.append(EVENT_COPY[event])
-	if rank_events.has("promoted") and state.rank == RankLadder.MAX_RANK:
-		lines.append(SENIOR_TEASE)
-	var node := _mount("warning")
-	node.finished.connect(_on_out_of_band_beat_finished.bind(node), CONNECT_ONE_SHOT)
-	node.setup({
-		"text": "\n".join(lines),
-		"text_speed": cfg.typewriter_chars_per_sec,
-		"hold": cfg.sleep_hold_time,
-	})
+## A news stamp OUTSIDE the normal slot schedule: schedule.advance() runs only
+## once it lets go, so schedule.current() stays `slot` while it's up. After
+## work it lands at the office; after a sick beat, in bed.
+func _show_rank_news(news: String, slot: String) -> void:
+	if slot == "work_pm":
+		_day_label.text = "day %d — the office" % state.day
+	_stamp_news(news)
 
 
-## Shared tail for every out-of-band beat (rank news, late arrival): the beat
-## sat outside the schedule, so finishing it just resumes the day where the
-## slot walk left off.
-func _on_out_of_band_beat_finished(_result: Dictionary, node: Node) -> void:
-	node.queue_free()
-	if schedule.advance():
-		_start_slot()
-	else:
-		_show_summary()
-
-
-## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
-## schedule.current() stays "dinner" while the pan is up. Unlike a beat it
-## finishes through the slot tail, _on_finished, because the pan has effects
-## to bank and a verdict to stamp. The clock, held still at the dinner card,
-## runs again here, which IS the point — cooking is what takeout buys you out
-## of.
-func _show_cooking() -> void:
-	_enter_evening()
-	_clock_running = true
-	_clock_label.visible = true
-	_day_label.text = "day %d — %s" % [state.day, SLOT_LABELS["cooking"]]
-	var node := _mount("cooking")
-	node.finished.connect(_on_finished.bind("cooking", node), CONNECT_ONE_SHOT)
-	_setup_hosted(node, "cooking")
+## A league close's season end as the office's news, "" when it settled
+## nothing. The close has already moved the dog, so state names the new role.
+func _league_news(close: Dictionary) -> String:
+	if close.events.is_empty():
+		return ""
+	var event: String = close.events[0]
+	if event in ["title_inflation", "title_stripped"]:
+		return EVENT_COPY[event] % League.title(state.rank, state.league.title_words)
+	var moved_to: String = EVENT_COPY[event] % League.role_name(state.rank)
+	if event == "promoted" and state.rank == League.ROLES.size() - 1:
+		return "%s\n%s" % [moved_to, SENIOR_TEASE]
+	return moved_to
 
 
 ## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
 ## schedule.current() stays "drive" while it's up. The clock stops first — the
 ## overrun is already banked into the drive result, so letting the HUD keep
 ## ticking behind this copy would be a lie.
-func _show_late_beat() -> void:
+func _show_late_stamp() -> void:
 	_clock_running = false
 	_day_label.text = "day %d — the office" % state.day
-	var node := _mount("warning")
-	node.finished.connect(_on_out_of_band_beat_finished.bind(node), CONNECT_ONE_SHOT)
-	node.setup({
-		"text": LATE_COPY % clock.clock_text(cfg.morning_start_minutes),
-		"text_speed": cfg.typewriter_chars_per_sec,
-		"hold": cfg.sleep_hold_time,
-	})
+	_stamp_news(LATE_COPY % clock.clock_text(cfg.morning_start_minutes))
 
 
 ## Closes the day exactly once — close_day pays the salary and drains living
-## costs, so it must never be called twice for one day. Rank news (promotion/
-## demotion/warning) is not handled here — it's a same-day office beat fired
-## right after work_pm (_show_rank_news), before this gets called.
+## costs, so it must never be called twice for one day. Rank news (a season's
+## end) is not handled here — it's a same-day stamp fired when the league day
+## closes (_show_rank_news), before this gets called. The summary shows the
+## table that close left, never its news, and none on a day that closed none.
 func _show_summary() -> void:
 	_clock_running = false
 	var report := StatEffects.close_day(state, cfg)
 	_update_score()
-	var events: Array = report.events
-	var lines: Array[String] = ["day %d done" % state.day]
-	if events.has("sick_no_pay"):
-		lines.append(EVENT_COPY["sick_no_pay"])
-	else:
-		lines.append("paid %d bone-bucks" % report.pay)
-	lines.append("rent and kibble took %d" % report.cost)
-	lines.append("work felt: %s" % _performance_word())
-	lines.append("dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)])
-	if not state.showered_today and not state.sick_today:
-		lines.append(STINK_COPY)
-	if Difficulty.is_sick_morning(_tomorrow_energy(), cfg):
-		lines.append(WOBBLE_COPY)
+	var close := state.league.last_close
+	_summary.setup({
+		"day": state.day,
+		"pay": report.pay,
+		"cost": report.cost,
+		"sick": report.events.has("sick_no_pay"),
+		"close": close if close.get("run_day") == state.day else {},
+		"dog_state": DOG_STATES[Difficulty.clarity_tier(state.energy)],
+		"stink": not state.showered_today and not state.sick_today,
+		# Telegraphed a night early, so a sick morning is never a surprise.
+		"wobble": Difficulty.is_sick_morning(state.waking_energy(cfg), cfg),
+		"text_speed": cfg.typewriter_chars_per_sec,
+	})
 	_summary.visible = true
-	_summary_typer.play("\n".join(lines), cfg.typewriter_chars_per_sec)
-
-
-## READ-ONLY projection of tomorrow's waking energy, so the summary can warn
-## about a sick morning the night before. Mirrors GameState.start_next_day's
-## formula exactly — any drift between the two is a bug.
-func _tomorrow_energy() -> float:
-	if state.sick_today:
-		# The ceiling catches a sick recovery too — start_next_day clamps at its
-		# tail, past both branches, so an absolute reset is still capped by the
-		# week's debt (wave-3b). Mirroring only the OTHER clamp would leave the
-		# telegraph silent on exactly the morning a sick dog cannot get up.
-		return clampf(state.sick_recovery, 0.0, state.energy_ceiling)
-	var leftover: float = state.energy
-	var energy: float = cfg.energy_carry_weight * leftover \
-			+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[state.bedtime]
-	if not state.brushed_today:
-		energy -= cfg.skip_brush_penalty
-	if not state.showered_today:
-		energy -= cfg.skip_shower_penalty
-	return clampf(energy, 0.0, state.energy_ceiling)
 
 
 func _show_ending() -> void:
@@ -678,20 +660,10 @@ func _show_ending() -> void:
 	_ending_typer.play(
 		"the poster comes off the wall.\n%d days. %s, retired.\nthe old dog naps in the sun." % [
 			state.day,
-			RankLadder.RANK_NAMES[state.rank],
+			League.title(state.rank, state.league.title_words),
 		],
 		cfg.typewriter_chars_per_sec,
 	)
-
-
-func _performance_word() -> String:
-	if state.performance >= 0.75:
-		return "genuinely great"
-	if state.performance >= 0.5:
-		return "solid"
-	if state.performance >= 0.3:
-		return "shaky"
-	return "like a fog"
 
 
 func _on_next_day_pressed() -> void:
@@ -705,6 +677,7 @@ func _on_restart_pressed() -> void:
 	_ending_typer.skip()
 	_ending_label.text = ""
 	state = GameState.new()
+	_seat_league()
 	if probes != null:
 		probes.run_id = ProbeLog.new_run_id()
 	_ending.visible = false

@@ -290,12 +290,13 @@ func test_triage_reports_each_resolved_email_right_or_not_and_how_fast() -> void
 		{"window": 3.0, "gap": 10.0, "read_delay": 0.2, "capacity": 100}, rng
 	)
 	s.tick(1.0)
-	s.sort(TriageSession.is_work(s.front_icon()))
+	s.sort(TriageSession.right_action(s.front_icon()))
 	s.tick(9.0)
 	s.tick(3.0)
 	s.tick(7.0)
 	s.tick(0.5)
-	s.sort(not TriageSession.is_work(s.front_icon()))
+	var work := TriageSession.is_work(s.front_icon())
+	s.sort(TriageSession.Action.TRASH if work else TriageSession.Action.REPLY)
 	var emails: Array = s.probe_detail().emails
 	assert_eq(emails.size(), 3)
 	assert_eq(emails[0].correct, true)
@@ -304,6 +305,7 @@ func test_triage_reports_each_resolved_email_right_or_not_and_how_fast() -> void
 	assert_eq(emails[1].seconds, null, "expired on top")
 	assert_eq(emails[2].correct, false, "sorted the wrong way")
 	assert_almost_eq(emails[2].seconds, 0.5, 0.0001)
+	assert_eq(s.probe_detail().keys(), ["emails"], "reply-all is cut, so no count rides along")
 
 
 func test_triage_reports_a_buried_email_as_never_reaching_the_top() -> void:
@@ -321,7 +323,7 @@ func test_breakfast_reports_each_beats_offset_from_the_centre() -> void:
 	add_child_autofree(node)
 	node.setup({"window": 0.3, "speed": 1.6, "beats": 3, "time_limit": 100.0})
 	for at in [0.5, 0.6, 0.1]:
-		node._beat.position = at
+		node.beat().position = at
 		node._press()
 	var d := node.probe_detail()
 	assert_eq(d.offsets.size(), 3)

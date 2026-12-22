@@ -1,0 +1,94 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/microgames/microgame_scene.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.15, 0.16, 0.22, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.96, 0.93, 0.85, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="BarBack"]
+bg_color = Color(0.32, 0.33, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="BarFill"]
+bg_color = Color(1, 0.78, 0.25, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="Backing"]
+bg_color = Color(0.96, 0.93, 0.85, 1)
+
+[node name="Microgame" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Card" type="Panel" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.14
+anchor_top = 0.09
+anchor_right = 0.86
+anchor_bottom = 0.96
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="PromptLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.15
+anchor_top = 0.095
+anchor_right = 0.85
+anchor_bottom = 0.21
+mouse_filter = 2
+theme_override_font_sizes/font_size = 60
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HintLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.15
+anchor_top = 0.21
+anchor_right = 0.85
+anchor_bottom = 0.255
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.25, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Stage" type="Panel" parent="."]
+unique_name_in_owner = true
+clip_contents = true
+anchor_left = 0.155
+anchor_top = 0.27
+anchor_right = 0.845
+anchor_bottom = 0.89
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Backing")
+
+[node name="TimeBar" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.155
+anchor_top = 0.905
+anchor_right = 0.845
+anchor_bottom = 0.94
+mouse_filter = 2
+theme_override_styles/background = SubResource("BarBack")
+theme_override_styles/fill = SubResource("BarFill")
+max_value = 1.0
+step = 0.0
+value = 1.0
+show_percentage = false

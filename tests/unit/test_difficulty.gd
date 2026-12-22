@@ -138,7 +138,7 @@ func test_a_higher_rank_gets_a_shorter_email_window() -> void:
 
 func test_the_shipped_triage_tightens_with_rank() -> void:
 	var table := cfg.triage_email_windows
-	assert_eq(table.size(), RankLadder.RANK_NAMES.size(), "one window per rank")
+	assert_eq(table.size(), League.ROLES.size(), "one window per rank")
 	for i in range(1, table.size()):
 		assert_lt(table[i], table[i - 1])
 
@@ -177,6 +177,7 @@ func test_temptation_params_carry_the_loop_tunables() -> void:
 	assert_almost_eq(p.dwell_time, cfg.temptation_dwell_time, 0.001)
 	assert_almost_eq(p.pull_growth, cfg.temptation_pull_growth, 0.001)
 	assert_almost_eq(p.pull_ceiling, cfg.temptation_pull_ceiling, 0.001)
+	assert_almost_eq(p.card_seconds, cfg.freetime_card_seconds, 0.001)
 
 
 func test_temptation_ceiling_clears_the_worst_starting_pull() -> void:
@@ -230,7 +231,7 @@ func test_a_higher_rank_gets_a_shorter_word_window() -> void:
 
 func test_the_shipped_burst_tightens_with_rank() -> void:
 	var table := cfg.burst_word_windows
-	assert_eq(table.size(), RankLadder.RANK_NAMES.size(), "one allowance per rank")
+	assert_eq(table.size(), League.ROLES.size(), "one allowance per rank")
 	for i in range(1, table.size()):
 		assert_lt(table[i], table[i - 1])
 
@@ -331,14 +332,22 @@ func test_wake_and_brush_params_have_no_par_time() -> void:
 ## Issue #17: each timed game's time_limit lerps base -> max on the same
 ## deficit as its difficulty. Base is the sharp bot's limit (the p90 of the #11
 ## baseline, retuned toward ~10% sharp misses in #18 step 10 for brush, shower
-## and breakfast), max the sharp p90 measured at full deficit.
-func test_the_time_limit_bases_are_the_sharp_bot_limits() -> void:
+## and breakfast), max the sharp p90 measured at full deficit. The pan is the
+## exception: its limit is the sloppy bot's p90 (#19 step 5).
+func test_the_time_limit_bases_are_the_measured_bot_limits() -> void:
 	assert_almost_eq(cfg.wake_time_limit_base, 3.7, 0.0001)
 	assert_almost_eq(cfg.brush_time_limit_base, 2.0, 0.0001)
 	assert_almost_eq(cfg.shower_time_limit_base, 3.65, 0.0001)
 	assert_almost_eq(cfg.clothes_time_limit_base, 4.2, 0.0001)
 	assert_almost_eq(cfg.breakfast_time_limit_base, 2.9, 0.0001)
-	assert_almost_eq(cfg.cook_time_limit_base, 6.4, 0.0001)
+	assert_almost_eq(cfg.cook_time_limit_base, 10.1, 0.0001)
+
+
+## The pan's accept width, tuned by the bot (#19 step 5): a sharp cook's median
+## spoils a step and still beats takeout; a sloppy cook's does not.
+func test_the_cook_window_is_the_bot_tuned_one() -> void:
+	assert_almost_eq(cfg.cook_window_base, 0.09, 0.0001)
+	assert_almost_eq(cfg.cook_window_min, 0.045, 0.0001)
 
 
 func test_the_time_limit_maxes_are_the_full_deficit_p90() -> void:

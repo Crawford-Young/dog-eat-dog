@@ -76,8 +76,8 @@ func _ready() -> void:
 	for preset in DEBT_PRESETS:
 		_debt_option.add_item(preset.capitalize())
 	_debt_option.selected = 0
-	for rank_name in RankLadder.RANK_NAMES:
-		_rank_option.add_item(rank_name.capitalize())
+	for role in League.ROLES:
+		_rank_option.add_item(String(role.name).capitalize())
 	_rank_option.selected = 0
 	_add_progress_row()
 	_result_panel.visible = false
@@ -133,6 +133,11 @@ func _launch_day(preset: String) -> void:
 	node.cfg = _preset_cfg(preset)
 	node.start_from_slot = _preset_start_slot(preset)
 	_host.add_child(node)
+	if preset in ["season_end", "on_warning"]:
+		# The day seats its league in _ready, on day 1 of a season, so the
+		# season's last day can only be set once it is hosted. Nothing reads
+		# the season's day before work PM's close.
+		node.state.league.day = node.state.league.season_days()
 
 
 ## T11 round-1 instrument: a live readout of the evening clock while a day
@@ -155,7 +160,7 @@ func _update_day_readout() -> void:
 	_day_readout.visible = true
 	var clock: DayClock = child.clock
 	var text: String
-	if not child._evening:
+	if not child.is_evening():
 		text = "morning · %.0f elapsed" % clock.elapsed
 	else:
 		text = "evening · %.0f elapsed · %s · bed-if-now %s" % [
@@ -163,12 +168,12 @@ func _update_day_readout() -> void:
 			clock.band_name(),
 			DayClock.format_minutes(cfg.evening_start_minutes + int(clock.elapsed)),
 		]
-	if child._bed_minute > 0.0:
+	if child.bed_minute() > 0.0:
 		# Freetime already ended and stamped the real bed minute — freeze the
 		# measurement on screen through the sleep beat rather than let
 		# "bed-if-now" keep drifting on a clock nothing spends anymore.
 		text += " · FINAL bed %s (elapsed %.0f)" % [
-			DayClock.format_minutes(int(child._bed_minute)), clock.elapsed,
+			DayClock.format_minutes(int(child.bed_minute())), clock.elapsed,
 		]
 	_day_readout.text = text
 
@@ -188,10 +193,13 @@ func _preset_state(preset: String) -> GameState:
 			# single paid day still crosses it -> retire_offer appears at the
 			# next morning's build.
 			state.wallet.savings = cfg.retirement_target \
-					- (cfg.salaries[state.rank] - cfg.daily_living_cost)
+					- (League.pay(state.rank, state.league.title_words, cfg) - cfg.daily_living_cost)
 		"on_warning":
+			# The review telegraph, the one warning left (the mailroom is the
+			# floor): a junior in the bottom two on the season's last day.
+			state.rank = 1
 			state.warning = true
-			state.performance = 0.2
+			state.reputation = 0.2
 		"wreck_morning":
 			# Below sick_energy_threshold -> DaySchedule.build returns ["sick"].
 			state.energy = 8.0
@@ -209,6 +217,12 @@ func _preset_state(preset: String) -> GameState:
 			# An ordinary after-work energy — the point of this preset is
 			# measuring an ORDINARY evening, not an engineered one.
 			state.energy = 55.0
+		"season_end":
+			# The office-talk ride (#19 step 3b): a junior level with its
+			# table's skill, so the day's lunch talk and triage decide the
+			# season — promoted, a title or relegated.
+			state.rank = 1
+			state.reputation = cfg.league_skill_base[state.rank]
 	return state
 
 
@@ -286,13 +300,11 @@ func _params_for_debt(activity: String, debt_minutes: float) -> Dictionary:
 		else cfg.bed_mid_line_minutes + 30
 	)
 	var slept := float(cfg.morning_start_minutes) + 1440.0 - float(bed_minute)
-	return {
+	return cfg.read_params().merged({
 		"bedtime": band,
 		"bed_clock": DayClock.format_minutes(bed_minute),
 		"ledger": ledger.ledger_text(slept, cfg),
-		"text_speed": cfg.typewriter_chars_per_sec,
-		"hold": cfg.sleep_hold_time,
-	}
+	})
 
 
 func _selected_debt() -> float:

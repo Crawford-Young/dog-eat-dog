@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/minigames/cooking_minigame.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/minigames/pan_cues.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/minigames/plate_cues.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/minigames/step_marks.gd" id="4"]
 
 [node name="Cooking" type="Control"]
 anchor_right = 1.0
@@ -17,132 +20,6 @@ anchor_bottom = 0.28
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="Progress" type="ProgressBar" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.3
-anchor_top = 0.3
-anchor_right = 0.7
-anchor_bottom = 0.34
-mouse_filter = 2
-max_value = 1.0
-show_percentage = false
-
-[node name="GestureBar" type="ProgressBar" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.3
-anchor_top = 0.36
-anchor_right = 0.7
-anchor_bottom = 0.4
-mouse_filter = 2
-max_value = 1.0
-show_percentage = false
-
-[node name="Knife" type="ColorRect" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.5
-anchor_top = 0.36
-offset_left = -8.0
-offset_right = 8.0
-offset_bottom = 40.0
-mouse_filter = 2
-color = Color(0.7, 0.7, 0.75, 1)
-visible = false
-
-[node name="Board" type="ColorRect" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.25
-anchor_top = 0.46
-anchor_right = 0.75
-anchor_bottom = 0.54
-mouse_filter = 2
-color = Color(0.5, 0.35, 0.2, 1)
-
-[node name="BoardBit0" type="ColorRect" parent="Board"]
-anchor_left = 0.1
-anchor_top = 0.3
-anchor_right = 0.3
-anchor_bottom = 0.7
-mouse_filter = 2
-color = Color(0.9, 0.45, 0.1, 1)
-
-[node name="BoardBit1" type="ColorRect" parent="Board"]
-anchor_left = 0.4
-anchor_top = 0.3
-anchor_right = 0.6
-anchor_bottom = 0.7
-mouse_filter = 2
-color = Color(0.9, 0.45, 0.1, 1)
-
-[node name="BoardBit2" type="ColorRect" parent="Board"]
-anchor_left = 0.7
-anchor_top = 0.3
-anchor_right = 0.9
-anchor_bottom = 0.7
-mouse_filter = 2
-color = Color(0.9, 0.45, 0.1, 1)
-
-[node name="Carrots" type="Control" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.25
-anchor_top = 0.46
-anchor_right = 0.75
-anchor_bottom = 0.54
-mouse_filter = 2
-
-[node name="Carrot0" type="ColorRect" parent="Carrots"]
-anchor_left = 0.05
-anchor_top = 0.1
-anchor_right = 0.3
-anchor_bottom = 0.9
-mouse_filter = 2
-color = Color(0.95, 0.5, 0.15, 1)
-
-[node name="Carrot1" type="ColorRect" parent="Carrots"]
-anchor_left = 0.375
-anchor_top = 0.1
-anchor_right = 0.625
-anchor_bottom = 0.9
-mouse_filter = 2
-color = Color(0.95, 0.5, 0.15, 1)
-
-[node name="Carrot2" type="ColorRect" parent="Carrots"]
-anchor_left = 0.7
-anchor_top = 0.1
-anchor_right = 0.95
-anchor_bottom = 0.9
-mouse_filter = 2
-color = Color(0.95, 0.5, 0.15, 1)
-
-[node name="Ladle" type="ColorRect" parent="."]
-unique_name_in_owner = true
-anchor_left = 0.4
-anchor_top = 0.46
-anchor_right = 0.6
-anchor_bottom = 0.54
-mouse_filter = 2
-color = Color(0.8, 0.8, 0.85, 1)
-visible = false
-
-[node name="LadleFill" type="ColorRect" parent="Ladle"]
-unique_name_in_owner = true
-anchor_left = 0.1
-anchor_top = 1.0
-anchor_right = 0.9
-anchor_bottom = 1.0
-mouse_filter = 2
-color = Color(0.9, 0.6, 0.2, 1)
-
-[node name="FillLine" type="ColorRect" parent="Ladle"]
-unique_name_in_owner = true
-anchor_left = 0.0
-anchor_top = 0.25
-anchor_right = 1.0
-anchor_bottom = 0.25
-offset_top = -1.0
-offset_bottom = 1.0
-mouse_filter = 2
-color = Color(0.2, 0.15, 0.1, 1)
-
 [node name="Pan" type="Control" parent="."]
 unique_name_in_owner = true
 anchor_left = 0.25
@@ -151,35 +28,79 @@ anchor_right = 0.75
 anchor_bottom = 0.92
 mouse_filter = 2
 
-[node name="PanGlow" type="ColorRect" parent="Pan"]
-unique_name_in_owner = true
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -10.0
-offset_top = -10.0
-offset_right = 10.0
-offset_bottom = 10.0
-mouse_filter = 2
-color = Color(0.5, 0.65, 0.85, 1)
-visible = false
-
-[node name="PanFill" type="ColorRect" parent="Pan"]
-unique_name_in_owner = true
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-color = Color(0.55, 0.55, 0.6, 1)
-
-[node name="StirSpot" type="ColorRect" parent="Pan"]
+[node name="PanArt" type="Control" parent="Pan"]
 unique_name_in_owner = true
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -12.0
-offset_top = -12.0
-offset_right = 12.0
-offset_bottom = 12.0
+offset_left = -480.0
+offset_top = -127.0
+offset_right = 480.0
+offset_bottom = 161.0
 mouse_filter = 2
-color = Color(0.55, 0.45, 0.3, 1)
+
+[node name="StirSpot" type="Control" parent="Pan"]
+unique_name_in_owner = true
 visible = false
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -40.0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="PanCues" type="Control" parent="Pan"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Plate" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_top = 0.28
+anchor_right = 0.5
+anchor_bottom = 0.28
+offset_left = -125.0
+offset_right = 125.0
+offset_bottom = 250.0
+mouse_filter = 2
+
+[node name="HoldArt" type="Control" parent="Plate"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PlateCues" type="Control" parent="Plate"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("3")
+
+[node name="StepMarks" type="Control" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.25
+anchor_top = 1.0
+anchor_right = 0.75
+anchor_bottom = 1.0
+offset_top = -58.0
+offset_bottom = -18.0
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="TapRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.35
+anchor_right = 0.65
+offset_bottom = 52.0
+mouse_filter = 2
+alignment = 1

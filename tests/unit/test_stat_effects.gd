@@ -13,7 +13,7 @@ func test_wake_changes_nothing() -> void:
 	var before := state.energy
 	StatEffects.apply("wake", {"score": 1.0, "skipped": false}, state, cfg)
 	assert_eq(state.energy, before)
-	assert_almost_eq(state.performance, 0.5, 0.001)
+	assert_almost_eq(state.reputation, 0.5, 0.001)
 
 
 func test_brush_done_restores_energy_and_flags() -> void:
@@ -52,7 +52,7 @@ func test_clothes_changes_nothing() -> void:
 	var before := state.energy
 	StatEffects.apply("clothes", {"score": 0.0, "skipped": false}, state, cfg)
 	assert_eq(state.energy, before)
-	assert_almost_eq(state.performance, 0.5, 0.001)
+	assert_almost_eq(state.reputation, 0.5, 0.001)
 
 
 func test_breakfast_refill_scales_with_score() -> void:
@@ -75,30 +75,83 @@ func test_breakfast_skip_costs_energy() -> void:
 
 func test_drive_on_time_no_debit() -> void:
 	var s := GameState.new()
-	s.performance = 0.6
+	s.reputation = 0.6
 	StatEffects.apply("drive", {"score": 1.0, "overrun": 0.0}, s, cfg)
-	assert_almost_eq(s.performance, 0.6, 0.001)
+	assert_almost_eq(s.reputation, 0.6, 0.001)
 
 
-func test_drive_late_debits_performance() -> void:
+## In before the boss (#19): game.gd stamps the minutes to spare as `slack`.
+func test_arriving_with_the_boss_slack_earns_the_bump() -> void:
 	var s := GameState.new()
-	s.performance = 0.6
+	s.reputation = 0.6
+	StatEffects.apply("drive", {"score": 1.0, "overrun": 0.0,
+			"slack": cfg.boss_slack_minutes}, s, cfg)
+	assert_almost_eq(s.reputation, 0.6 + cfg.boss_bump, 0.001)
+
+
+func test_arriving_with_less_slack_earns_nothing() -> void:
+	var s := GameState.new()
+	s.reputation = 0.6
+	StatEffects.apply("drive", {"score": 1.0, "overrun": 0.0,
+			"slack": cfg.boss_slack_minutes - 0.1}, s, cfg)
+	assert_almost_eq(s.reputation, 0.6, 0.001)
+
+
+## Structural, not arithmetic luck: a late arrival has no slack, so a
+## boss_slack_minutes retuned to 0 must still never pay the late dog a bump.
+func test_a_late_arrival_never_earns_the_bump() -> void:
+	cfg.boss_slack_minutes = 0.0
+	var s := GameState.new()
+	s.reputation = 0.6
+	StatEffects.apply("drive", {"score": 1.0, "overrun": 10.0, "slack": 0.0}, s, cfg)
+	assert_almost_eq(s.reputation, 0.6 - 10.0 * cfg.lateness_debit_per_min, 0.001)
+
+
+func test_drive_late_debits_reputation() -> void:
+	var s := GameState.new()
+	s.reputation = 0.6
 	StatEffects.apply("drive", {"score": 1.0, "overrun": 10.0}, s, cfg)
-	assert_almost_eq(s.performance, 0.6 - 10.0 * cfg.lateness_debit_per_min, 0.001)
+	assert_almost_eq(s.reputation, 0.6 - 10.0 * cfg.lateness_debit_per_min, 0.001)
 
 
 func test_drive_debit_caps() -> void:
 	var s := GameState.new()
-	s.performance = 0.6
+	s.reputation = 0.6
 	StatEffects.apply("drive", {"score": 1.0, "overrun": 500.0}, s, cfg)
-	assert_almost_eq(s.performance, 0.6 - cfg.lateness_debit_cap, 0.001)
+	assert_almost_eq(s.reputation, 0.6 - cfg.lateness_debit_cap, 0.001)
 
 
 func test_work_records_score_and_drains() -> void:
 	var before_e := state.energy
 	StatEffects.apply("work_am", {"score": 1.0, "skipped": false}, state, cfg)
-	assert_almost_eq(state.performance, 0.65, 0.001)
+	assert_almost_eq(state.reputation, 0.5 + 0.5 * cfg.reputation_weight_work_am, 0.001)
 	assert_eq(state.energy, before_e - cfg.work_drain)
+
+
+## Each fed slot rolls reputation toward its score by its own weight (#19).
+func test_each_job_slot_feeds_reputation_by_its_own_weight() -> void:
+	var weights := {
+		"work_am": 0.2,
+		"lunch": 0.4,
+		"work_pm": 0.6,
+	}
+	cfg.reputation_weight_work_am = weights.work_am
+	cfg.reputation_weight_lunch = weights.lunch
+	cfg.reputation_weight_work_pm = weights.work_pm
+	for slot in weights:
+		var s := GameState.new()
+		s.reputation = 0.5
+		StatEffects.apply(slot, {"score": 1.0, "skipped": false}, s, cfg)
+		assert_almost_eq(s.reputation, 0.5 + 0.5 * weights[slot], 0.001, slot)
+
+
+## Ride ruling 2026-10-15 cut reply-all: the afternoon's roll is its whole
+## reputation effect, and the bump's tunables are gone.
+func test_work_pm_moves_reputation_by_its_roll_alone() -> void:
+	StatEffects.apply("work_pm", {"score": 1.0, "skipped": false, "reply_alls": 3}, state, cfg)
+	assert_almost_eq(state.reputation, 0.5 + 0.5 * cfg.reputation_weight_work_pm, 0.0001)
+	assert_false("reply_all_bump" in cfg)
+	assert_false("reply_all_cap" in cfg)
 
 
 func test_lunch_restores_energy() -> void:
@@ -107,9 +160,28 @@ func test_lunch_restores_energy() -> void:
 	assert_eq(state.energy, before + cfg.lunch_restore)
 
 
-func test_lunch_does_not_touch_performance() -> void:
+## D1 closed (#19): lunch's score is consumed at last. A quiet lunch drags.
+func test_a_quiet_lunch_drags_reputation() -> void:
 	StatEffects.apply("lunch", {"score": 0.0, "skipped": false}, state, cfg)
-	assert_almost_eq(state.performance, 0.5, 0.001)
+	assert_almost_eq(state.reputation, 0.5 * (1.0 - cfg.reputation_weight_lunch), 0.001)
+
+
+## The box: "a season mostly remembers its last days". Two dogs with the same
+## days in opposite orders, over the shortest (3-day) season, end far apart.
+func test_a_season_mostly_remembers_its_last_days() -> void:
+	var strong_finish := GameState.new()
+	var strong_start := GameState.new()
+	for day_score in [0.0, 0.0, 1.0]:
+		_work_day(strong_finish, day_score)
+	for day_score in [1.0, 0.0, 0.0]:
+		_work_day(strong_start, day_score)
+	assert_gt(strong_finish.reputation, 0.5, "a good last day carries the season")
+	assert_lt(strong_start.reputation, 0.25, "a good first day is mostly forgotten")
+
+
+func _work_day(s: GameState, score: float) -> void:
+	for slot in ["work_am", "lunch", "work_pm"]:
+		StatEffects.apply(slot, {"score": score, "skipped": false}, s, cfg)
 
 
 ## The pan pays the cooking energy, scaled by how the cooking session actually
@@ -126,6 +198,29 @@ func test_cooking_pays_energy_by_how_well_it_went() -> void:
 	assert_eq(clean.energy, 50.0 + cfg.cook_energy_max)
 	assert_eq(burnt.energy, 50.0 + cfg.cook_energy_min)
 	assert_gt(clean.energy, burnt.energy, "a good meal is worth more than a bad one")
+
+
+## The cooking pin (#19 step 4): the pan's energy is a straight lerp of
+## cook_energy_min..max by its score, between the ends as well as at them.
+func test_cooking_energy_is_a_straight_lerp_of_the_score() -> void:
+	for score in [0.25, 0.5, 0.75]:
+		var s := GameState.new()
+		s.energy = 50.0
+		StatEffects.apply("cooking", {"score": score, "skipped": false}, s, cfg)
+		assert_almost_eq(s.energy, 50.0 + lerpf(cfg.cook_energy_min, cfg.cook_energy_max, score),
+				0.0001, "score %.2f" % score)
+
+
+## A spoil-limit MISS carries its real score: the pan pays that score's energy,
+## then the loss cost.
+func test_a_lost_pan_pays_its_real_score_then_the_loss_cost() -> void:
+	var s := GameState.new()
+	s.energy = 50.0
+	StatEffects.apply("cooking", {"score": 0.25, "failed": true, "spoiled": 3}, s, cfg)
+	assert_almost_eq(s.energy,
+			50.0 + lerpf(cfg.cook_energy_min, cfg.cook_energy_max, 0.25) - cfg.fail_energy_cost,
+			0.0001)
+	assert_almost_eq(s.reputation, 0.5 - cfg.fail_reputation_cost, 0.0001)
 
 
 func test_takeout_costs_money_and_cooking_costs_none() -> void:
@@ -247,22 +342,34 @@ func test_a_purchase_the_dog_cannot_pay_buys_nothing() -> void:
 	assert_false(_shop("snack", 2).snack_today)
 
 
-## The shop is a breather: whatever the dog picks, energy and performance are
+## The shop is a breather: whatever the dog picks, energy and reputation are
 ## untouched at the cart (the coffee's crash lands at work, below).
-func test_the_cart_never_touches_energy_or_performance() -> void:
+func test_the_cart_never_touches_energy_or_reputation() -> void:
 	for choice in ["coffee", "snack", "both", "water"]:
 		var s := _shop(choice, 20)
 		assert_eq(s.energy, GameState.new().energy, choice)
-		assert_eq(s.performance, GameState.new().performance, choice)
+		assert_eq(s.reputation, GameState.new().reputation, choice)
 
 
 ## The breathers are no games, so they never fail (#18): neither the coffee
 ## cart nor the dinner choice pays the loss cost. The pan cook hosts still does.
 func test_the_breathers_are_not_loss_cost_slots() -> void:
-	assert_false("coffee" in StatEffects.LOSS_COST_SLOTS)
-	assert_false("dinner" in StatEffects.LOSS_COST_SLOTS)
-	assert_eq(StatEffects.LOSS_COST_SLOTS,
-			["wake", "brush", "shower", "clothes", "breakfast", "lunch", "cooking"])
+	for slot in ["coffee", "dinner"]:
+		assert_eq(_fail_loss(slot), {"energy": 0.0, "reputation": 0.0}, slot)
+	assert_gt(_fail_loss("cooking").reputation, 0.0, "the pan still pays")
+
+
+## What `slot` costs lost beyond the same result won, at a mid state.
+func _fail_loss(slot: String) -> Dictionary:
+	var states: Array[GameState] = []
+	for failed in [false, true]:
+		var s := GameState.new()
+		StatEffects.apply(slot, {"score": 0.5, "skipped": false, "failed": failed}, s, cfg)
+		states.append(s)
+	return {
+		"energy": states[0].energy - states[1].energy,
+		"reputation": states[0].reputation - states[1].reputation,
+	}
 
 
 func test_coffee_crash_drains_after_morning_work() -> void:
@@ -342,10 +449,21 @@ func test_close_day_pays_rank_salary_and_drains_living_cost() -> void:
 	)
 
 
+## Evening ride ruling 2026-10-15: "every time you are promoted you get a
+## raise even within mailroom". The day pays the dog's rung, title words and all.
+func test_close_day_pays_the_titled_pay() -> void:
+	var s := GameState.new()
+	s.rank = 1
+	s.league.title_words = 2
+	var report := StatEffects.close_day(s, cfg)
+	assert_eq(report.pay, 103, "lead senior junior")
+	assert_eq(s.wallet.savings, 103 - cfg.daily_living_cost)
+
+
 func test_close_day_sick_no_pay_no_ladder() -> void:
 	var s := GameState.new()
 	s.sick_today = true
-	s.performance = 0.0
+	s.reputation = 0.0
 	var report := StatEffects.close_day(s, cfg)
 	assert_eq(report.pay, 0)
 	assert_eq(report.cost, 0, "no savings to drain, so nothing is taken")
@@ -372,7 +490,7 @@ func test_close_day_no_longer_evaluates_the_ladder() -> void:
 	# beat fired right after work_pm (game.gd), not close_day. close_day now
 	# always reports an empty events array on a normal day.
 	var s := GameState.new()
-	s.performance = 0.1
+	s.reputation = 0.1
 	var report := StatEffects.close_day(s, cfg)
 	assert_eq(report.events, [])
 	assert_false(s.warning, "the ladder never ran, so no warning is raised here")
@@ -385,7 +503,7 @@ func _won_and_lost(slot: String, result: Dictionary) -> Array[GameState]:
 	var lost := GameState.new()
 	for s in [won, lost]:
 		s.energy = 50.0
-		s.performance = 0.5
+		s.reputation = 0.5
 	var lost_result := result.duplicate()
 	lost_result["failed"] = true
 	StatEffects.apply(slot, result.duplicate(), won, cfg)
@@ -393,12 +511,12 @@ func _won_and_lost(slot: String, result: Dictionary) -> Array[GameState]:
 	return [won, lost]
 
 
-func test_a_lost_chore_costs_performance_and_energy_on_top() -> void:
+func test_a_lost_chore_costs_reputation_and_energy_on_top() -> void:
 	# brush and shower also forfeit their restore — pinned on their own below.
 	for slot in ["wake", "clothes", "breakfast", "lunch", "cooking"]:
 		var pair := _won_and_lost(slot, {"score": 0.0, "skipped": false})
-		assert_almost_eq(pair[0].performance - pair[1].performance,
-				cfg.fail_performance_cost, 0.0001, "%s pays the performance cost" % slot)
+		assert_almost_eq(pair[0].reputation - pair[1].reputation,
+				cfg.fail_reputation_cost, 0.0001, "%s pays the reputation cost" % slot)
 		assert_almost_eq(pair[0].energy - pair[1].energy,
 				cfg.fail_energy_cost, 0.0001, "%s pays the energy cost" % slot)
 
@@ -409,7 +527,7 @@ func test_a_lost_chore_keeps_the_slots_own_effects() -> void:
 
 
 func test_slots_that_already_charge_a_miss_never_pay_the_loss_cost() -> void:
-	# Drive's miss is the lateness debit, work's is the score EMA and free
+	# Drive's miss is the lateness debit, work's is the reputation feed and free
 	# time's is the sleep ledger (user ruling, issue #17): no double charge.
 	var results := {
 		"drive": {"score": 0.0, "skipped": false, "overrun": 10.0},
@@ -419,18 +537,18 @@ func test_slots_that_already_charge_a_miss_never_pay_the_loss_cost() -> void:
 	}
 	for slot in results:
 		var pair := _won_and_lost(slot, results[slot])
-		assert_almost_eq(pair[1].performance, pair[0].performance, 0.0001, slot)
+		assert_almost_eq(pair[1].reputation, pair[0].reputation, 0.0001, slot)
 		assert_almost_eq(pair[1].energy, pair[0].energy, 0.0001, slot)
 
 
-func test_the_loss_cost_clamps_performance_at_zero() -> void:
-	state.performance = 0.005
+func test_the_loss_cost_clamps_reputation_at_zero() -> void:
+	state.reputation = 0.005
 	StatEffects.apply("wake", {"score": 0.0, "skipped": false, "failed": true}, state, cfg)
-	assert_eq(state.performance, 0.0)
+	assert_eq(state.reputation, 0.0)
 
 
 func test_the_loss_cost_defaults_match_the_ruling() -> void:
-	assert_eq(cfg.fail_performance_cost, 0.01)
+	assert_eq(cfg.fail_reputation_cost, 0.01)
 	assert_eq(cfg.fail_energy_cost, 3.0)
 
 
@@ -441,10 +559,10 @@ func test_a_lost_brush_or_shower_forfeits_its_restore() -> void:
 	for slot in ["brush", "shower"]:
 		var s := GameState.new()
 		s.energy = 50.0
-		s.performance = 0.5
+		s.reputation = 0.5
 		StatEffects.apply(slot, {"score": 0.0, "skipped": false, "failed": true}, s, cfg)
 		assert_almost_eq(s.energy, 50.0 - cfg.fail_energy_cost, 0.0001, "%s nets the loss cost only" % slot)
-		assert_almost_eq(s.performance, 0.5 - cfg.fail_performance_cost, 0.0001, slot)
+		assert_almost_eq(s.reputation, 0.5 - cfg.fail_reputation_cost, 0.0001, slot)
 
 
 func test_a_lost_shower_still_counts_as_showered() -> void:

@@ -54,14 +54,14 @@ func _label_text(slot: Control) -> String:
 func test_the_scene_instantiates_and_runs() -> void:
 	var node := _minigame()
 	assert_true(node.is_running())
-	assert_eq(node.session().inbox_size(), 1, "an email is waiting from the start")
+	assert_eq(node.session().icons().size(), 1, "an email is waiting from the start")
 
 
 func test_the_right_key_files_the_email_correctly() -> void:
 	var node := _minigame()
 	_key(node, _right_key(node))
 	assert_eq(node.session().correct, 1)
-	assert_eq(node.session().inbox_size(), 0)
+	assert_eq(node.session().icons().size(), 0)
 
 
 func test_the_wrong_key_files_the_email_wrongly() -> void:
@@ -89,12 +89,31 @@ func test_the_arrow_keys_sort_too() -> void:
 	assert_eq(node.session().correct, 1)
 
 
+func test_a_wrong_sort_flashes_its_bin_red() -> void:
+	var node := _minigame()
+	var key := _wrong_key(node)
+	_key(node, key)
+	var bin := "%ReplySlot" if key == KEY_A else "%TrashSlot"
+	assert_eq(node.get_node(bin).modulate, node.WRONG_FLASH)
+
+
+## The keys the player presses and the bot taps are one table.
+func test_each_action_has_its_keys_and_the_first_one_sorts() -> void:
+	for action in TriageSession.Action.values():
+		var node := _minigame()
+		assert_eq(node.ACTION_KEYS.size(), TriageSession.Action.size(), "every action has keys")
+		_key(node, node.ACTION_KEYS[action][0])
+		assert_eq(node.session().emails_shown(), 1, "action %d files the email" % action)
+
+
 func test_echoes_releases_and_other_keys_do_not_sort() -> void:
 	var node := _minigame()
 	_key(node, _right_key(node), true, true)
 	_key(node, _right_key(node), false)
 	_key(node, KEY_SPACE)
 	_key(node, KEY_SHIFT)
+	_key(node, KEY_W)
+	_key(node, KEY_UP)
 	assert_eq(node.session().emails_shown(), 0)
 
 
@@ -122,8 +141,8 @@ func test_the_shift_timer_is_the_countdown() -> void:
 func test_mail_piles_up_while_the_dog_sits_idle() -> void:
 	var node := _minigame({"gap": 0.05, "capacity": 100})
 	await wait_seconds(0.3)
-	assert_gt(node.session().inbox_size(), 2)
-	assert_eq(node.get_node("%PileRow").get_child_count(), node.session().inbox_size() - 1,
+	assert_gt(node.session().icons().size(), 2)
+	assert_eq(node.get_node("%PileRow").get_child_count(), node.session().icons().size() - 1,
 			"the pile shows the waiting emails behind the top one")
 
 
@@ -139,6 +158,7 @@ func test_the_desk_props_draw_through_their_art_slots() -> void:
 	assert_eq(_label_text(node.get_node("%MonitorSlot")), node.MONITOR_PLACEHOLDER)
 	assert_eq(_label_text(node.get_node("%ReplySlot")), node.REPLY_PLACEHOLDER)
 	assert_eq(_label_text(node.get_node("%TrashSlot")), node.TRASH_PLACEHOLDER)
+	assert_null(node.get_node_or_null("%ReplyAllSlot"), "two bins: reply-all is cut")
 	assert_lt(node.get_node("%MonitorSlot").get_index(), node.get_node("%EmailSlot").get_index(),
 			"the email draws over the monitor")
 

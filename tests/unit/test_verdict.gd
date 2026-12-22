@@ -6,12 +6,12 @@ extends GutTest
 
 const PLAYABLE: Array[String] = ["wake", "brush", "shower", "clothes", "breakfast",
 		"drive", "work_am", "lunch", "work_pm", "drive_home", "cooking", "freetime"]
-const EXEMPT: Array[String] = ["warning", "sleep", "retire_offer", "sick", "coffee", "dinner",
-		"late_arrival", "rank_news"]
+const EXEMPT: Array[String] = ["warning", "sleep", "retire_offer", "sick", "coffee", "dinner"]
 
 
 func test_the_counted_slots_are_the_loss_tables_playable_slots() -> void:
-	assert_eq(Verdict.COUNTED_SLOTS, PLAYABLE)
+	assert_eq(Slots.ROWS.keys().filter(func(slot: String) -> bool:
+		return Slots.is_a(slot, Slots.COUNTED)), PLAYABLE)
 
 
 func test_a_game_neither_failed_nor_skipped_is_a_hit() -> void:
@@ -40,7 +40,6 @@ func test_a_slot_that_is_not_a_game_has_no_verdict() -> void:
 ## The coffee cart is a shop (#18), a breather and not a game: whatever the
 ## dog buys, there is no stamp and no strip mark.
 func test_the_coffee_cart_is_never_a_game() -> void:
-	assert_false("coffee" in Verdict.COUNTED_SLOTS)
 	for choice in ["coffee", "snack", "both", "water"]:
 		assert_eq(Verdict.of("coffee", {"score": 1.0, "skipped": false, "choice": choice}), "", choice)
 
@@ -48,10 +47,10 @@ func test_the_coffee_cart_is_never_a_game() -> void:
 ## Dinner is a choice (#18), a breather and not a game: cook or takeout, there
 ## is no stamp and no strip mark. The pan that cook hosts is the game.
 func test_the_dinner_choice_is_never_a_game() -> void:
-	assert_false("dinner" in Verdict.COUNTED_SLOTS)
 	for choice in ["cook", "takeout"]:
 		assert_eq(Verdict.of("dinner", {"score": 1.0, "skipped": false, "choice": choice}), "", choice)
-	assert_true("cooking" in Verdict.COUNTED_SLOTS, "the pan is still a game")
+	assert_eq(Verdict.of("cooking", {"score": 1.0, "skipped": false}), Verdict.HIT,
+			"the pan is still a game")
 
 
 func test_the_strip_marks_each_verdict_in_order() -> void:

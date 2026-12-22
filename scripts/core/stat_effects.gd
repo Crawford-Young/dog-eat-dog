@@ -2,22 +2,14 @@ class_name StatEffects
 
 ## Applies a finished minigame's result to game state. Pure, fully tested.
 ##
-## D1 (still open): the lunch score is computed but not consumed here —
-## listening scores its hits, yet none of it reaches state. A later wave gives
-## it a sink (reputation). Work scores got theirs in wave 2 (the rank ladder).
-## The wake/brush half of D1 has no par times: each game has its own time
-## limit that fails it (see LOSS_COST_SLOTS), while the morning clock still
-## cashes dawdling as the drive's lateness.
-
-## The slots where a lost game (`failed`) pays the loss cost, on top of the
-## slot's own effects. drive, work and freetime are left out on purpose: their
-## miss is already charged as the lateness debit, the work-score EMA and the
-## sleep ledger (user ruling, issue #17), so paying here would double it. So is
-## drive_home: past home_by, its bill is the evening clock and sleep (#18). The
-## breathers, the coffee cart and the dinner choice, are no games, so they never
-## fail; the pan that cook hosts is a game and pays it.
-const LOSS_COST_SLOTS := ["wake", "brush", "shower", "clothes", "breakfast", "lunch", "cooking"]
-
+## Reputation is the one job stat (#19): work_am, lunch and work_pm roll it
+## toward their scores by their own weights, the drive debits lateness and
+## bumps an arrival in before the boss, and a lost game pays the loss cost.
+## D1 is closed: lunch was the last unconsumed score.
+##
+## Wake and brush have no par times: each game has its own time limit that
+## fails it (Slots.LOSS_COST), while the morning clock still cashes
+## dawdling as the drive's lateness.
 
 static func apply(slot: String, result: Dictionary, state: GameState, cfg: BalanceConfig) -> void:
 	match slot:
@@ -46,7 +38,12 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 			if overrun > 0.0:
 				var debit := minf(overrun * cfg.lateness_debit_per_min,
 						cfg.lateness_debit_cap)
-				state.performance = clampf(state.performance - debit, 0.0, 1.0)
+				state.bump_reputation(-debit)
+			elif result.get("slack", 0.0) >= cfg.boss_slack_minutes:
+				# In before the boss: game.gd stamps the minutes to spare as
+				# slack. The elif is the guarantee that a late arrival never
+				# earns it, however boss_slack_minutes is tuned.
+				state.bump_reputation(cfg.boss_bump)
 		"coffee":
 			# The cart is a shop (#18): money is the whole cost. The card greys
 			# out what the dog can't pay, and the wallet refuses a purchase
@@ -58,8 +55,8 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 					state.coffee_today = true
 				if choice in ["snack", "both"]:
 					state.snack_today = true
-		"retire_offer", "warning":
-			pass  # beats — flow control lives in game.gd
+		"retire_offer":
+			pass  # a choice card — flow control lives in game.gd
 		"sick":
 			state.sick_today = true
 			state.sick_recovery = lerpf(cfg.sick_reset_min, cfg.sick_reset_max,
@@ -71,14 +68,15 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 			state.ledger.record_sick_day(cfg)
 			state.refresh_ceiling(cfg)
 		"work_am":
-			state.record_work_score(result.score)
+			state.record_score(result.score, cfg.reputation_weight_work_am)
 			state.apply_energy(-cfg.work_drain)
 			if state.coffee_today:
 				state.apply_energy(-cfg.coffee_crash_drain)
 		"work_pm":
-			state.record_work_score(result.score)
+			state.record_score(result.score, cfg.reputation_weight_work_pm)
 			state.apply_energy(-cfg.work_drain)
 		"lunch":
+			state.record_score(result.get("score", 0.0), cfg.reputation_weight_lunch)
 			state.apply_energy(cfg.lunch_restore)
 		"dinner":
 			# Takeout buys CLOCK with money — the first and only place in the
@@ -107,8 +105,8 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 		"sleep":
 			pass  # the night was recorded at freetime; this beat only reads it out
 	# Charged last, so a restore that hits the ceiling cannot swallow it.
-	if result.get("failed", false) and slot in LOSS_COST_SLOTS:
-		state.performance = clampf(state.performance - cfg.fail_performance_cost, 0.0, 1.0)
+	if result.get("failed", false) and Slots.is_a(slot, Slots.LOSS_COST):
+		state.bump_reputation(-cfg.fail_reputation_cost)
 		state.apply_energy(-cfg.fail_energy_cost)
 
 
@@ -126,16 +124,14 @@ static func close_day(state: GameState, cfg: BalanceConfig) -> Dictionary:
 		var cost := state.wallet.drain(cfg.daily_living_cost)
 		var sick_events: Array[String] = ["sick_no_pay"]
 		return {"pay": 0, "cost": cost, "events": sick_events}
-	var pay: int = cfg.salaries[state.rank]
+	var pay := League.pay(state.rank, state.league.title_words, cfg)
 	# Pay lands FIRST, then the drain — the day's paycheque covers its own
 	# living cost, so a working day nets exactly the margin, never a dip
 	# below the pre-day balance.
 	state.wallet.credit(pay)
 	var cost := state.wallet.drain(cfg.daily_living_cost)
-	# QA ruling (issue #10 / finding 1): rank news reads as morning-in-bed
-	# news if it waits for the day-end summary — the ladder evaluates
-	# right after work_pm (game.gd), same day, at the office. A sick day has
-	# no work_pm slot in its schedule (DaySchedule.build), so "sick days
-	# never evaluate the ladder" holds by construction, not as a special case.
+	# The league is not closed here: game.gd closes the league day after
+	# work_pm or the sick beat (Slots.LEAGUE_CLOSE), so its news lands that
+	# moment, not in the day-end summary (QA ruling, issue #10 / finding 1).
 	var normal_events: Array[String] = []
 	return {"pay": pay, "cost": cost, "events": normal_events}

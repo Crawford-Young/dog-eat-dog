@@ -30,13 +30,17 @@ extends SceneTree
 ##   orient           0.8-1.0 s        1.2-1.6 s (every hosted screen)
 ##   coffee           both, else       water
 ##                    coffee, else water (the first it can afford)
-##   dinner           always cook      cook every 3rd day, else takeout
-##                                     (cook when takeout is unaffordable)
-##   free-time games  0                2 per night
+##   dinner           cook every 2nd   cook every 3rd day, else takeout
+##                    day, else        (cook when takeout is unaffordable,
+##                    takeout          either profile)
+##   free-time games  logs off at      lets 2 through,
+##                    once             then logs off
+##                    (the pull takes one more either way)
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
-## Out-of-band hosts (late arrival, rank news, cooking) are measured too.
+## The office stamp gags (warning, rank news, late arrival) host no scene, so
+## they take no row.
 ## Exit 0 on a clean run; 1 on a stall (a node hosted over STALL_SECONDS,
 ## nothing hosted for IDLE_STALL_SECONDS, or the frame budget spent); 2 on
 ## bad args.
@@ -99,6 +103,9 @@ var _tally := {
 	"sick_days": 0,
 	"retired_day": 0,
 	"freetime_games": 0,
+	## Every league season that ended (#19): run day, role, seat of seats, and
+	## what it settled to, read off the league once per day at the summary.
+	"seasons": [],
 }
 
 
@@ -182,9 +189,7 @@ func _observe() -> void:
 		if hosted != null:
 			_open(hosted)
 	if _current_slot == "freetime" and is_instance_valid(_current):
-		var session: FreetimeSession = _current.get("_session")
-		if session != null:
-			_freetime_games_seen = session.games_played
+		_freetime_games_seen = (_current as FreetimeMinigame).games_played()
 	if _ending.visible:
 		_tally.retired_day = _game.state.day
 		_finish()
@@ -193,6 +198,7 @@ func _observe() -> void:
 		_summary_frames += 1
 		if not _summary_pending:
 			_summary_pending = true
+			_record_season()
 			if _game.state.day >= _args.days:
 				_finish()
 				return
@@ -203,14 +209,29 @@ func _observe() -> void:
 	_idle_frames = _idle_frames + 1 if hosted == null and not _summary.visible else 0
 
 
+## The day's league close, if it ended a season. The summary is up once per
+## day, after the close (work_pm's, or the sick day's).
+func _record_season() -> void:
+	var close: Dictionary = _game.state.league.last_close
+	if close.is_empty() or close.run_day != _game.state.day or not close.season_end:
+		return
+	_tally.seasons.append({
+		"day": close.run_day,
+		"role": League.role_name(close.role),
+		"seat": close.seat,
+		"of": close.rows.size(),
+		# Plain mailroom's bottom 2, or a mid-table season under a capped
+		# title, settles no event.
+		"event": close.events[0] if not close.events.is_empty() else "none",
+	})
+
+
 func _open(node: Node) -> void:
 	_current = node
 	_current_id = node.get_instance_id()
 	_current_start = _frame
 	_current_slot = _classify(node)
 	match _current_slot:
-		"late_arrival":
-			_tally.overruns.append(_game.clock.overrun())
 		"sick":
 			_tally.sick_days += 1
 		"sleep":
@@ -233,7 +254,9 @@ func _open(node: Node) -> void:
 	)
 	if slot == "drive":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
-			_tally.margins.append(_game.clock.remaining() - _game.clock.overrun()))
+			_tally.margins.append(_game.clock.remaining() - _game.clock.overrun())
+			if _game.clock.overrun() > 0.0:
+				_tally.overruns.append(_game.clock.overrun()))
 	if slot == "drive_home":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
 			_tally.home_margins.append(_game.cfg.home_budget() - _game.clock.elapsed))
@@ -265,20 +288,12 @@ func _close_current() -> void:
 	_current_slot = ""
 
 
-## The schedule names the slot; a node whose scene is not that slot's is one
-## game.gd hosted out of band, named by where the schedule is paused.
+## The schedule names the slot; a node whose scene is not that slot's is a
+## fault worth its own row, named by where the schedule is paused.
 func _classify(node: Node) -> String:
 	var slot: String = _game.schedule.current()
 	if node.scene_file_path == _scene_slots.get(slot, ""):
 		return slot
-	if node.scene_file_path == _scene_slots.cooking:
-		return "cooking"
-	if node.scene_file_path == _scene_slots.warning:
-		match slot:
-			"drive":
-				return "late_arrival"
-			"work_pm":
-				return "rank_news"
 	return "unknown(%s during %s)" % [node.scene_file_path.get_file(), slot]
 
 
@@ -331,7 +346,8 @@ func _final_tally() -> Dictionary:
 		"days": _args.days,
 		"skips": _player.skips.duplicate(),
 		"final_day": _game.state.day,
-		"final_rank": RankLadder.RANK_NAMES[_game.state.rank],
+		"final_rank": League.role_name(_game.state.rank),
+		"final_standing": "#%d of %d" % [_game.state.league.seat, _game.state.league.seats()],
 		"final_savings": _game.state.wallet.savings,
 		"retirement_target": _game.cfg.retirement_target,
 		"frames": _frame,

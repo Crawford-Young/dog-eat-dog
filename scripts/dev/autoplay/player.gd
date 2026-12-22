@@ -1,11 +1,11 @@
 extends RefCounted
 
-## The oracle player. One coroutine per hosted node reads the node's internals
-## to decide WHAT to press (lane state, the word on screen, spot positions, beat
+## The oracle player. One coroutine per hosted node reads the node's state to
+## decide WHAT to press (lane state, the word on screen, spot positions, beat
 ## timing) and then presses it through Hands, as real InputEvents. It reads a
-## game through public accessors where the game has them (the session() of the
-## burst and the triage; a card's buttons), and never calls a method that
-## acts, a button's pressed signal or a game.gd handler.
+## game only through its public accessors and nodes (CLAUDE.md lists them),
+## never a private field, and never calls a method that acts, a button's
+## pressed signal or a game.gd handler.
 ##
 ## Every coroutine re-checks that its node is still hosted after each await,
 ## so a node that finished mid-gesture is simply abandoned.
@@ -48,7 +48,7 @@ func play(slot: String, node: Node, day: int) -> void:
 		"wake":
 			_mash(node, func() -> bool: return _is_live(node))
 		"sick":
-			_mash(node, func() -> bool: return node.get("_mashing"))
+			_mash(node, func() -> bool: return node.is_mashing())
 		"brush":
 			_brush(node, slot)
 		"shower":
@@ -77,7 +77,7 @@ func play(slot: String, node: Node, day: int) -> void:
 		"freetime":
 			_freetime(node)
 		_:
-			pass  # narration beats and sleep take no input
+			pass  # a text beat (sleep) is read out in full, never clicked past
 
 
 ## The summary's "next day" button — not a minigame, but clicked the same way.
@@ -156,13 +156,11 @@ func _skip_chore(node: Node, slot: String) -> bool:
 
 ## Frames from now until pressing would land the cursor on the beat's centre,
 ## no sooner than `min_frames`, `passes` crossings late, plus a gaussian
-## timing error. Simulates a copy of the live BeatTimer, frame by frame: the
+## timing error. Simulates a copy() of the live BeatTimer, frame by frame: the
 ## press is delivered before the node's next _process, so pressing after t
 ## waits judges the position after t ticks.
 func _beat_frames(beat: BeatTimer, min_frames: int, passes: int) -> int:
-	var sim := BeatTimer.new(beat.get("_speed"), beat.get("_window"))
-	sim.position = beat.position
-	sim.set("_dir", beat.get("_dir"))
+	var sim := beat.copy()
 	var prev := sim.position
 	var crossings := 0
 	var best := min_frames
@@ -187,8 +185,8 @@ func _passes() -> int:
 # --- drivers ----------------------------------------------------------------
 
 
-## True while a Minigame is live; a node without `is_running` (a beat, a card)
-## counts as not live.
+## True while a Minigame is live: a game in play, or a text beat with its line
+## up. A choice card never starts, so it never counts as live.
 func _is_live(node: Node) -> bool:
 	return node.has_method("is_running") and node.is_running()
 
@@ -287,7 +285,7 @@ func _drag(node: Node, to: Vector2) -> bool:
 	var n := _rng.randi_range(span.x, span.y)
 	var from := hands.mouse
 	for i in n:
-		if node.get("_held") == null:
+		if not node.is_holding():
 			return true
 		hands.move_to(from.lerp(to, float(i + 1) / n))
 		if not await _wait(node, 1):
@@ -302,8 +300,7 @@ func _breakfast(node: Node, slot: String) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return
-		var beat: BeatTimer = node.get("_beat")
-		var frames := _beat_frames(beat, _react_frames(), _passes())
+		var frames := _beat_frames(node.beat(), _react_frames(), _passes())
 		if not await _wait(node, frames):
 			return
 		hands.tap(KEY_SPACE)
@@ -406,7 +403,7 @@ func _burst(node: Node) -> void:
 ## Sort each email that reaches the top: wait for it to come into focus, take
 ## it in for one reaction, then press A (reply) for work or D (trash) for junk —
 ## the other key with chance `typo`. Reads only the minigame's public
-## session(); the shift timer ends the slot.
+## session() and ACTION_KEYS; the shift timer ends the slot.
 func _triage(node: Node) -> void:
 	var handled := -1
 	for i in LOOP_CAP_FRAMES:
@@ -426,7 +423,8 @@ func _triage(node: Node) -> void:
 		var reply := TriageSession.is_work(session.front_icon())
 		if _chance(profile.typo):
 			reply = not reply
-		hands.tap(KEY_A if reply else KEY_D)
+		var action := TriageSession.Action.REPLY if reply else TriageSession.Action.TRASH
+		hands.tap(node.ACTION_KEYS[action][0])
 		if not await _wait(node, 1):
 			return
 
@@ -449,7 +447,7 @@ func _listen(node: Node) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return
-		var session: ListeningSession = node.get("_session")
+		var session: ListeningSession = node.session()
 		var beat := session.active_beat()
 		if not beat.is_empty() and not handled.has(beat.t):
 			handled[beat.t] = true
@@ -471,33 +469,32 @@ func _listen(node: Node) -> void:
 			return
 
 
-## The four verbs: chop and transfer on the beat, stir by circling the pan
-## until it shines, pour by holding SPACE until the line.
+## The recipe's steps by their verbs: a tap presses SPACE on the beat, a circle
+## stirs the pan until it shines, a hold holds SPACE until the line. Reads the
+## pan's public session() and verb() only.
 func _cook(node: Node) -> void:
 	for i in LOOP_CAP_FRAMES:
 		if not _is_live(node):
 			return  # finished, or lost and playing its gag
-		var session: CookingSession = node.get("_session")
-		var verb := CookingSession.VERBS[session.index]
 		var ok := true
-		match verb:
-			"chop", "transfer":
-				var frames := _beat_frames(node.get("_beat"), _react_frames(), _passes())
+		match node.session().step().verb:
+			"tap":
+				var frames := _beat_frames(node.verb().beat(), _react_frames(), _passes())
 				ok = await _wait(node, frames)
 				if ok:
 					hands.tap(KEY_SPACE)
-			"stir":
+			"circle":
 				ok = await _stir(node)
-			"pour":
-				ok = await _pour(node)
+			"hold":
+				ok = await _plate(node)
 		if not ok or not await _wait(node, 1):
 			return
 
 
-## Where the player lets go of a hold meter: the scene's own release band
-## centre, plus the profile's release error.
+## Where the player lets go of a meter: the step's own band centre, plus the
+## profile's release error.
 func _hold_target(node: Node) -> float:
-	var center: float = node.get_script().get_script_constant_map()["HOLD_BAND_CENTER"]
+	var center: float = node.verb().band_center()
 	return clampf(center + _rng.randfn(0.0, profile.hold_sd), 0.5, 0.99)
 
 
@@ -518,8 +515,7 @@ func _stir(node: Node) -> bool:
 		if not await _wait(node, 1):
 			hands.button(false)
 			return false
-		var meter: HoldMeter = node.get("_meter")
-		if meter == null or meter.value >= target:
+		if _meter_reached(node, target):
 			break
 		angle += step
 		hands.move_to(center + Vector2(radius, 0.0).rotated(angle))
@@ -527,7 +523,7 @@ func _stir(node: Node) -> bool:
 	return true
 
 
-func _pour(node: Node) -> bool:
+func _plate(node: Node) -> bool:
 	if not await _think(node):
 		return false
 	var target := _hold_target(node)
@@ -536,20 +532,25 @@ func _pour(node: Node) -> bool:
 		if not await _wait(node, 1):
 			hands.key(KEY_SPACE, false)
 			return false
-		var meter: HoldMeter = node.get("_meter")
-		if meter == null or meter.value >= target:
+		if _meter_reached(node, target):
 			break
 	hands.key(KEY_SPACE, false)
 	return true
 
 
-## Let the pull win `freetime_games` times, then fight the cursor over to
-## log off and click it.
+## True once the step's meter is at the target, or the step has moved on.
+func _meter_reached(node: Node, target: float) -> bool:
+	var verb: CookingVerbs.Verb = node.verb()
+	return verb == null or verb.meter() == null or verb.meter().value >= target
+
+
+## Let the pull win `freetime_games` times and sit out the last game's card,
+## then fight the cursor over to log off and click it.
 func _freetime(node: Node) -> void:
+	var freetime := node as FreetimeMinigame
 	var games: int = profile.freetime_games
 	for i in LOOP_CAP_FRAMES:
-		var session: FreetimeSession = node.get("_session")
-		if session.games_played >= games:
+		if freetime.games_played() >= games and not freetime.is_showing_game():
 			break
 		if not await _wait(node, 1):
 			return
@@ -558,7 +559,7 @@ func _freetime(node: Node) -> void:
 	var logoff: Control = node.get_node("%LogoffButton")
 	var flick: float = profile.flick_px
 	for i in LOOP_CAP_FRAMES:
-		var cursor: Vector2 = node.get("_cursor_pos")
+		var cursor := freetime.cursor_position()
 		var rect := logoff.get_rect()
 		if rect.grow(-16.0).has_point(cursor):
 			hands.button(true)

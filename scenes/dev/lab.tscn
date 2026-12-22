@@ -122,7 +122,7 @@ unique_name_in_owner = true
 text = "flush (savings just under retirement target)"
 
 [node name="On_Warning" type="Button" parent="Menu/MenuBox/DayPresets"]
-text = "on warning (performance warning active)"
+text = "on warning (junior, bottom two on the season's last day — the review telegraph)"
 
 [node name="Wreck_Morning" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "wreck morning (energy 8, opens on sick)"
@@ -131,13 +131,16 @@ text = "wreck morning (energy 8, opens on sick)"
 text = "coffee morning (savings 20, energy 45)"
 
 [node name="Late_Morning" type="Button" parent="Menu/MenuBox/DayPresets"]
-text = "late morning (20-min budget — rides the clock to red + the late beat)"
+text = "late morning (20-min budget — rides the clock to red + the late stamp)"
 
 [node name="In_debt" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "in debt (60% of the cap — running short, one late night from fumes, not sick yet)"
 
 [node name="Post_work" type="Button" parent="Menu/MenuBox/DayPresets"]
 text = "post work (starts at drive home — the evening, no morning ride)"
+
+[node name="Season_End" type="Button" parent="Menu/MenuBox/DayPresets"]
+text = "season end (junior, the season's last day — lunch talk, triage, then the close)"
 
 [node name="Host" type="Control" parent="."]
 unique_name_in_owner = true

@@ -5,15 +5,12 @@ extends RefCounted
 
 const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 
-## Report order: the day's slots as they run, out-of-band hosts beside the
-## slot they interrupt.
+## Report order: the day's slots as they run.
 const SLOT_ORDER: Array[String] = [
 	"wake", "retire_offer", "sick", "brush", "shower", "clothes", "breakfast",
-	"drive", "late_arrival", "warning", "coffee", "work_am", "lunch", "work_pm",
-	"rank_news", "drive_home", "dinner", "cooking", "freetime", "sleep",
+	"drive", "coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking",
+	"freetime", "sleep",
 ]
-## Hosted by game.gd outside the schedule's slot walk.
-const OUT_OF_BAND: Array[String] = ["late_arrival", "rank_news", "cooking"]
 
 
 static func percentile(sorted: Array, fraction: float) -> float:
@@ -53,9 +50,8 @@ static func markdown(t: Dictionary) -> String:
 	var misses: Dictionary = t.get("misses", {})
 	for slot in _ordered_slots(t.seconds):
 		var s := slot_stats(t.seconds[slot])
-		var label: String = slot + (" (out-of-band)" if slot in OUT_OF_BAND else "")
 		lines.append("| %s | %d | %.2f | %.2f | %.2f | %s | %d |" % [
-			label, s.n, s.median, s.p90, s.max, _score_text(t.scores.get(slot, [])),
+			slot, s.n, s.median, s.p90, s.max, _score_text(t.scores.get(slot, [])),
 			misses.get(slot, 0),
 		])
 	lines.append("")
@@ -76,9 +72,13 @@ static func markdown(t: Dictionary) -> String:
 	lines.append("- retirement: %s" % (
 		"day %d" % t.retired_day if t.retired_day > 0 else "not reached in %d" % t.days
 	))
-	lines.append("- final: day %d, rank %s, savings %d / %d" % [
-		t.final_day, t.final_rank, t.final_savings, t.retirement_target,
+	var standing: String = t.get("final_standing", "")
+	lines.append("- final: day %d, rank %s%s, savings %d / %d" % [
+		t.final_day, t.final_rank, "" if standing == "" else " " + standing,
+		t.final_savings, t.retirement_target,
 	])
+	lines.append("- season ends: %s" % _season_counts(t.get("seasons", [])))
+	lines.append("- season log: %s" % _season_log(t.get("seasons", [])))
 	lines.append("- chores skipped: %s" % _skips_text(t.skips))
 	lines.append("- free-time games played: %d" % t.freetime_games)
 	lines.append("- simulated: %d frames (%.1f s)" % [t.frames, t.frames / 60.0])
@@ -130,6 +130,32 @@ static func _bands_text(bands: Dictionary) -> String:
 	var parts: Array[String] = []
 	for band in BalanceConfig.BANDS:
 		parts.append("%s %d" % [band, bands.get(band, 0)])
+	return ", ".join(parts)
+
+
+## How many seasons ended, and how: up, down, a title, a title stripped, or
+## none (plain mailroom's bottom 2, or a mid-table season under a capped title).
+static func _season_counts(seasons: Array) -> String:
+	var counts := {
+		"promoted": 0, "relegated": 0, "title_inflation": 0, "title_stripped": 0, "none": 0,
+	}
+	for season in seasons:
+		counts[season.event] = counts.get(season.event, 0) + 1
+	return "%d (promoted %d, relegated %d, title %d, stripped %d, none %d)" % [
+		seasons.size(), counts.promoted, counts.relegated, counts.title_inflation,
+		counts.title_stripped, counts.none,
+	]
+
+
+## Every season end in run order: "d3 junior #6/6 relegated".
+static func _season_log(seasons: Array) -> String:
+	if seasons.is_empty():
+		return "none"
+	var parts: Array[String] = []
+	for season in seasons:
+		parts.append("d%d %s #%d/%d %s" % [
+			season.day, season.role, season.seat, season.of, season.event,
+		])
 	return ", ".join(parts)
 
 

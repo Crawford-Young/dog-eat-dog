@@ -30,8 +30,15 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var temptation_dwell_time: float = 0.25
 @export var temptation_pull_growth: float = 90.0
 ## The game-shaped hole in the evening — what one more round actually costs
-## in clock minutes. game.gd spends this per game_played signal.
+## in clock minutes. game.gd spends this per game_played signal, at the end of
+## the game's card.
 @export var freetime_game_minutes: float = 45.0
+## How long each game the pull plays holds the screen as its title card, in
+## real seconds (#19). The cursor, the pull and the clock wait it out.
+@export var freetime_card_seconds: float = 1.0
+## How long the clock label stays red after a game's minutes land, in real
+## seconds, so the jump reads as the cost it is.
+@export var freetime_jump_red_seconds: float = 0.75
 # Hard ceiling on the drift, in px/sec. Logoff is the loop's only exit, so an
 # uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
 # just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well
@@ -45,7 +52,7 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## How long a game's HIT/MISS/SKIP stamp holds before the next slot mounts, in
 ## real seconds. The DayClock holds still through it, as it does for the gag.
 @export var stamp_hold_seconds: float = 0.8
-@export var fail_performance_cost: float = 0.01
+@export var fail_reputation_cost: float = 0.01
 @export var fail_energy_cost: float = 3.0
 ## Per-game time limits in real seconds, and the score floors that make a game
 ## a MISS (issue #17). Difficulty hands each one to its game as a param.
@@ -55,6 +62,7 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## any energy. Base = sharp p90 from the #11 baseline. Max = sharp p90 at full
 ## deficit: autoplay sharp, seeds 1-5 x 30 days (n=137), on 6c6d8bd with
 ## Difficulty._deficit pinned to 1.0 in a throwaway copy, rounded to 0.1 s.
+## Cooking is the exception: its limit is the sloppy bot's p90 (#19 step 5).
 @export var wake_time_limit_base: float = 3.7  # sharp p90, #11 baseline
 @export var wake_time_limit_max: float = 17.0  # sharp p90 at d=1 (16.98), #17
 @export var brush_time_limit_base: float = 2.0  # sharp ~10% misses (2.1 was 0%, 1.9 46%), #18 step 10
@@ -69,9 +77,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## random phase, so the unlimited sharp run is 2.5 s median, p90 3.0 s at ramp
 ## 1.0 and 2.9 s at the shipped 1.3 (the old fixed start was 2.2 s, p90 2.25).
 @export var breakfast_time_limit_max: float = 2.9  # = base, measured, #18 step 10
-@export var cook_time_limit_base: float = 6.4  # sharp p90, #11 baseline
-## The verbs run at a fixed speed too (d=1 p90 6.43).
-@export var cook_time_limit_max: float = 6.4  # = base, measured, #17
+## The pan's limit is the sloppy bot's p90 on the one-pan recipe, measured with
+## no limit (#19 step 5 ruling): a slow player who keeps trying finishes, and
+## the spoils grade them. It is the p90 of the sloppy pans that cook through
+## (58 of 180 cooks over seeds 1-40, days 10); the rest are lost at the 3rd
+## spoil, sooner. An idle dog still times out.
+@export var cook_time_limit_base: float = 10.1  # sloppy p90, one pan, #19 step 5
+## The verbs run at a fixed speed, so the duration does not scale.
+@export var cook_time_limit_max: float = 10.1  # = base, #19 step 5
 @export var work_fail_score: float = 0.5  # MISS below it; ruling, #17
 ## MISS below it, and lunch scores in thirds (hits / 3 cues), so 0.01 misses
 ## exactly the no-hit lunch with the same "score < floor" rule as work.
@@ -80,7 +93,14 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_spoil_limit: int = 3  # the 3rd spoiled step (of 4) is a MISS; ruling, #17
 
 @export var typewriter_chars_per_sec: float = 30.0
-@export var sleep_hold_time: float = 1.4
+## Text beats (#19): a line shows whole and stays up for its reading time, a
+## base plus a time per word, unless a click or SPACE moves on first. The
+## grace is how long that input waits, so a press still in flight from the
+## screen before (a mash, a last click) cannot swallow the line. The office
+## stamp gags (warning, rank news, a late arrival) read for the same time.
+@export var read_base_seconds: float = 1.0
+@export var read_seconds_per_word: float = 0.2
+@export var read_grace_seconds: float = 0.5
 
 @export var work_drain: float = 12.0
 @export var selfcare_restore: float = 6.0
@@ -99,11 +119,25 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var salaries: Array[int] = [60, 90, 130]
 # QA ruling (issue #8): retirement pacing is a living-costs drain, not a raw
 # salary tally — rent + kibble, taken every close_day. The margin over this is
-# the only real saving. Margins at defaults: 15 / 45 / 85 per rank.
+# the only real saving. Margins at defaults: 15 / 45 / 85 per plain role; each
+# title word adds a slice of the gap to the next role (League.pay).
 @export var daily_living_cost: int = 45
-@export var promote_threshold: float = 0.7
-@export var promote_sustain_days: int = 3
-@export var demote_threshold: float = 0.25
+## Reputation (#19) is the one job stat. Each job slot rolls it toward the
+## slot's score by the slot's weight, so it is recency-weighted by
+## construction: a work day at these weights keeps 0.7 x 0.9 x 0.7 = 44% of
+## yesterday's, and a 3-day season has mostly forgotten its first day.
+@export var reputation_weight_work_am: float = 0.3
+@export var reputation_weight_lunch: float = 0.1
+@export var reputation_weight_work_pm: float = 0.3
+## The league (#19): the dog's coworkers, one table per role (League.ROLES).
+## Each coworker's skill is seeded at the role's base, give or take the
+## spread, so each role up is a tougher table and a promotion lands near its
+## bottom (ruling 2026-10-15). Each day a coworker posts their skill, give or
+## take the drift, and rolls toward it by reputation_day_weight(). First
+## values, set for the ride.
+@export var league_skill_base: Array[float] = [0.5, 0.65, 0.8]
+@export var league_skill_spread: float = 0.15
+@export var league_day_drift: float = 0.15
 ## The coffee cart is a shop (#18): coffee lifts work AM coffee_buff_tiers
 ## clarity tiers and crashes coffee_crash_drain after it; a snack lifts work PM
 ## snack_buff_tiers with no crash (user ruling 2026-10-14). "Both" is the two
@@ -146,6 +180,10 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var clock_red_fraction: float = 0.05
 @export var lateness_debit_per_min: float = 0.004
 @export var lateness_debit_cap: float = 0.12
+## In before the boss (#19): arriving with boss_slack_minutes or more to spare
+## before 8:00 bumps reputation by boss_bump. A late arrival never earns it.
+@export var boss_slack_minutes: float = 2.0
+@export var boss_bump: float = 0.02
 @export var shower_spots_base: int = 2
 @export var shower_spots_max: int = 5
 @export var shower_revolutions: float = 2.0
@@ -318,9 +356,13 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_tolerance_base: float = 0.2
 @export var cook_tolerance_max: float = 0.55
 ## The timing axis: the rhythm window narrows when tired, while tolerance
-## (above) widens to forgive what the narrower window costs.
-@export var cook_window_base: float = 0.3
-@export var cook_window_min: float = 0.15
+## (above) widens to forgive what the narrower window costs. It is every
+## verb's accept width, the beat window and the meter band alike. Bot-tuned
+## (#19 step 5) so a sharp cook spoils a step and still beats takeout (median
+## score 0.75) while a sloppy cook does not (median 0.25); at 0.12 sharp's
+## median was a clean 1.0.
+@export var cook_window_base: float = 0.09
+@export var cook_window_min: float = 0.045
 @export var cook_beat_speed: float = 1.2
 ## The drive home: the morning's road and car (top speed, accel, traffic
 ## rolls), shorter and with one wall fewer at every energy (test_difficulty).
@@ -347,11 +389,148 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## written under a headless display, whatever this says.
 @export var probes_enabled: bool = true
 
+## The evening's activities (#20): one couch, five gambles, one way out. Solo
+## ones swing tomorrow's bedtime refill (energy points), friends swings the
+## job's reputation (0..1), and all of them cost bedtime. Games keep
+## freetime_game_minutes and the fight keeps the temptation_* values above.
+## First guesses, waiting for the owner's ride.
+##
+## How hard each activity pulls next to the others, -1 (weakest) to 1
+## (strongest). The two ends are exactly one play's temptation_pull_growth
+## apart, so whatever was played last always out-pulls the rest at any energy.
+@export var evening_pull_lean_games: float = 0.2
+@export var evening_pull_lean_doomscroll: float = 0.6
+@export var evening_pull_lean_episode: float = 0.0
+@export var evening_pull_lean_book: float = -0.8
+@export var evening_pull_lean_friends: float = -0.3
+## Real seconds the "next episode in" bar takes to run out; 0 turns autoplay
+## off. Crossing the couch to cancel takes a flick, so this is a decision, not
+## a reflex test.
+@export var evening_autoplay_time: float = 4.0
+## Real seconds an outcome's line stays up, and how long the dog sleeps on the
+## couch before the evening ends when the book wins.
+@export var evening_outcome_hold: float = 2.0
+@export var evening_games_win_chance: float = 0.5
+@export var evening_games_energy_swing: float = 8.0
+@export var evening_doomscroll_minutes: float = 15.0
+@export var evening_doomscroll_good_chance: float = 0.25
+@export var evening_doomscroll_energy_gain: float = 2.0
+@export var evening_doomscroll_energy_loss: float = 4.0
+@export var evening_episode_minutes: float = 40.0
+@export var evening_episode_energy_min: float = 1.0
+@export var evening_episode_energy_max: float = 4.0
+@export var evening_book_minutes: float = 20.0
+@export var evening_book_energy: float = 3.0
+@export var evening_book_asleep_chance: float = 0.35
+## A chapter the dog falls asleep in is cut short. A full 20 minutes from the
+## home_by line (21:46) already misses the 22:00 early line, so without this the
+## book could never win the early band; 8 lands 21:54 plus the seconds it took.
+@export var evening_book_asleep_minutes: float = 8.0
+## Friends: whole minutes, rolled, and unknown until the bill lands.
+@export var evening_friends_minutes_min: int = 30
+@export var evening_friends_minutes_max: int = 60
+@export var evening_friends_good_chance: float = 0.5
+@export var evening_friends_reputation_min: float = 0.03
+@export var evening_friends_reputation_max: float = 0.1
+
+# --- issue #27: dumb ways to lose face ---
+## How long each microgame runs, in real seconds: its only timer. Fun night's
+## are about 3 s, a hazard 2-3 s.
+@export var micro_seconds: Dictionary = {
+	"mini_golf": 3.0,
+	"bowling": 3.0,
+	"trust_fall": 3.0,
+	"karaoke": 3.0,
+	"potluck": 2.8,
+	"escape_room": 3.0,
+	"printer": 2.5,
+	"standing_desk": 2.8,
+	"reply_all": 2.5,
+	"microwave_fish": 2.5,
+	"fire_drill": 2.5,
+	"boss_walks_by": 2.2,
+}
+## Each microgame's difficulty, in its verb's own params (scripts/minigames/
+## microgames/*_verb.gd says what each one means). First guesses, set so a hand
+## that needs half a second to read the prompt can win every one
+## (test_microgame_table plays them all that way); the ride and the bot tune them.
+@export var micro_params: Dictionary = {
+	"mini_golf": {"speed": 0.6, "center": 0.65, "width": 0.2, "center_jitter": 0.15},
+	"bowling": {"speed": 0.3, "width": 0.24, "travel": 0.3},
+	"trust_fall": {"grace": 0.6, "wiggle": 0.05},
+	"karaoke": {"speed": 1.6, "window": 0.4, "taps": 3},
+	"potluck": {},
+	"escape_room": {"target": 8, "decay": 1.5},
+	"printer": {"target": 8},
+	"standing_desk": {"speed": 0.7, "center": 0.75, "width": 0.18, "sag": 0.5},
+	"reply_all": {"grace": 0.4},
+	"microwave_fish": {"speed": 0.3, "window": 0.12, "one_pass": true},
+	"fire_drill": {"shuffle_seconds": 0.9},
+	"boss_walks_by": {"speed_min": 0.45, "speed_max": 0.6, "window": 0.7,
+			"one_pass": true, "from_start": true},
+}
+## The first day each event can happen, and its odds: fun night per evening, the
+## others per work slot. First guesses, for the bot to tune.
+@export var fun_night_first_day: int = 4
+@export var fun_night_chance: float = 0.15
+@export var hazard_first_day: int = 2
+@export var hazard_chance: float = 0.3
+@export var boss_walk_first_day: int = 3
+@export var boss_walk_chance: float = 0.2
+@export var watched_shift_first_day: int = 5
+@export var watched_shift_chance: float = 0.15
+## Fun night draws this many microgames, no repeats.
+@export var fun_night_games_min: int = 3
+@export var fun_night_games_max: int = 4
+## Reputation (0..1) at stake. A fun night always moves it by at least the min,
+## up or down, and by the max when every game went the same way; the other two
+## only ever cost. For scale, lateness_debit_cap is 0.12.
+@export var fun_night_swing_min: float = 0.08
+@export var fun_night_swing_max: float = 0.16
+@export var hazard_reputation_cost: float = 0.03
+@export var boss_reputation_cost: float = 0.06
+## A shift with the boss watching: how much of each word's and email's window is
+## left, how much of the gap between emails, and how many shifts it counts as.
+## The gap is in because it is triage's pace: a hand quick enough to beat the
+## arrivals never meets the email window at all. 0.75 leaves a junior a 1.0 s
+## word, about the 0.9 s the ride probes measured; a first guess past that.
+@export var watched_window_scale: float = 0.75
+@export var watched_gap_scale: float = 0.75
+@export var watched_shift_weight: float = 2.0
+## The beats around a microgame, in real seconds, and the typing pace of their
+## lines (chars per second). Short on purpose: a fun night plays four of them.
+## Gag is the pop on a loss, stamp the named one after it, line how long a typed
+## win line stays up once it is all there.
+@export var micro_gag_seconds: float = 0.7
+@export var micro_stamp_seconds: float = 1.1
+@export var micro_line_hold_seconds: float = 0.8
+@export var micro_text_speed: float = 60.0
+@export var fun_night_title_seconds: float = 2.0
+## How long the boss's shadow takes to cross before the game starts: the warning.
+@export var boss_telegraph_seconds: float = 1.4
+
 
 ## The morning's game-minute budget, derived. game.gd builds every DayClock
 ## from this; nothing stores it.
 func morning_budget() -> float:
 	return maxf(work_start_minutes - morning_start_minutes, 0.0)
+
+
+## How far one whole work day rolls reputation toward the day's scores, derived
+## from the three slot weights: the share a work day does not keep. A coworker
+## rolls by it, so both sides of the league share one recency.
+func reputation_day_weight() -> float:
+	return 1.0 - (1.0 - reputation_weight_work_am) * (1.0 - reputation_weight_lunch) \
+			* (1.0 - reputation_weight_work_pm)
+
+
+## The reading-time params every text beat takes (TextBeat).
+func read_params() -> Dictionary:
+	return {
+		"read_base": read_base_seconds,
+		"read_per_word": read_seconds_per_word,
+		"read_grace": read_grace_seconds,
+	}
 
 
 ## What each thing on the coffee cart costs, keyed by the card's choice. Both is

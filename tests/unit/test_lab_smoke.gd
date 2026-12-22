@@ -83,16 +83,33 @@ func test_preset_state_flush_seeds_savings_one_margin_under_target() -> void:
 	var state: GameState = lab._preset_state("flush")
 	assert_eq(
 		state.wallet.savings,
-		lab.cfg.retirement_target - (lab.cfg.salaries[state.rank] - lab.cfg.daily_living_cost),
+		lab.cfg.retirement_target
+				- (League.pay(state.rank, state.league.title_words, lab.cfg) - lab.cfg.daily_living_cost),
 		"one paid day's margin crosses the retirement target",
 	)
 
 
-func test_preset_state_on_warning_seeds_warning_and_low_performance() -> void:
+## The mailroom is the floor (ride ruling 2026-10-15), so the only warning
+## left is the review telegraph: a junior in the bottom two on the morning of
+## the season's last day.
+func test_preset_state_on_warning_seeds_a_junior_under_review() -> void:
 	var lab := _fresh_lab()
 	var state: GameState = lab._preset_state("on_warning")
 	assert_true(state.warning)
-	assert_eq(state.performance, 0.2)
+	assert_eq(state.reputation, 0.2)
+	assert_eq(state.rank, 1, "junior: the mailroom has no review to warn of")
+
+
+func test_the_on_warning_preset_rides_the_review_morning_of_the_seasons_last_day() -> void:
+	var lab := _fresh_lab()
+	lab._launch_day("on_warning")
+	var day: Control = lab.get_node("%Host").get_child(0)
+	var league: League = day.state.league
+	assert_eq(league.role, 1)
+	assert_eq(league.day, league.season_days(), "the review closes today")
+	assert_true("warning" in day.schedule.slots(), "the morning carries the talk")
+	assert_gt(league.seat, league.seats() - League.ROLES[1].relegate,
+			"and the dog sits in the bottom two, as the talk says")
 
 
 func test_preset_state_wreck_morning_seeds_energy_below_the_sick_threshold() -> void:
@@ -223,6 +240,8 @@ func test_the_debt_preset_writes_the_sleep_beats_ledger_line() -> void:
 	var params: Dictionary = lab._params_for_debt("sleep", lab.cfg.sleep_debt_cap_minutes)
 	assert_string_contains(params.ledger, "running on fumes")
 	assert_true(params.has("bed_clock"), "the beat needs a time to state")
+	assert_eq(params.read_base, lab.cfg.read_base_seconds, "it reads on the shipped time")
+	assert_false(params.has("hold"), "no hand-rolled hold is left")
 
 
 func test_the_in_debt_day_preset_starts_a_dog_near_the_cliff() -> void:
@@ -289,3 +308,30 @@ func test_the_progress_slider_sits_in_the_menu_after_the_rank_row() -> void:
 	var row: Node = lab._progress_slider.get_parent()
 	assert_eq(row.get_parent(), rank_row.get_parent(), "a row of the same menu")
 	assert_eq(row.get_index(), rank_row.get_index() + 1)
+
+
+## The office-talk ride (#19 step 3b): one full office day, morning through the
+## summary, on the last day of a junior season, so the ride crosses a season
+## end with the buzzword lunch in it.
+func test_preset_state_season_end_seats_a_junior_mid_pack() -> void:
+	var lab := _fresh_lab()
+	var state: GameState = lab._preset_state("season_end")
+	assert_eq(state.rank, 1, "junior")
+	assert_almost_eq(state.reputation, lab.cfg.league_skill_base[1], 0.0001,
+			"level with the junior table's skill, so the day decides the season")
+
+
+func test_the_season_end_preset_rides_a_whole_day_on_the_seasons_last_day() -> void:
+	var lab := _fresh_lab()
+	assert_eq(lab._preset_start_slot("season_end"), "", "from the morning, not a fast-forward")
+	lab._launch_day("season_end")
+	var day: Control = lab.get_node("%Host").get_child(0)
+	var league: League = day.state.league
+	assert_eq(league.role, 1, "seated at the junior table")
+	assert_gt(league.season_days(), 1, "precondition: a season longer than a day")
+	assert_eq(league.day, league.season_days(), "today is the season's last day")
+	assert_eq(day.schedule.current(), "wake", "the ride starts at the morning")
+	assert_true("lunch" in day.schedule.slots() and "work_pm" in day.schedule.slots(),
+			"the day has the lunch talk and the triage")
+	var close: Dictionary = league.close_day(day.state, lab.cfg)
+	assert_true(close.season_end, "the day's close settles the season")

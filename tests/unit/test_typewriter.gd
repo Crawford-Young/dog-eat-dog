@@ -62,3 +62,48 @@ func test_non_positive_rate_reveals_instantly() -> void:
 	t.advance(0.001)
 	assert_true(t.is_done())
 	assert_eq(t.visible_text(), "hello")
+
+
+## The pan's instruction (#19 step 7): a lead shows whole at once, and the
+## rest types after it.
+func test_a_shown_lead_is_whole_at_once_and_the_rest_types_after_it() -> void:
+	var t := Typewriter.new("DO IT\nflavour", 10.0, 6)
+	assert_eq(t.visible_text(), "DO IT\n")
+	t.advance(0.25)
+	assert_eq(t.visible_text(), "DO IT\nfl")
+	t.advance(10.0)
+	assert_true(t.is_done())
+
+
+func test_restart_shows_no_lead_unless_asked() -> void:
+	var t := Typewriter.new("DO IT", 10.0, 5)
+	t.restart("again")
+	assert_eq(t.visible_count(), 0)
+	t.restart("DO IT\nagain", 10.0, 6)
+	assert_eq(t.visible_text(), "DO IT\n")
+
+
+func test_a_lead_past_the_text_shows_it_all() -> void:
+	assert_true(Typewriter.new("hi", 10.0, 9).is_done())
+
+
+## A line on a laid-out screen is laid out whole and revealed in place (#19),
+## so it neither rewraps nor pushes what is under it while it types.
+func test_a_revealed_line_has_its_room_from_the_start() -> void:
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = 60.0
+	add_child_autofree(label)
+	var typer := TypewriterLabel.new()
+	add_child_autofree(typer)
+	typer.bind(label, true)
+	typer.play("a line that wraps", 10.0)
+	assert_eq(label.text, "a line that wraps")
+	assert_eq(label.visible_characters, 0)
+	var lines := label.get_line_count()
+	assert_gt(lines, 1, "precondition: it wraps")
+	typer._process(0.35)
+	assert_eq(label.visible_characters, 3)
+	assert_eq(label.get_line_count(), lines)
+	typer.skip()
+	assert_eq(label.visible_ratio, 1.0)

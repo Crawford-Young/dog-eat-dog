@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## The two players the bot can be. Every number here is meant to be humanly
-## achievable: sharp p90 becomes the minigame time limits, so a superhuman
-## profile would set limits no person can meet.
+## achievable: sharp p90 becomes the minigame time limits (sloppy p90 the
+## pan's, #19 step 5), so a superhuman profile would set limits no person can
+## meet.
 ##
 ## Skill knobs (seconds unless noted):
 ##   orient           time spent taking in a freshly hosted screen before
@@ -39,7 +40,9 @@ extends RefCounted
 ##   cook_every      dinner: cook when day % cook_every == 0, else takeout;
 ##                   1 = always cook. Cooks when takeout is greyed out (not
 ##                   enough savings)
-##   freetime_games  games let through each night before logging off
+##   freetime_games  games let through each night before logging off. The
+##                   pull's dwell beats any log-off, so it takes one more
+##                   (sharp's 0 plays about one a night; #19 step 5 ruling)
 ##   retire          always take the retire offer (ends the run)
 
 const PROFILES := {
@@ -69,7 +72,7 @@ const PROFILES := {
 		"misdrop": 0.0,
 		"shoes_first": 0.0,
 		"coffee": ["both", "coffee", "water"],
-		"cook_every": 1,
+		"cook_every": 2,
 		"freetime_games": 0,
 	},
 	"sloppy": {
@@ -118,7 +121,13 @@ static func policy_rows(profile: Dictionary) -> Array[String]:
 		],
 		"coffee: %s" % ", else ".join(PackedStringArray(profile.coffee)),
 		"dinner: %s (cook when takeout is unaffordable)" % dinner,
-		"free-time games per night: %d" % profile.freetime_games,
+		"free-time games per night: %s" % _freetime_text(profile.freetime_games),
 		"skippable chores skipped: %d%%" % roundi(profile.skip * 100.0),
 		"retire: take the offer the first morning it appears",
 	]
+
+
+static func _freetime_text(games: int) -> String:
+	if games == 0:
+		return "logs off at once; the pull takes one"
+	return "lets %d through, then logs off; the pull takes one more" % games

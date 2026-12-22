@@ -4,6 +4,7 @@ extends GutTest
 ## markdown table and the JSON dump, so the loss rules can be tuned.
 
 const Report := preload("res://scripts/dev/autoplay/report.gd")
+const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 
 
 func _tally() -> Dictionary:
@@ -96,3 +97,85 @@ func test_the_report_prints_the_bed_band_of_every_night() -> void:
 
 func test_a_tally_without_bands_still_prints() -> void:
 	assert_string_contains(Report.markdown(_tally()), "- bed bands: early 0, mid 0, late 0")
+
+
+## The league (#19): where the run ended in its table, and every season's end.
+func test_the_report_prints_the_final_standing() -> void:
+	var tally := _tally()
+	tally["final_rank"] = "junior"
+	tally["final_standing"] = "#3 of 6"
+	assert_string_contains(Report.markdown(tally),
+			"- final: day 2, rank junior #3 of 6, savings 10 / 4000")
+
+
+func test_the_report_logs_every_season_end() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 1, "of": 8, "event": "promoted"},
+		{"day": 3, "role": "junior", "seat": 6, "of": 6, "event": "relegated"},
+	]
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown, "- season ends: 2 (promoted 1, relegated 1, title 0, stripped 0, none 0)")
+	assert_string_contains(markdown,
+			"- season log: d1 mailroom #1/8 promoted, d3 junior #6/6 relegated")
+	var parsed: Dictionary = JSON.parse_string(Report.json(tally))
+	assert_eq(parsed.seasons.size(), 2)
+
+
+func test_a_tally_without_seasons_still_prints() -> void:
+	var markdown := Report.markdown(_tally())
+	assert_string_contains(markdown, "- season ends: 0 (promoted 0, relegated 0, title 0, stripped 0, none 0)")
+	assert_string_contains(markdown, "- season log: none")
+
+
+## Ride ruling 2026-10-15 cut reply-all: no profile has a rate, and the report
+## prints no reply-all row.
+func test_no_profile_replies_all() -> void:
+	for name in Profiles.names():
+		assert_false(Profiles.PROFILES[name].has("reply_all"), name)
+		var tally := _tally()
+		tally.profile = name
+		assert_false(Report.markdown(tally).contains("reply-all"), name)
+
+
+## A season that settles no event (plain mailroom's bottom 2, or mid-table
+## under a capped title) logs "none".
+## With the mailroom as the floor (ride ruling 2026-10-15) a weak dog reaches
+## the cap in five days, so the count names those seasons too.
+func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 8, "of": 8, "event": "title_inflation"},
+		{"day": 2, "role": "mailroom", "seat": 8, "of": 8, "event": "none"},
+	]
+	assert_string_contains(Report.markdown(tally),
+			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 0, none 1)")
+
+
+## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
+## says how many games the bot lets through and that the pull takes one more.
+func test_the_free_time_policy_row_counts_the_game_the_pull_takes() -> void:
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
+			"free-time games per night: logs off at once; the pull takes one")
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sloppy),
+			"free-time games per night: lets 2 through, then logs off; the pull takes one more")
+
+
+## #19 step 6: sharp cooks every other day, so the gate plays takeout nights
+## too (it never did while sharp always cooked).
+func test_sharp_cooks_every_other_day_and_takes_out_between() -> void:
+	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
+			"dinner: cook every 2 days, takeout otherwise (cook when takeout is unaffordable)")
+
+
+## Evening ride ruling 2026-10-15: the bottom 2 of a titled rung strips a word.
+func test_the_season_count_includes_the_strips() -> void:
+	var tally := _tally()
+	tally["seasons"] = [
+		{"day": 1, "role": "mailroom", "seat": 8, "of": 8, "event": "title_inflation"},
+		{"day": 2, "role": "mailroom", "seat": 7, "of": 8, "event": "title_stripped"},
+	]
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown,
+			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 1, none 0)")
+	assert_string_contains(markdown, "d2 mailroom #7/8 title_stripped")

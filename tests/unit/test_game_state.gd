@@ -19,11 +19,32 @@ func test_energy_clamps_low() -> void:
 	assert_eq(s.energy, 0.0)
 
 
-func test_work_score_rolls_toward_new_score() -> void:
+func test_a_score_rolls_reputation_toward_it_by_its_weight() -> void:
 	var s := GameState.new()
-	s.performance = 0.5
-	s.record_work_score(1.0)
-	assert_almost_eq(s.performance, 0.65, 0.001)  # 0.5*0.7 + 1.0*0.3
+	s.reputation = 0.5
+	s.record_score(1.0, 0.3)
+	assert_almost_eq(s.reputation, 0.65, 0.001)  # 0.5*0.7 + 1.0*0.3
+	s.record_score(0.0, 0.1)
+	assert_almost_eq(s.reputation, 0.585, 0.001)  # 0.65*0.9 + 0.0*0.1
+
+
+func test_a_recorded_score_keeps_reputation_in_range() -> void:
+	var s := GameState.new()
+	s.record_score(3.0, 1.0)
+	assert_eq(s.reputation, 1.0, "a score above 1 lands at the top")
+	s.record_score(-3.0, 1.0)
+	assert_eq(s.reputation, 0.0, "and below 0 at the floor")
+	s.record_score(1.0, 2.0)
+	assert_eq(s.reputation, 1.0, "a weight past 1 still only replaces, never overshoots")
+
+
+func test_bumping_reputation_clamps_at_the_top() -> void:
+	var s := GameState.new()
+	s.reputation = 0.99
+	s.bump_reputation(0.05)
+	assert_eq(s.reputation, 1.0)
+	s.bump_reputation(-2.0)
+	assert_eq(s.reputation, 0.0, "a debit through the same door floors at 0")
 
 
 func test_next_day_sets_energy_from_bedtime() -> void:
@@ -207,6 +228,22 @@ func test_the_sick_pin_breaks_because_the_debt_moves() -> void:
 		"a maxed debt, less the 240 a sick day sleeps past the need",
 	)
 	assert_gt(s.energy, pinned, "the ceiling lifted instead of staying pinned")
+
+
+## The summary's sick-morning telegraph reads this the night before, so asking
+## changes nothing and the answer is what the morning then does (#19).
+func test_waking_energy_is_a_read_only_look_at_tomorrow() -> void:
+	var s := GameState.new()
+	s.bedtime = "late"
+	s.energy = 50.0
+	s.brushed_today = true
+	# 0.5*50 + 0.5*35, less the skipped shower.
+	var expected: float = 0.5 * 50.0 + 0.5 * cfg.sleep_energy["late"] - cfg.skip_shower_penalty
+	assert_almost_eq(s.waking_energy(cfg), expected, 0.0001)
+	assert_eq(s.energy, 50.0, "only a look")
+	assert_eq(s.day, 1)
+	s.start_next_day(cfg)
+	assert_almost_eq(s.energy, expected, 0.0001)
 
 
 func test_no_debt_leaves_the_old_behaviour_untouched() -> void:

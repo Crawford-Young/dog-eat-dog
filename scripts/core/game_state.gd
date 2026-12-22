@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 
 var energy: float = 65.0
-var performance: float = 0.5
+var reputation: float = 0.5
 var day: int = 1
 var brushed_today: bool = false
 var showered_today: bool = false
@@ -14,9 +14,13 @@ var ledger := SleepLedger.new()
 ## threading cfg through every caller would put a resource in every minigame's
 ## reach. Nothing else may write it.
 var energy_ceiling: float = 100.0
+## The role, League.ROLES' index; only the league moves it.
 var rank: int = 0
+## Tomorrow morning's office talk: the relegation telegraph.
 var warning: bool = false
-var promote_streak: int = 0
+## The dog's standing among its coworkers. game.gd starts it on the run's own
+## league stream, so it is unseated until then.
+var league := League.new()
 var coffee_today: bool = false
 var snack_today: bool = false
 var sick_today: bool = false
@@ -27,8 +31,15 @@ func apply_energy(delta: float) -> void:
 	energy = clampf(energy + delta, 0.0, energy_ceiling)
 
 
-func record_work_score(score: float) -> void:
-	performance = clampf(performance * 0.7 + score * 0.3, 0.0, 1.0)
+## Rolls reputation toward a job slot's `score` by the slot's `weight`, so the
+## latest days count most (#19).
+func record_score(score: float, weight: float) -> void:
+	reputation = lerpf(reputation, clampf(score, 0.0, 1.0), clampf(weight, 0.0, 1.0))
+
+
+## A flat change to reputation (a bump or a debit), kept within 0..1.
+func bump_reputation(delta: float) -> void:
+	reputation = clampf(reputation + delta, 0.0, 1.0)
 
 
 ## Recomputes the ceiling and pulls current energy down under it. Called
@@ -38,25 +49,30 @@ func refresh_ceiling(cfg: BalanceConfig) -> void:
 	energy = clampf(energy, 0.0, energy_ceiling)
 
 
+## The energy the dog wakes with tomorrow, as the day stands now. Read-only:
+## start_next_day wakes the dog with it, and the summary reads it the night
+## before to warn of a sick morning.
+func waking_energy(cfg: BalanceConfig) -> float:
+	# Sick recovery replaces the bedtime formula: the burrow's mash score
+	# already decided tomorrow's energy. No brush or shower penalty on a sick
+	# day — the schedule never offered either. The ceiling still caps it.
+	if sick_today:
+		return clampf(sick_recovery, 0.0, energy_ceiling)
+	# Wave-2 QA ruling (issue #5): sleep is a blend of leftover energy and the
+	# bedtime target, not a full reset — exhaustion carries over.
+	var waking: float = cfg.energy_carry_weight * energy \
+			+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[bedtime]
+	if not brushed_today:
+		waking -= cfg.skip_brush_penalty
+	if not showered_today:
+		waking -= cfg.skip_shower_penalty
+	return clampf(waking, 0.0, energy_ceiling)
+
+
 func start_next_day(cfg: BalanceConfig) -> void:
 	day += 1
 	refresh_ceiling(cfg)
-	if sick_today:
-		# Sick recovery replaces the bedtime formula: the burrow's mash score
-		# already decided tomorrow's energy. No brush or shower penalty on a
-		# sick day — the schedule never offered either.
-		energy = sick_recovery
-	else:
-		# Wave-2 QA ruling (issue #5): sleep is a blend of leftover energy and
-		# the bedtime target, not a full reset — exhaustion carries over.
-		var leftover := energy
-		energy = cfg.energy_carry_weight * leftover \
-				+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[bedtime]
-		if not brushed_today:
-			energy -= cfg.skip_brush_penalty
-		if not showered_today:
-			energy -= cfg.skip_shower_penalty
-	energy = clampf(energy, 0.0, energy_ceiling)
+	energy = waking_energy(cfg)
 	brushed_today = false
 	showered_today = false
 	coffee_today = false

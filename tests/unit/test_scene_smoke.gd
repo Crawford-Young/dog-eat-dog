@@ -77,7 +77,7 @@ func test_the_dinner_card_lets_the_mouse_reach_its_buttons() -> void:
 func test_sleep_scene_instantiates() -> void:
 	var node = load("res://scenes/minigames/sleep.tscn").instantiate()
 	add_child_autofree(node)
-	node.setup({"bedtime": "late", "text_speed": 30.0, "hold": 1.4})
+	node.setup({"bedtime": "late"})
 	assert_not_null(node)
 
 
@@ -134,18 +134,21 @@ func test_retire_offer_scene_instantiates() -> void:
 	assert_not_null(node)
 
 
-func test_warning_scene_instantiates() -> void:
-	var node = load("res://scenes/minigames/warning.tscn").instantiate()
-	add_child_autofree(node)
-	node.setup({"text": "x", "text_speed": 30.0, "hold": 0.0})
-	assert_not_null(node)
-
-
 func test_sick_scene_instantiates() -> void:
 	var node = load("res://scenes/minigames/sick.tscn").instantiate()
 	add_child_autofree(node)
-	node.setup({"burrow_target": 4, "burrow_time": 0.5, "text_speed": 0.0})
+	node.setup({"burrow_target": 4, "burrow_time": 0.5})
 	assert_not_null(node)
+
+
+## A click moves a text beat on through _unhandled_input, which never sees a
+## click a Control already ate.
+func test_the_text_beats_let_a_click_through() -> void:
+	for scene in ["sleep", "sick"]:
+		var node: Minigame = load("res://scenes/minigames/%s.tscn" % scene).instantiate()
+		add_child_autofree(node)
+		var blockers: Array = _mouse_blockers(node)
+		assert_eq(blockers.size(), 0, "%s: these nodes eat the click: %s" % [scene, str(blockers)])
 
 
 func test_shower_scene_instantiates() -> void:
@@ -216,6 +219,19 @@ func test_breakfast_survives_all_three_beats() -> void:
 	assert_signal_emitted(node, "finished")
 
 
+## The beat beat() hands out is the one a press is judged on, and each press
+## brings the next: the autoplay bot times its SPACE off it.
+func test_breakfast_hands_out_the_beat_it_judges() -> void:
+	var node: Minigame = load("res://scenes/minigames/breakfast.tscn").instantiate()
+	add_child_autofree(node)
+	node.setup({"window": 0.3, "speed": 1.6, "beats": 3})
+	var first: BeatTimer = node.beat()
+	first.position = 0.5
+	node._press()
+	assert_eq(node.probe_detail().offsets, [0.0], "the press read that beat dead centre")
+	assert_ne(node.beat(), first, "the press brought the next beat")
+
+
 ## Each beat starts the marker at a phase drawn from the game's own rng, not
 ## always at the left end: a fixed start made the first centre crossing land on
 ## the same instant every time, so a ramp that moved it past a reaction time
@@ -228,7 +244,7 @@ func _breakfast_beat_starts(seed_value: int) -> Array:
 	node.setup({"window": 0.3, "speed": 1.6, "beats": 3, "rng": rng})
 	var starts: Array = []
 	for i in 3:
-		starts.append([node._beat.position, node._beat.get("_dir")])
+		starts.append([node.beat().position, node.beat().direction()])
 		node._press()
 	return starts
 
@@ -339,10 +355,7 @@ func test_the_sleep_beat_states_the_real_bed_time_and_the_ledger() -> void:
 		"bedtime": "late",
 		"bed_clock": "23:41",
 		"ledger": "7h19 tonight. running short.",
-		"text_speed": 99999.0,
-		"hold": 0.01,
 	})
-	await wait_physics_frames(2)
 	var text: String = node.get_node("%Line").text
 	assert_string_contains(text, "23:41")
 	assert_string_contains(text, "running short")
@@ -362,11 +375,11 @@ func test_no_band_copy_hardcodes_a_wall_clock_hour() -> void:
 ## everywhere. similar to breakfast" — the gesture contract is click-anywhere/SPACE
 ## press, with no per-gesture recognizers.
 ## issue #11 round 5, user ruling: "stirring a pot should not be rhythm."
-## Chop/transfer stay press-graded (BeatTimer); stir/pour become hold-graded
-## (HoldMeter) — press starts the hold, release commits. window: 1.0 makes
-## every beat/band accept, same simplification test_the_cooking_scene_
-## walks_its_recipe_and_finishes already uses via tolerance: 1.0 — this test
-## is about the input chain reaching finished, not grading precision.
+## The drop and the flip are press-graded (a BeatTimer); the stir and the plate
+## are hold-graded (a HoldMeter): the press starts the hold, the release
+## commits. window: 1.0 makes every beat and band accept: this test is about
+## the input chain reaching finished, not grading precision (that is
+## test_cooking_minigame.gd).
 func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
@@ -387,11 +400,9 @@ func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 	var mouse_release := InputEventMouseButton.new()
 	mouse_release.pressed = false
 	mouse_release.button_index = MOUSE_BUTTON_LEFT
-	# chop: 3 presses
+	# drop: 2 presses, flip: 1 press
 	for _i in range(3):
 		node._unhandled_input(space)
-	# transfer: 1 press
-	node._unhandled_input(space)
 	# stir (issue #11 round 6: mouse-only) — press starts the hold, circle
 	# the pan three full turns (well past STIR_MIN_RADIUS) to feed the
 	# tracker, mouse release commits.
@@ -405,36 +416,13 @@ func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 		motion.position = pan_center + Vector2.RIGHT.rotated(angle) * 40.0
 		node._unhandled_input(motion)
 	node._unhandled_input(mouse_release)
-	# pour: same hold/release shape, SPACE still fine
+	# plate: the same hold/release shape, and SPACE is fine
 	node._unhandled_input(space)
 	for _i in range(10):
 		node._process(0.1)
 	node._unhandled_input(release)
 	await wait_physics_frames(2)
 	assert_eq(got.size(), 1, "the pan finished exactly once")
-
-
-func test_the_cooking_scene_walks_its_recipe_and_finishes() -> void:
-	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
-	add_child_autofree(node)
-	var got: Array = []
-	node.finished.connect(func(r: Dictionary) -> void: got.append(r))
-	node.setup({"tolerance": 1.0, "text_speed": 300.0})
-	await wait_physics_frames(2)
-	for verb in CookingSession.VERBS:
-		node._commit(verb, 1.0)
-	await wait_physics_frames(2)
-	assert_eq(got.size(), 1, "the pan finished exactly once")
-	assert_eq(got[0].score, 1.0)
-
-
-func test_the_cooking_progress_bar_reads_a_zero_to_one_fraction() -> void:
-	# Range nodes default to 0..100, and this scene writes a 0..1 fraction into
-	# it. The default would render 4% for a finished pan and no test would
-	# notice — the bar is display-only.
-	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
-	add_child_autofree(node)
-	assert_eq(node.get_node("%Progress").max_value, 1.0)
 
 
 func test_cooking_lets_the_mouse_reach_the_game() -> void:
@@ -449,8 +437,8 @@ func test_cooking_lets_the_mouse_reach_the_game() -> void:
 func test_the_cooking_scene_has_visible_gesture_targets() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
-	for unique_name in ["%Pan", "%PanFill", "%Board", "%Carrots", "%Ladle", "%LadleFill",
-			"%GestureBar", "%StirSpot", "%PanGlow", "%Knife", "%FillLine"]:
+	for unique_name in ["%Pan", "%PanArt", "%PanCues", "%StirSpot", "%TapRow", "%Plate", "%HoldArt",
+			"%PlateCues", "%StepMarks"]:
 		assert_not_null(node.get_node(unique_name), "%s is missing" % unique_name)
 
 

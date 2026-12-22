@@ -28,11 +28,11 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 
 Override the Godot binary with the `GODOT` env var.
 
-`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days and final rank and savings. `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
+`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat and savings, and every season end (a count by outcome and a log). `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
 
 ## Losing a Game
 
-Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and performance (drive, drive home, work and free time are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
+Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and reputation (drive, drive home, work and free time are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
 
 | Slot | Lost when |
 |---|---|
@@ -47,7 +47,7 @@ Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a lit
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
 
-The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's rank.
+The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
 
 ## Web Export
 
@@ -73,13 +73,19 @@ The commute is about ten seconds of driving for a clean run, and it is still the
 
 The morning is meant to be a mad dash you can just barely make. A clean, fast one gets in early. One dawdle, one skipped chore, or a bad run of traffic does not.
 
-The clock's colour is the warning: **calm → amber → red** as 8:00 closes in, so arriving late always begins from a visibly red clock. But red is a telegraph, not a promise — the traffic on any given morning is rolled fresh when the commute starts, and a bad roll can show you the red with nothing left to do about it. Some mornings you are late just because. Skipping a chore does not buy time back either: it costs a flat time penalty on top of its stat penalty, so ducking out is never a shortcut. However late the dog is, it is cashed out at the end of the commute — the dog slinks in and the day's performance takes a capped debit.
+The clock's colour is the warning: **calm → amber → red** as 8:00 closes in, so arriving late always begins from a visibly red clock. But red is a telegraph, not a promise — the traffic on any given morning is rolled fresh when the commute starts, and a bad roll can show you the red with nothing left to do about it. Some mornings you are late just because. Skipping a chore does not buy time back either: it costs a flat time penalty on top of its stat penalty, so ducking out is never a shortcut. However late the dog is, it is cashed out at the end of the commute — the dog slinks in and its reputation takes a capped debit. Get in with two minutes or more to spare and you were in before the boss, a small reputation bump.
+
+**Reputation** is the one job stat. Morning work, lunch and afternoon work each pull it toward how that game went (afternoon and morning work count most, lunch a little), and the latest days count most, so a bad week is forgotten in about three good days.
+
+**The league.** Each role is a league table: the dog against its coworkers, ranked by reputation. The mailroom seats 8 and settles every evening, junior seats 6 over a 2-day season, associate 4 over 3. The coworkers post a day of their own every day, so standing still is falling behind. At a season's end the top seats go up a role (2 from the mailroom, 1 from junior) and keep their reputation against a tougher table; everyone in between gets a longer title. Every title word is a promotion with a raise: it adds a sixth of the gap to the next role's pay (mailroom 60, senior mailroom 65, up to 85 at five words, while junior starts at 90), so a real promotion still pays more. The bottom 2 of a titled rung lose their newest word and its raise; with no word to lose, they go down a role. Plain mailroom is the floor: there the bottom 2 earn nothing, neither a title nor a loss. A dog in the bottom 2 on the morning of a junior or associate season's last day gets a "per my last email" warning. A sick day counts as a league day: the dog posts nothing while the coworkers post theirs. The season's news lands as a "per my last email" stamp right after afternoon work, never in the day summary.
+
+**The day summary.** Each day ends on one screen: the pay that came in and the rent and kibble that went out, the table the season was played on with every seat, the dog's own row lit, and the seats it moved, then how the dog feels. The table is ranks only. Green marks the seats that go up; red marks the ones that drop, or, on a titled rung, lose a title word. A season's last day reads "final table". The last lines are the stink, if the dog skipped its shower, and an amber warning when tomorrow might be a sick day.
 
 ## The Evening Clock
 
 The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **9:30** on the drive home and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **10:00** is an early night, before **11:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
 
-Every game played in free time costs 45 minutes of that clock, so "one more game" is a real trade. Dinner is the other trade: cooking costs clock, so bed comes later; takeout costs $12 and no clock, and fills the dog about as much as a middling cook.
+Every game played in free time costs 45 minutes of that clock, so "one more game" is a real trade. Each game the pull plays takes the screen for a second as a title card (the cursor and the clock wait), then the clock jumps the 45 minutes and flashes red. Dinner is the other trade: cooking costs clock, so bed comes later; takeout costs $12 and no clock, and fills the dog about as much as a middling cook.
 
 Late nights go on a sleep ledger. A bedtime that leaves less than a full night adds to the dog's sleep debt; a long night pays it back, up to a banked surplus. Debt has exactly one effect: it lowers how awake the dog can get at all, so coffee and food stop refilling it to full. Enough chronic lateness reaches a sick day, and the sick day sleeps the debt back down — one sick day, never a spiral. The sleep beat prints one line about it each night: *banked*, *square*, *running short* or *running on fumes*. Debt is never a gauge on screen.
 
@@ -95,16 +101,16 @@ Late nights go on a sleep ledger. A bedtime that leaves less than a full night a
 | Drive | `A`/`D` (or `←`/`→`) to change lane across five lanes. Traffic comes in walls, usually with one lane open — but some walls block all five, and how fast the whole road is moving is rolled fresh each morning. A car ahead pins your speed until you weave around it. Walls shear apart as they roll, so a solid one always opens eventually; reading the stagger early is the skill. Miles-to-go and your speed read out beside the progress bar. **Nothing ever crashes** — bad driving costs time, not damage |
 | Work (morning) | Word burst — single words, each typed before its window closes, and a wrong key loses the word; the score is words typed over words shown |
 | Work (afternoon) | Inbox triage — emails land; `A` sorts reply, `D` sorts trash, by the subject icon |
-| Lunch (listening) | Mouse gestures — nod (vertical strokes) / shake (horizontal strokes) on cue |
+| Lunch (listening) | A coworker talks buzzwords at you; mouse gestures — nod (vertical strokes) / shake (horizontal strokes) on cue |
 | Drive home | Same lane controls and top speed as the morning commute, over a shorter road; get home by 9:46 or it is a MISS, paid for in evening minutes and sleep |
 | Dinner | A breather: an untimed card. Cook opens the pan, which spends evening clock, so bed comes later; takeout ($12, +8 energy) spends none, and the clock waits while you choose. Takeout is greyed out when you cannot pay |
-| Cooking | Four steps (chop, transfer, stir, pour). Chop and transfer are click-or-`Space` presses timed to the beat; stir is hold-and-circle with the mouse, released at the shine; pour is hold click-or-`Space`, released at the line. A tired dog gets more slack. A sloppy step is a smaller energy refill, but a third spoiled step (or the pan's own timer running out) burns the dinner and counts as a MISS |
-| Freetime | Mouse is captured and pulled toward "one more game" — hovering the game auto-plays it, and each game costs clock; the pull is stronger the more sleep debt you carry. Deliberately click **Log off** to end the night |
-| Sleep | No input — bedtime is the evening clock's reading at log-off, with the night's ledger line |
+| Cooking | One pan, four steps, each opening on what to press in plain words ("PRESS SPACE or CLICK in the green, 2 times") ahead of its flavour line: drop the ingredients in (two click-or-`Space` presses, each as the falling line meets the green landing mark), flip (one press, same mark), stir (hold-and-circle with the mouse; a gauge runs round the rim, let go in its green band, when the pan shines) and plate (hold click-or-`Space`, let go when the food reaches the green band). Green lights up exactly while a press or release counts, and a row of marks under the pan shows which steps are done, spoiled, now and next. The timing is tight, and tighter when the dog is tired, though a wrecked dog can fumble one of the two drops without spoiling it. Each spoiled step is a smaller energy refill; a third spoiled step, or the pan's ten-second timer running out, burns the dinner and counts as a MISS. A careful cook beats takeout; a sloppy one does not |
+| Freetime | Mouse is captured and pulled toward "one more game" — hovering the game auto-plays it, a title card holds the screen for a second, and then the clock jumps; the pull is stronger the more sleep debt you carry. Deliberately click **Log off** to end the night |
+| Sleep | No input needed — the line shows whole and moves on by itself; click or `Space` moves on sooner. Bedtime is the evening clock's reading at log-off, with the night's ledger line |
 | Coffee cart | A breather: an untimed card. Coffee ($5) sharpens morning work, then crashes; a snack ($3) sharpens afternoon work, no crash; both is $8; water is free, and the money you keep is the score. Whatever you can't pay for is greyed out |
 | Retire offer | Choice card, first thing in the morning once savings hit the target — retire ends the run |
-| Warning / rank news | No input — the cat's narration beat plays out (warning lands before work; rank news lands at the office right after afternoon work) |
-| Sick day | Mash `Space` to burrow into the blanket — a sick morning replaces the whole day |
+| Warning / rank news / late arrival | No input needed — a stamp mid-screen, held for its reading time; click or `Space` moves on sooner (the warning lands before work, a season's news right after afternoon work or a sick day's beat, a late arrival when you park past 8:00) |
+| Sick day | Mash `Space` to burrow into the blanket, then its line reads like the sleep line — a sick morning replaces the whole day |
 
 ## Docs
 
@@ -115,11 +121,12 @@ Design specs and wave checklists live in the private planning-docs repo (`~/code
 | Wave | Scope | Status |
 |---|---|---|
 | 1 | Vertical slice — one playable day, placeholder art, web export | done |
-| 2 | Ranks + economy — salary and living costs, rank ladder with warning-first demotion, coffee cart, sick days, retirement ending, energy carryover, lab day presets | done |
+| 2 | Ranks + economy — salary and living costs, rank ladder with warning-first demotion (since replaced by the #19 league), coffee cart, sick days, retirement ending, energy carryover, lab day presets | done |
 | 3a | Morning clock — the whole morning races a stated 8:00 arrival with a calm/amber/red HUD, shower / clothes / breakfast / five-lane commute minigames, traffic that rolls its own luck each morning, shift-timer work typing, lateness debit at the office | done |
 | 3b | Evening clock + sleep economy — a banded bedtime clock, per-game clock cost, sleep-debt ledger acting through an energy ceiling, cooked dinner, ledger lines | done |
 | A | Minigame contract + losses + HUD — every playable slot can be lost (time limit or score rule, gag, HIT/MISS/SKIP stamp), day strip, savings-to-retire poster, autoplay misses | done |
 | B | Reworked games — word burst, inbox triage, 10 s drive, drive-home deadline, a coffee-cart shop (coffee, snack, both or water), dinner as a choice (cook or takeout), prop art slots, a per-game day ramp that speeds play up through the day | built, ride pending |
+| C (#19) | Pace and evening — text that shows whole and reads for a set time, "per my last email" office news, free-time title cards and clock jumps, one reputation stat, a league table for each of three roles, buzzword lunch talk, and a one-pan recipe rebuilt for cooking and tuned by the bot | built, ride pending |
 
 ## Credits
 

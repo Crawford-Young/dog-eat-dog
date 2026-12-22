@@ -23,15 +23,14 @@ static func day_ramp(progress: float, ramp_max: float) -> float:
 
 
 ## How far through the day position `at` sits: the counted games in
-## slots[0..at) over the counted games in `slots`. Counted is
-## Verdict.COUNTED_SLOTS, read live, so a slot that becomes a game moves the
-## ramp with it. Out-of-band games (cooking) ride the slot they hang off.
-## 0.0 for a day with no games.
+## slots[0..at) over the counted games in `slots` (Slots.COUNTED). The pan
+## joins the count once dinner is cooked, after the last ramped game. 0.0 for a
+## day with no games.
 static func day_progress(slots: Array[String], at: int) -> float:
 	var played := 0
 	var total := 0
 	for i in slots.size():
-		if slots[i] in Verdict.COUNTED_SLOTS:
+		if Slots.is_a(slots[i], Slots.COUNTED):
 			total += 1
 			if i < at:
 				played += 1
@@ -213,4 +212,5 @@ static func temptation_params(energy: float, cfg: BalanceConfig, debt_minutes: f
 		"dwell_time": cfg.temptation_dwell_time,
 		"pull_growth": cfg.temptation_pull_growth,
 		"pull_ceiling": cfg.temptation_pull_ceiling,
+		"card_seconds": cfg.freetime_card_seconds,
 	}
