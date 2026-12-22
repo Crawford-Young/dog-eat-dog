@@ -2,6 +2,131 @@ extends GutTest
 
 ## The lesson table (#29) and the gestures that close a lesson.
 
+## Holds no art, so every prop draws its emoji.
+const NO_ART_ROOT := "res://tests/fixtures/props/none"
+## Never on disk: the card art tests put textures here through the resource cache.
+const ART_ROOT := "res://tests/fixtures/props/cards"
+## The scene that draws each art folder a lesson card borrows from.
+const GAME_SCENES := {
+	"clothes": "res://scenes/minigames/clothes.tscn",
+	"shower": "res://scenes/minigames/shower.tscn",
+	"drive": "res://scenes/minigames/drive.tscn",
+	"work_pm": "res://scenes/minigames/triage.tscn",
+	"freetime": "res://scenes/minigames/evening.tscn",
+}
+
+var _cached: Array[Texture2D] = []
+
+
+func after_each() -> void:
+	_cached.clear()
+
+
+## A texture the loader finds at the slot's path, for as long as the test runs.
+func _art(game: String, slot: String) -> Texture2D:
+	var picture := ImageTexture.create_from_image(
+			Image.create(96, 144, false, Image.FORMAT_RGBA8))
+	picture.take_over_path(PropArt.path(game, slot, ART_ROOT))
+	_cached.append(picture)
+	return picture
+
+
+## The card's props for one lesson, in the row's order.
+func _card(key: String, root: String) -> Array[Node]:
+	var demo := LessonDemo.new()
+	demo.props_root = root
+	add_child_autofree(demo)
+	demo.play(Lessons.ROWS[key], 1.0)
+	return demo.get_children()
+
+
+## The game, far enough in that its art slots can be drawn.
+func _game(game: String) -> Minigame:
+	var node: Minigame = load(GAME_SCENES[game]).instantiate()
+	node.props_root = ART_ROOT
+	add_child_autofree(node)
+	var cfg := BalanceConfig.new()
+	var params: Dictionary
+	match game:
+		"clothes":
+			params = Difficulty.dress_params(100.0, cfg)
+		"shower":
+			params = Difficulty.shower_params(100.0, cfg)
+		"drive":
+			params = Difficulty.drive_params(100.0, cfg)
+		"work_pm":
+			params = Difficulty.triage_params(100.0, cfg)
+		"freetime":
+			params = Difficulty.evening_params(100.0, cfg, 0.0)
+	params["rng"] = RngSource.seeded(24).next_rng()
+	node.setup(params)
+	return node
+
+
+func _draws(node: Node, picture: Texture2D) -> bool:
+	return node.find_children("*", "TextureRect", true, false).any(
+			func(art: TextureRect) -> bool: return art.texture == picture)
+
+
+func test_a_card_prop_is_its_games_picture_when_that_slot_has_one():
+	var cases := {
+		"shower": [["shower", "cloud"]],
+		"clothes": [["clothes", "dog"], ["clothes", "shirt"]],
+		"drive": [["drive", "player"]],
+		"work_pm": [["work_pm", "reply"], ["work_pm", "trash"], ["work_pm", "report"],
+			["work_pm", "jackpot"]],
+		"freetime": [["freetime", "games"]],
+		"evening_games": [["freetime", "games"]],
+		"evening_doomscroll": [["freetime", "doomscroll"]],
+		"evening_book": [["freetime", "book"]],
+		"evening_friends": [["freetime", "friends"]],
+	}
+	for key in cases:
+		var pictures: Array = cases[key].map(
+				func(slot: Array) -> Texture2D: return _art(slot[0], slot[1]))
+		var drawn := _card(key, ART_ROOT).filter(
+				func(art: Node) -> bool: return art is TextureRect)
+		assert_eq(drawn.map(func(art: TextureRect) -> Texture2D: return art.texture),
+				pictures, key)
+		for art: TextureRect in drawn:
+			assert_eq(art.size, Vector2.ONE * LessonDemo.EMOJI_SIZE * 1.4, "%s size" % key)
+			assert_eq(art.stretch_mode, TextureRect.STRETCH_KEEP_ASPECT_CENTERED, key)
+			assert_eq(art.mouse_filter, Control.MOUSE_FILTER_IGNORE, key)
+
+
+func test_a_card_keeps_its_emoji_until_the_game_has_a_picture():
+	var cases := {
+		"brush": ["🖱️"], "shower": ["💨", "🖱️"], "clothes": ["🐕", "👕", "👆"],
+		"drive": ["🚗"], "lunch": ["🖱️", "🖱️"], "work_pm": ["📤", "🗑️", "📊", "🎰"],
+		"cooking_circle": ["🖱️"], "freetime": ["🎮"], "evening_games": ["🎮"],
+		"evening_doomscroll": ["📱"], "evening_book": ["📖"], "evening_friends": ["🍻"],
+	}
+	for key in cases:
+		assert_eq(_card(key, NO_ART_ROOT).map(func(art: Label) -> String: return art.text),
+				cases[key], key)
+
+
+## A renamed slot in a game would otherwise leave its card on the emoji, unseen.
+func test_every_game_slot_a_card_names_is_one_that_game_draws():
+	var named := 0
+	for key in Lessons.ROWS:
+		for prop: Array in Lessons.ROWS[key].get("props", []):
+			if prop.size() < 3:
+				continue
+			named += 1
+			var picture := _art(prop[2], prop[0])
+			var game := _game(prop[2])
+			var seen := _draws(game, picture)
+			# The inbox only shows an icon once an email carrying it lands.
+			for i in 200:
+				if seen or prop[2] != "work_pm":
+					break
+				game._sort(TriageSession.Action.REPLY)
+				game._process(0.5)
+				seen = _draws(game, picture)
+			assert_true(seen, "%s: %s/%s" % [key, prop[2], prop[0]])
+	assert_gt(named, 0, "the cards borrow from the games")
+
 
 func _key(code: Key, pressed: bool, unicode := 0) -> InputEventKey:
 	var event := InputEventKey.new()

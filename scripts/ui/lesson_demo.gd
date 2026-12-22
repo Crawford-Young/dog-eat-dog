@@ -2,7 +2,8 @@ class_name LessonDemo
 extends Control
 
 ## A lesson's moving picture (#29): the input, done over and over. Keys, bars
-## and lanes are drawn here; the rest are art slots in assets/props/walkthrough.
+## and lanes are drawn here; the rest are art slots, a game's own when the row
+## names its folder, else assets/props/walkthrough.
 
 ## Every demo, and how many art slots its row brings.
 const ACTORS := {
@@ -20,6 +21,9 @@ const DARK := Color(0.12, 0.12, 0.16)
 ## Where a fill lets go, and the band drawn around it.
 const BAND := Vector2(0.68, 0.84)
 
+## Where the games' art slots are read from; tests point it at a fixture root.
+var props_root: String = PropArt.ROOT
+
 var _demo := ""
 var _button := ""
 var _loop := 1.0
@@ -36,7 +40,8 @@ func play(row: Dictionary, loop_seconds: float) -> void:
 		old.free()
 	_actors.clear()
 	for prop: Array in row.get("props", []):
-		var art := PropArt.make(ART, prop[0], prop[1])
+		var folder: String = prop[2] if prop.size() > 2 else ART
+		var art := PropArt.make(folder, prop[0], prop[1], props_root)
 		if art is Label:
 			art.add_theme_font_size_override(&"font_size", EMOJI_SIZE)
 			(art as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
