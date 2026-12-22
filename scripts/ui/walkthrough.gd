@@ -1,10 +1,11 @@
 class_name Walkthrough
 extends Control
 
-## Day 1's lesson card (#29), drawn over the whole day. game.gd asks hold()
-## every frame: the first time a lesson key turns up it freezes the hosted game
-## and shows the row. While it is up it eats every input, and it goes when the
-## player does the shown input once, or on ENTER or a click.
+## Day 1's lesson card (#29), drawn over the whole day. game.gd calls teach()
+## as a game mounts and whenever its lesson changes: the first time a key turns
+## up it freezes the game, before any input can reach it, and shows the row.
+## While it is up it eats every input, and it goes when the player does
+## the shown input once, or on ENTER or a click.
 
 const SCENE := "res://scenes/ui/walkthrough.tscn"
 const TRY_HINT := "try it once, or press enter"
@@ -44,21 +45,23 @@ func reset() -> void:
 	_seen.clear()
 
 
-## Whether the day stands still this frame. Shows the lesson `game` has come to
-## when it is new. `game` is untyped because the host's last game may be freed.
-func hold(game: Variant, slot: String, day: int, cfg: BalanceConfig) -> bool:
-	if not is_instance_valid(game) or game.is_queued_for_deletion() or not game.is_running() \
-			or day > cfg.walkthrough_days:
-		_close()
-		return false
-	if is_up() and game == _game:
-		return true
-	_close()
+## Shows the lesson `game` has come to, if it is new.
+func teach(game: Minigame, slot: String, day: int, cfg: BalanceConfig) -> void:
+	if day > cfg.walkthrough_days or not game.is_running():
+		return
 	var lesson := Lessons.key_for(slot, game.lesson())
-	if lesson == "" or _seen.has(lesson):
-		return false
-	_show(lesson, game, cfg)
-	return true
+	if lesson != "" and not _seen.has(lesson):
+		_close()
+		_show(lesson, game, cfg)
+
+
+## Whether the day stands still this frame. A lesson whose game is gone goes
+## too. `game` is untyped because the host's last game may be freed.
+func hold(game: Variant) -> bool:
+	if is_up() and (not is_instance_valid(game) or game != _game
+			or game.is_queued_for_deletion()):
+		_close()
+	return is_up()
 
 
 ## Milliseconds lessons have held the day since the last call, for the probes,
@@ -84,7 +87,6 @@ func _show(lesson: String, game: Minigame, cfg: BalanceConfig) -> void:
 	_hint.modulate.a = 0.0 if _beat_left > 0.0 else 1.0
 	_demo.play(row, cfg.walkthrough_demo_seconds)
 	_shown_msec = Time.get_ticks_msec()
-	mouse_filter = MOUSE_FILTER_STOP
 	visible = true
 
 
@@ -92,7 +94,6 @@ func _close() -> void:
 	if not is_up():
 		return
 	_key = ""
-	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
 	_held_msec += Time.get_ticks_msec() - _shown_msec
 	if is_instance_valid(_game):
@@ -112,5 +113,11 @@ func _input(event: InputEvent) -> void:
 	if not is_up():
 		return
 	get_viewport().set_input_as_handled()
-	if _beat_left <= 0.0 and _gesture.feed(event):
+	if _gesture.feed(event, _beat_left <= 0.0):
 		_close()
+
+
+## No release comes for an input held as the window loses focus.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_up():
+		_gesture.let_go()

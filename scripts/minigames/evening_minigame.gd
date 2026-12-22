@@ -207,6 +207,8 @@ func _show_card(outcome: Dictionary) -> void:
 	_outcome_label.visible = false
 	if _card_left <= 0.0:
 		_end_card()
+	else:
+		lesson_changed.emit()
 
 
 func _tick_card(delta: float) -> void:
@@ -229,6 +231,7 @@ func _end_card() -> void:
 		_running = false
 		_release_cursor()
 	activity_played.emit(outcome.kind, outcome)
+	lesson_changed.emit()
 
 
 func _tick_line(delta: float) -> void:
