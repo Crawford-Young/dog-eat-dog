@@ -123,7 +123,9 @@ func _drop_overlay() -> void:
 
 func _on_overlay_finished(result: Dictionary) -> void:
 	_note(result)
-	_game.process_mode = Node.PROCESS_MODE_INHERIT
+	# Esc can close the lab on the overlay's very last frame.
+	if _game != null:
+		_game.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _on_game_finished(result: Dictionary) -> void:

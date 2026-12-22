@@ -7,13 +7,15 @@ extends MicroVerb
 ## Params: window (share of the swing), and speed (swings per second) or a
 ## speed_min..speed_max to roll it from. `taps` beats are needed, one per swing
 ## (default 1). With `one_pass` the first swing is the only one: once the window
-## has gone by, the game is lost without waiting for the timer.
+## has gone by, the game is lost without waiting for the timer. With `from_start`
+## the window is open from the first frame, so only a late press loses.
 
 var _beat: BeatTimer
 var _speed: float
 var _window: float
 var _taps: int
 var _one_pass: bool
+var _from_start: bool
 var _hits: int = 0
 ## Swings travelled since the start; the whole part numbers the swing.
 var _travelled: float = 0.0
@@ -26,6 +28,7 @@ func _init(params: Dictionary, rng: RandomNumberGenerator) -> void:
 	_window = params.window
 	_taps = params.get("taps", 1)
 	_one_pass = params.get("one_pass", false)
+	_from_start = params.get("from_start", false)
 	_beat = BeatTimer.new(_speed, _window)
 
 
@@ -36,7 +39,7 @@ func cursor() -> float:
 
 ## The window's near edge, on the cursor's scale.
 func window_from() -> float:
-	return 0.5 - _window / 2.0
+	return 0.0 if _from_start else 0.5 - _window / 2.0
 
 
 func window_to() -> float:
@@ -49,7 +52,7 @@ func progress() -> float:
 
 
 func _on_press(_at: Vector2) -> void:
-	if not _beat.press():
+	if cursor() < window_from() or cursor() > window_to():
 		_settle(false)
 		return
 	# A double click lands twice in one window; it is the same beat, not two.

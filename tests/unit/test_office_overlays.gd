@@ -161,6 +161,15 @@ func test_the_boss_is_telegraphed_before_the_game() -> void:
 	assert_true(node.current_game().is_running(), "a click on the shadow did not count")
 
 
+## The issue's rule is "alt-tab in time", so a fast hand is never the one caught.
+func test_hiding_the_game_at_once_beats_the_boss() -> void:
+	for seed_value in 4:
+		var played := await _play(_open("boss_walks_by", seed_value), func(game: MicrogameScene) -> void:
+			_hand.tap(game.screen_at(MicroVerb.STAGE_CENTER)))
+		assert_eq(played.results.size(), 1)
+		assert_false(played.results[0].failed, "seed %s: clicked on the first frame" % seed_value)
+
+
 func test_the_same_seed_plays_the_same_hazard() -> void:
 	for seed_value in 4:
 		var first := _open("fire_drill", seed_value).current_game().verb() as PickVerb
