@@ -16,9 +16,11 @@ const STROKES := 2
 var _kind: String
 var _swipe_pixels: float
 var _circle_turns: float
+var _glide_pixels: float
 var _across: GestureTracker
 var _up_down: GestureTracker
-var _travelled := 0.0
+## How far the hand has got from where it started, so jitter adds up to nothing.
+var _net := Vector2.ZERO
 var _turned := 0.0
 var _heading := Vector2.ZERO
 ## What was pressed under the lesson and is still held, by id: a physical
@@ -27,7 +29,9 @@ var _down := {}
 var _done := false
 
 
-func _init(kind: String, swipe_pixels: float, circle_turns: float) -> void:
+func _init(
+		kind: String, swipe_pixels: float, circle_turns: float, glide_pixels: float) -> void:
+	_glide_pixels = glide_pixels
 	_kind = kind
 	_swipe_pixels = swipe_pixels
 	_circle_turns = circle_turns
@@ -36,11 +40,12 @@ func _init(kind: String, swipe_pixels: float, circle_turns: float) -> void:
 
 
 ## True on the event that leaves the input done and nothing held. Before the
-## lesson's beat (`live` false) presses are only remembered, never counted. A
-## second closing input always closes, in case a release was lost.
-func feed(event: InputEvent, live := true) -> bool:
+## lesson's beat (`live` false) presses are only remembered, never counted, and
+## motion counts from when `moves` is true. A second closing input always closes,
+## in case a release was lost.
+func feed(event: InputEvent, live := true, moves := true) -> bool:
 	if event is InputEventMouseMotion:
-		if not live or not _move(event.relative):
+		if not moves or not _move(event.relative):
 			return false
 		_done = true
 	elif event is InputEventMouseButton:
@@ -82,7 +87,7 @@ func _is_closing_key(event: InputEventKey) -> bool:
 func _move(relative: Vector2) -> bool:
 	_across.feed(relative)
 	_up_down.feed(relative)
-	_travelled += relative.length()
+	_net += relative
 	# A turn sharper than a right angle is a reversal, not part of a circle.
 	var turn := _heading.angle_to(relative)
 	if absf(turn) < PI / 2.0:
@@ -96,5 +101,5 @@ func _move(relative: Vector2) -> bool:
 		"circle":
 			return absf(_turned) >= TAU * _circle_turns
 		"glide":
-			return _travelled >= _swipe_pixels
+			return _net.length() >= _glide_pixels
 	return false
