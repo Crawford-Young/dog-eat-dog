@@ -230,6 +230,22 @@ func test_the_sick_pin_breaks_because_the_debt_moves() -> void:
 	assert_gt(s.energy, pinned, "the ceiling lifted instead of staying pinned")
 
 
+## The summary's sick-morning telegraph reads this the night before, so asking
+## changes nothing and the answer is what the morning then does (#19).
+func test_waking_energy_is_a_read_only_look_at_tomorrow() -> void:
+	var s := GameState.new()
+	s.bedtime = "late"
+	s.energy = 50.0
+	s.brushed_today = true
+	# 0.5*50 + 0.5*35, less the skipped shower.
+	var expected: float = 0.5 * 50.0 + 0.5 * cfg.sleep_energy["late"] - cfg.skip_shower_penalty
+	assert_almost_eq(s.waking_energy(cfg), expected, 0.0001)
+	assert_eq(s.energy, 50.0, "only a look")
+	assert_eq(s.day, 1)
+	s.start_next_day(cfg)
+	assert_almost_eq(s.energy, expected, 0.0001)
+
+
 func test_no_debt_leaves_the_old_behaviour_untouched() -> void:
 	# 0.5*50 + 0.5*90 = 70.0 — the wave-2 carry blend, unchanged.
 	var cfg := BalanceConfig.new()

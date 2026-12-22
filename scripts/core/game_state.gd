@@ -49,25 +49,30 @@ func refresh_ceiling(cfg: BalanceConfig) -> void:
 	energy = clampf(energy, 0.0, energy_ceiling)
 
 
+## The energy the dog wakes with tomorrow, as the day stands now. Read-only:
+## start_next_day wakes the dog with it, and the summary reads it the night
+## before to warn of a sick morning.
+func waking_energy(cfg: BalanceConfig) -> float:
+	# Sick recovery replaces the bedtime formula: the burrow's mash score
+	# already decided tomorrow's energy. No brush or shower penalty on a sick
+	# day — the schedule never offered either. The ceiling still caps it.
+	if sick_today:
+		return clampf(sick_recovery, 0.0, energy_ceiling)
+	# Wave-2 QA ruling (issue #5): sleep is a blend of leftover energy and the
+	# bedtime target, not a full reset — exhaustion carries over.
+	var waking: float = cfg.energy_carry_weight * energy \
+			+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[bedtime]
+	if not brushed_today:
+		waking -= cfg.skip_brush_penalty
+	if not showered_today:
+		waking -= cfg.skip_shower_penalty
+	return clampf(waking, 0.0, energy_ceiling)
+
+
 func start_next_day(cfg: BalanceConfig) -> void:
 	day += 1
 	refresh_ceiling(cfg)
-	if sick_today:
-		# Sick recovery replaces the bedtime formula: the burrow's mash score
-		# already decided tomorrow's energy. No brush or shower penalty on a
-		# sick day — the schedule never offered either.
-		energy = sick_recovery
-	else:
-		# Wave-2 QA ruling (issue #5): sleep is a blend of leftover energy and
-		# the bedtime target, not a full reset — exhaustion carries over.
-		var leftover := energy
-		energy = cfg.energy_carry_weight * leftover \
-				+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[bedtime]
-		if not brushed_today:
-			energy -= cfg.skip_brush_penalty
-		if not showered_today:
-			energy -= cfg.skip_shower_penalty
-	energy = clampf(energy, 0.0, energy_ceiling)
+	energy = waking_energy(cfg)
 	brushed_today = false
 	showered_today = false
 	coffee_today = false

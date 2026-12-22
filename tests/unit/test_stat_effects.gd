@@ -354,10 +354,22 @@ func test_the_cart_never_touches_energy_or_reputation() -> void:
 ## The breathers are no games, so they never fail (#18): neither the coffee
 ## cart nor the dinner choice pays the loss cost. The pan cook hosts still does.
 func test_the_breathers_are_not_loss_cost_slots() -> void:
-	assert_false("coffee" in StatEffects.LOSS_COST_SLOTS)
-	assert_false("dinner" in StatEffects.LOSS_COST_SLOTS)
-	assert_eq(StatEffects.LOSS_COST_SLOTS,
-			["wake", "brush", "shower", "clothes", "breakfast", "lunch", "cooking"])
+	for slot in ["coffee", "dinner"]:
+		assert_eq(_fail_loss(slot), {"energy": 0.0, "reputation": 0.0}, slot)
+	assert_gt(_fail_loss("cooking").reputation, 0.0, "the pan still pays")
+
+
+## What `slot` costs lost beyond the same result won, at a mid state.
+func _fail_loss(slot: String) -> Dictionary:
+	var states: Array[GameState] = []
+	for failed in [false, true]:
+		var s := GameState.new()
+		StatEffects.apply(slot, {"score": 0.5, "skipped": false, "failed": failed}, s, cfg)
+		states.append(s)
+	return {
+		"energy": states[0].energy - states[1].energy,
+		"reputation": states[0].reputation - states[1].reputation,
+	}
 
 
 func test_coffee_crash_drains_after_morning_work() -> void:

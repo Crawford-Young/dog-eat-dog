@@ -104,10 +104,6 @@ func capacity() -> int:
 	return _capacity
 
 
-func inbox_size() -> int:
-	return _inbox.size()
-
-
 ## The waiting emails' icons, top first.
 func icons() -> Array[int]:
 	var out: Array[int] = []

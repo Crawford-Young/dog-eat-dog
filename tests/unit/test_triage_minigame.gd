@@ -54,14 +54,14 @@ func _label_text(slot: Control) -> String:
 func test_the_scene_instantiates_and_runs() -> void:
 	var node := _minigame()
 	assert_true(node.is_running())
-	assert_eq(node.session().inbox_size(), 1, "an email is waiting from the start")
+	assert_eq(node.session().icons().size(), 1, "an email is waiting from the start")
 
 
 func test_the_right_key_files_the_email_correctly() -> void:
 	var node := _minigame()
 	_key(node, _right_key(node))
 	assert_eq(node.session().correct, 1)
-	assert_eq(node.session().inbox_size(), 0)
+	assert_eq(node.session().icons().size(), 0)
 
 
 func test_the_wrong_key_files_the_email_wrongly() -> void:
@@ -141,8 +141,8 @@ func test_the_shift_timer_is_the_countdown() -> void:
 func test_mail_piles_up_while_the_dog_sits_idle() -> void:
 	var node := _minigame({"gap": 0.05, "capacity": 100})
 	await wait_seconds(0.3)
-	assert_gt(node.session().inbox_size(), 2)
-	assert_eq(node.get_node("%PileRow").get_child_count(), node.session().inbox_size() - 1,
+	assert_gt(node.session().icons().size(), 2)
+	assert_eq(node.get_node("%PileRow").get_child_count(), node.session().icons().size() - 1,
 			"the pile shows the waiting emails behind the top one")
 
 

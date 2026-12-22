@@ -53,6 +53,7 @@ func test_the_pyramid() -> void:
 	assert_eq(_field("promote"), [2, 1, 0])
 	assert_eq(_field("relegate"), [0, 2, 2], "the mailroom is the floor")
 	assert_eq(_field("strip"), [2, 2, 2], "every titled rung has a drop zone")
+	assert_eq(_field("unrewarded"), [2, 0, 0], "the floor's bottom seats just earn nothing")
 
 
 func test_starting_seeds_every_other_seat_with_a_named_coworker() -> void:

@@ -40,7 +40,7 @@ func _sort_wrong(s: TriageSession) -> int:
 
 func test_a_fresh_inbox_holds_one_email_with_nothing_scored() -> void:
 	var s := _session()
-	assert_eq(s.inbox_size(), 1, "the first email is waiting from the start")
+	assert_eq(s.icons().size(), 1, "the first email is waiting from the start")
 	assert_between(s.front_icon(), 0, TriageSession.ICON_COUNT - 1)
 	assert_eq(s.correct, 0)
 	assert_eq(s.wrong, 0)
@@ -59,7 +59,7 @@ func test_the_right_sort_scores_and_clears_the_email() -> void:
 	var s := _session()
 	assert_eq(_sort_right(s), TriageSession.CORRECT)
 	assert_eq(s.correct, 1)
-	assert_eq(s.inbox_size(), 0)
+	assert_eq(s.icons().size(), 0)
 	assert_eq(s.emails_shown(), 1)
 
 
@@ -68,7 +68,7 @@ func test_the_wrong_sort_clears_the_email_as_not_correct() -> void:
 	assert_eq(_sort_wrong(s), TriageSession.WRONG)
 	assert_eq(s.wrong, 1)
 	assert_eq(s.correct, 0)
-	assert_eq(s.inbox_size(), 0, "a wrong sort still files the email")
+	assert_eq(s.icons().size(), 0, "a wrong sort still files the email")
 	assert_eq(s.emails_shown(), 1)
 
 
@@ -102,11 +102,11 @@ func test_the_only_actions_are_reply_and_trash() -> void:
 func test_emails_arrive_every_gap() -> void:
 	var s := _session()
 	s.tick(GAP * 0.5)
-	assert_eq(s.inbox_size(), 1)
+	assert_eq(s.icons().size(), 1)
 	s.tick(GAP * 0.5)
-	assert_eq(s.inbox_size(), 2, "the next email lands exactly one gap in")
+	assert_eq(s.icons().size(), 2, "the next email lands exactly one gap in")
 	s.tick(GAP * 2.0)
-	assert_eq(s.inbox_size(), 4, "one long tick lands every email it covers")
+	assert_eq(s.icons().size(), 4, "one long tick lands every email it covers")
 
 
 func test_the_oldest_email_is_on_top() -> void:
@@ -159,24 +159,24 @@ func test_an_email_landing_in_an_empty_inbox_gets_its_whole_window() -> void:
 func test_a_full_inbox_buries_what_lands_on_it() -> void:
 	var s := _session(0.0, 1.0, 7, 0.0, 3, 100.0)
 	s.tick(GAP * 2.0)
-	assert_eq(s.inbox_size(), 3, "precondition: full")
+	assert_eq(s.icons().size(), 3, "precondition: full")
 	assert_eq(s.buried, 0)
 	s.tick(GAP * 2.0)
 	assert_eq(s.buried, 2, "two more landed on a full inbox")
-	assert_eq(s.inbox_size(), 3)
+	assert_eq(s.icons().size(), 3)
 	assert_eq(s.emails_shown(), 2, "a buried email is shown and not correct")
 	assert_almost_eq(s.score(), 0.0, 0.0001)
 	_sort_right(s)
 	s.tick(GAP)
 	assert_eq(s.buried, 2, "a sort makes room for the next one")
-	assert_eq(s.inbox_size(), 3)
+	assert_eq(s.icons().size(), 3)
 
 
 func test_an_inbox_holds_at_least_the_email_on_top() -> void:
 	var s := _session(0.0, 1.0, 7, 0.0, 0, 100.0)
 	assert_eq(s.capacity(), 1)
 	s.tick(GAP)
-	assert_eq(s.inbox_size(), 1)
+	assert_eq(s.icons().size(), 1)
 	assert_eq(s.buried, 1)
 
 
@@ -192,7 +192,7 @@ func test_play_speed_shrinks_the_window_and_the_gap() -> void:
 	assert_almost_eq(s.window(), WINDOW / 2.0, 0.0001)
 	assert_almost_eq(s.gap(), GAP / 2.0, 0.0001)
 	s.tick(GAP / 2.0)
-	assert_eq(s.inbox_size(), 2, "mail lands twice as often")
+	assert_eq(s.icons().size(), 2, "mail lands twice as often")
 
 
 func test_play_speed_has_a_floor() -> void:
@@ -236,7 +236,7 @@ func test_an_email_landing_in_an_empty_inbox_starts_blurred() -> void:
 	s.tick(0.25)
 	_sort_right(s)
 	s.tick(GAP - 0.25)
-	assert_eq(s.inbox_size(), 1)
+	assert_eq(s.icons().size(), 1)
 	assert_false(s.is_legible())
 
 
@@ -271,18 +271,18 @@ func test_jitter_spreads_the_gaps_around_the_mean() -> void:
 	var gaps := []
 	var last := 0.0
 	var t := 0.0
-	var size := s.inbox_size()
+	var size := s.icons().size()
 	for i in 4000:
 		if gaps.size() >= 40:
 			break
 		s.tick(0.01)
 		t += 0.01
-		if s.inbox_size() > size:
+		if s.icons().size() > size:
 			gaps.append(t - last)
 			last = t
-		while s.inbox_size() > 0:
+		while s.icons().size() > 0:
 			_sort_right(s)
-		size = s.inbox_size()
+		size = s.icons().size()
 	assert_eq(gaps.size(), 40, "40 arrivals inside 40 s")
 	var lo := 100.0
 	var hi := 0.0

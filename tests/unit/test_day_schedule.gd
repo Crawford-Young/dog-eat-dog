@@ -96,6 +96,31 @@ func test_the_schedule_reports_its_slots_and_position() -> void:
 	assert_eq(d.index(), 0, "a new day starts at its first slot")
 
 
+## Dinner cooked puts the pan next in today's slots (#19), and only today's.
+func test_an_inserted_slot_comes_next_and_leaves_other_days_alone() -> void:
+	var day: Array[String] = ["dinner", "freetime"]
+	var d := DaySchedule.new()
+	d.set_slots(day)
+	d.insert_next("cooking")
+	assert_eq(d.current(), "dinner", "inserting does not walk")
+	assert_eq(d.slots(), ["dinner", "cooking", "freetime"] as Array[String])
+	assert_eq(day, ["dinner", "freetime"] as Array[String], "the list handed in is untouched")
+	d.advance()
+	assert_eq(d.current(), "cooking")
+	d.advance()
+	assert_eq(d.current(), "freetime")
+	DaySchedule.new().insert_next("cooking")
+	assert_false("cooking" in DaySchedule.DEFAULT_SLOTS)
+
+
+func test_a_slot_can_be_inserted_after_the_last_one() -> void:
+	var d := DaySchedule.new()
+	d.set_slots(["dinner"] as Array[String])
+	d.insert_next("cooking")
+	assert_true(d.advance())
+	assert_eq(d.current(), "cooking")
+
+
 func test_the_reported_slots_cannot_rewrite_the_day() -> void:
 	var d := DaySchedule.new()
 	d.slots().append("extra")

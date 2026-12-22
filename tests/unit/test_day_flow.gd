@@ -118,12 +118,10 @@ func _walk(main: Control, overrides: Dictionary = {}, until: String = "") -> voi
 			_finish_cooking_beat_if_pending(main, host)
 
 
-## T8's cooking pan is hosted out of band, so schedule.current() stays
-## "dinner" (advance() never ran) while the pan is up. A no-op for takeout —
-## that branch advances the schedule itself, so current() has already moved
-## past "dinner" by the time this checks.
+## Cooking joins the day only when dinner is cooked, so a built day does not
+## name it. A no-op for takeout, which walks straight past.
 func _finish_cooking_beat_if_pending(main: Control, host: Control) -> void:
-	if main.schedule.current() != "dinner":
+	if main.schedule.current() != "cooking":
 		return
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 
@@ -387,7 +385,7 @@ func test_the_tomorrow_projection_matches_what_the_next_day_actually_does() -> v
 			s.ledger.debt_minutes = debt
 			s.refresh_ceiling(main.cfg)
 			main.state = s
-			var projected: float = main._tomorrow_energy()
+			var projected: float = main.state.waking_energy(main.cfg)
 			s.start_next_day(main.cfg)
 			assert_almost_eq(
 				s.energy,
@@ -657,13 +655,13 @@ func test_an_early_evening_banks_sleep() -> void:
 
 
 ## The integration the day-reaches-summary tests only imply: picking cook
-## actually hosts the pan out-of-band, and finishing the pan actually resumes
+## actually puts the pan next in the day, and finishing it actually resumes
 ## the day at the next slot — not just "the day eventually ends".
 func test_picking_cook_hosts_the_pan_and_the_day_resumes() -> void:
 	var main := _fresh_main()
 	var host: Control = main.get_node("%MinigameHost")
 	_walk(main, {}, "dinner")
-	assert_eq(main.schedule.current(), "dinner", "the pan blocks advance() until it finishes")
+	assert_eq(main.schedule.current(), "cooking", "the pan is one of today's slots")
 	assert_eq(
 		_current_minigame(host).scene_file_path,
 		"res://scenes/minigames/cooking.tscn",
@@ -713,14 +711,14 @@ func test_the_wobble_telegraphs_the_debt_sick_day_a_night_early() -> void:
 	# Every ladder/sick consequence telegraphs one day ahead. The ceiling adds a
 	# new ROUTE to the sick morning, so the existing telegraph has to cover it —
 	# it does, for free, because game.gd already runs is_sick_morning (in _show_summary) over
-	# _tomorrow_energy and _tomorrow_energy clamps to the ceiling.
+	# GameState.waking_energy, which clamps to the ceiling.
 	var cfg := BalanceConfig.new()
 	var main := _fresh_main()
 	main.state.bedtime = "late"
 	main.state.energy = 30.0
 	main.state.ledger.debt_minutes = cfg.sleep_debt_cap_minutes
 	main.state.refresh_ceiling(cfg)
-	assert_true(Difficulty.is_sick_morning(main._tomorrow_energy(), cfg))
+	assert_true(Difficulty.is_sick_morning(main.state.waking_energy(main.cfg), cfg))
 
 
 func test_a_banked_week_absorbs_one_late_night_without_a_sick_day() -> void:

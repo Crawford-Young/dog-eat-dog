@@ -34,26 +34,6 @@ const SCENES := {
 	"sick": preload("res://scenes/minigames/sick.tscn"),
 }
 const DOG_STATES := ["a husk", "running on fumes", "kinda tired", "doing okay", "bright-eyed"]
-const SLOT_LABELS := {
-	"wake": "morning",
-	"brush": "bathroom",
-	"shower": "bathroom",
-	"clothes": "bedroom",
-	"breakfast": "kitchen",
-	"drive": "the commute",
-	"coffee": "coffee cart",
-	"work_am": "work, morning",
-	"lunch": "lunch",
-	"work_pm": "work, afternoon",
-	"drive_home": "the drive home",
-	"dinner": "dinner",
-	"cooking": "the kitchen",
-	"freetime": "free time",
-	"sleep": "bed",
-	"retire_offer": "morning",
-	"warning": "the office",
-	"sick": "in bed",
-}
 ## The warning slot's talk (#19): the telegraph on the morning of a season's
 ## last day, to a dog in its rung's drop zone, so it reads true for a strip as
 ## for a relegation. The mailroom's one-day season has no such morning.
@@ -73,40 +53,16 @@ const EVENT_COPY := {
 const SEAT_UP := "+%d"
 const SEAT_DOWN := "-%d"
 const ZONE_LINE := "—— %s ——"
-## The slots that close a league day: the afternoon's work, or the sick beat,
-## since a sick day counts and posts nothing (ruling 2026-10-15).
-const LEAGUE_CLOSE_SLOTS := ["work_pm", "sick"]
 const SENIOR_TEASE := "word is, senior roles go to dogs the office knows. maybe eat lunch with people more."
 ## Telegraphed a night early so a sick morning is never a surprise.
 const WOBBLE_COPY := "the dog can barely lift its head. tomorrow might not happen."
 const LATE_COPY := "you slink in at %s. the cat checks the clock. says nothing. writes nothing down. probably."
 const STINK_COPY := "the stink kept its own desk chair today"
-## The slots the morning clock runs during — everything from waking up to
-## parking the car. Once the dog is at the office, time stops mattering.
-const MORNING_TIMED := ["wake", "brush", "shower", "clothes", "breakfast", "drive"]
-## The slots the evening clock runs during. Sleep is NOT one of them: the bed
-## minute is settled the moment freetime ends, so the beat is a readout. Nor
-## is the dinner card: the clock waits while the dog picks (ride ruling
-## 2026-10-14), so only the pan that cook hosts spends the evening.
-const EVENING_TIMED := ["drive_home", "cooking", "freetime"]
-## Chores that can be ducked out of. Skipping buys no time back — it costs a
-## flat penalty, so ducking out is a stat trade, never a clock trade.
-const SKIP_SLOTS := ["brush", "shower", "breakfast"]
 const ZONE_COLORS := {
 	"calm": Color(1.0, 1.0, 1.0),
 	"amber": Color(1.0, 0.8, 0.3),
 	"red": Color(1.0, 0.35, 0.3),
 }
-## The day-ramp max each ramped slot reads (Difficulty.*_params), so a probe
-## can state the ramp the game ran at; any other slot runs at 1.0.
-const RAMP_MAXES := {
-	"breakfast": "day_ramp_breakfast_max",
-	"work_am": "day_ramp_burst_max",
-	"work_pm": "day_ramp_triage_max",
-}
-## Untimed choice cards that are no game (#18). Each writes a choice-only probe
-## line, so a ride shows whether every option gets picked.
-const BREATHER_SLOTS := ["coffee", "dinner"]
 ## A skip is neither a win nor a loss, so it stamps muted (issue #17 ruling).
 const STAMP_COLORS := {
 	Verdict.HIT: Color(0.45, 0.9, 0.45),
@@ -314,13 +270,13 @@ func _enter_evening() -> void:
 
 func _start_slot() -> void:
 	var slot := schedule.current()
-	if slot in EVENING_TIMED:
+	if Slots.clock(slot) == "evening":
 		_enter_evening()
-	_clock_running = slot in MORNING_TIMED or slot in EVENING_TIMED
+	_clock_running = Slots.clock(slot) != ""
 	# Shown or hidden as the slot mounts, not on the next frame: a stamp that
 	# releases into an untimed slot would otherwise leave the clock up a frame.
 	_clock_label.visible = _clock_running
-	_day_label.text = "day %d — %s" % [state.day, SLOT_LABELS[slot]]
+	_day_label.text = "day %d — %s" % [state.day, Slots.label(slot)]
 	_dog_label.text = "dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)]
 	_update_rank_label()
 	_update_score()
@@ -395,9 +351,8 @@ func _setup_hosted(node: Minigame, slot: String) -> void:
 
 ## The day-ramp speed `slot` runs at `progress` through the day; 1.0 unramped.
 func _ramp(slot: String, progress: float) -> float:
-	if not RAMP_MAXES.has(slot):
-		return 1.0
-	return Difficulty.day_ramp(progress, cfg.get(RAMP_MAXES[slot]))
+	var ramp_max := Slots.ramp(slot)
+	return 1.0 if ramp_max == "" else Difficulty.day_ramp(progress, cfg.get(ramp_max))
 
 
 ## A playable slot's params plus what game.gd hands every one of them.
@@ -500,7 +455,7 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	if slot == "retire_offer" and result.get("choice") == "retire":
 		_show_ending()
 		return
-	if slot in SKIP_SLOTS and result.get("skipped", false):
+	if Slots.is_a(slot, Slots.SKIPPABLE) and result.get("skipped", false):
 		clock.spend(cfg.skip_time_cost)
 	if slot == "drive":
 		# The commute is the morning's till: whatever the clock overran by is
@@ -546,7 +501,7 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 	if probes == null or not cfg.probes_enabled:
 		return
-	if slot in BREATHER_SLOTS:
+	if Slots.is_a(slot, Slots.BREATHER):
 		# StatEffects has not run yet, so these are the savings the dog chose with.
 		probes.record({
 			"day": state.day,
@@ -556,7 +511,7 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 			"savings": state.wallet.savings,
 		})
 		return
-	if slot not in Verdict.COUNTED_SLOTS:
+	if not Slots.is_a(slot, Slots.COUNTED):
 		return
 	var entry := _probe_start.duplicate()
 	var mounted: int = entry["mounted_msec"]
@@ -577,10 +532,11 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 ## The minute of day the slot's clock reads now, or null for a slot no clock
 ## runs during (the office).
 func _clock_minute(slot: String) -> Variant:
-	if slot in MORNING_TIMED:
-		return cfg.morning_start_minutes + clock.elapsed
-	if slot in EVENING_TIMED:
-		return cfg.evening_start_minutes + clock.elapsed
+	match Slots.clock(slot):
+		"morning":
+			return cfg.morning_start_minutes + clock.elapsed
+		"evening":
+			return cfg.evening_start_minutes + clock.elapsed
 	return null
 
 
@@ -632,16 +588,16 @@ func _release_stamp() -> void:
 	next.call()
 
 
-## Where a finished slot leads: the late stamp, the pan, rank news, the next
-## slot or the summary. Effects are already applied; this only routes.
+## Where a finished slot leads: the late stamp, rank news, the next slot (the
+## pan, when dinner is cooked) or the summary. Effects are already applied;
+## this only routes.
 func _continue_day(slot: String, result: Dictionary) -> void:
 	if slot == "drive" and clock.overrun() > 0.0:
 		_show_late_stamp()
 		return
 	if slot == "dinner" and result.get("choice") == "cook":
-		_show_cooking()
-		return
-	if slot in LEAGUE_CLOSE_SLOTS:
+		schedule.insert_next("cooking")
+	if Slots.is_a(slot, Slots.LEAGUE_CLOSE):
 		# QA ruling (issue #10 / finding 1): rank news lands right after
 		# afternoon work, same day, at the office — not as morning-in-bed news
 		# in the close-of-day summary. A sick day's lands after its beat.
@@ -685,22 +641,6 @@ func _league_news(close: Dictionary) -> String:
 
 
 ## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
-## schedule.current() stays "dinner" while the pan is up. Unlike a news stamp
-## it finishes through the slot tail, _on_finished, because the pan has effects
-## to bank and a verdict to stamp. The clock, held still at the dinner card,
-## runs again here, which IS the point — cooking is what takeout buys you out
-## of.
-func _show_cooking() -> void:
-	_enter_evening()
-	_clock_running = true
-	_clock_label.visible = true
-	_day_label.text = "day %d — %s" % [state.day, SLOT_LABELS["cooking"]]
-	var node := _mount("cooking")
-	node.finished.connect(_on_finished.bind("cooking", node), CONNECT_ONE_SHOT)
-	_setup_hosted(node, "cooking")
-
-
-## Same out-of-band shape as _show_rank_news: advance() never runs for it, so
 ## schedule.current() stays "drive" while it's up. The clock stops first — the
 ## overrun is already banked into the drive result, so letting the HUD keep
 ## ticking behind this copy would be a lie.
@@ -732,30 +672,10 @@ func _show_summary() -> void:
 	lines.append("dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)])
 	if not state.showered_today and not state.sick_today:
 		lines.append(STINK_COPY)
-	if Difficulty.is_sick_morning(_tomorrow_energy(), cfg):
+	if Difficulty.is_sick_morning(state.waking_energy(cfg), cfg):
 		lines.append(WOBBLE_COPY)
 	_summary.visible = true
 	_summary_typer.play("\n".join(lines), cfg.typewriter_chars_per_sec)
-
-
-## READ-ONLY projection of tomorrow's waking energy, so the summary can warn
-## about a sick morning the night before. Mirrors GameState.start_next_day's
-## formula exactly — any drift between the two is a bug.
-func _tomorrow_energy() -> float:
-	if state.sick_today:
-		# The ceiling catches a sick recovery too — start_next_day clamps at its
-		# tail, past both branches, so an absolute reset is still capped by the
-		# week's debt (wave-3b). Mirroring only the OTHER clamp would leave the
-		# telegraph silent on exactly the morning a sick dog cannot get up.
-		return clampf(state.sick_recovery, 0.0, state.energy_ceiling)
-	var leftover: float = state.energy
-	var energy: float = cfg.energy_carry_weight * leftover \
-			+ (1.0 - cfg.energy_carry_weight) * cfg.sleep_energy[state.bedtime]
-	if not state.brushed_today:
-		energy -= cfg.skip_brush_penalty
-	if not state.showered_today:
-		energy -= cfg.skip_shower_penalty
-	return clampf(energy, 0.0, state.energy_ceiling)
 
 
 func _show_ending() -> void:
