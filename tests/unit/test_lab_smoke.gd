@@ -76,6 +76,20 @@ func test_cancel_after_a_day_preset_reshows_the_menu() -> void:
 	assert_true(lab.get_node("%Menu").visible, "esc backs out of a day preset same as any activity")
 
 
+func test_escape_leaves_a_day_preset_under_a_lesson() -> void:
+	var lab := _fresh_lab()
+	lab._launch_day("flush")
+	var day: Control = lab.get_node("%Host").get_child(0)
+	assert_true(day.is_teaching(), "day 1 opens on a lesson")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	get_viewport().push_input(esc)
+	assert_true(day.is_queued_for_deletion())
+	assert_true(lab.get_node("%Menu").visible)
+
+
 func test_preset_state_flush_seeds_savings_one_margin_under_target() -> void:
 	# QA ruling (issue #8): close_day nets the margin (salary - living cost),
 	# not the raw salary, so the preset now seeds savings one margin short.

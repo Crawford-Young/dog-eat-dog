@@ -327,6 +327,15 @@ func test_losing_the_window_forgets_what_was_held():
 	assert_false(main.is_teaching(), "never stuck")
 
 
+func test_escape_passes_a_lesson_so_a_lab_can_leave():
+	var main := _main()
+	_key(KEY_K, true)
+	assert_true(_screen.is_input_handled())
+	_key(KEY_ESCAPE, true)
+	assert_false(_screen.is_input_handled())
+	assert_true(main.is_teaching())
+
+
 func test_the_pans_food_is_placed_before_its_lesson_shows():
 	var main := _main("dinner")
 	_finish(main, {"choice": "cook"})
