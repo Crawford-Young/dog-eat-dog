@@ -114,6 +114,7 @@ func _begin_step() -> void:
 		_finish_with(_session.result())
 		return
 	_place_art(step)
+	_place_row()
 	var instruction := CookingVerbs.instruction(step) + "\n"
 	_typer.play(instruction + step.prompt, _text_speed, instruction.length())
 
@@ -230,10 +231,15 @@ func _process(delta: float) -> void:
 	if not _running:
 		return
 	_verb.tick(delta)
+	_place_row()
+	_pan_cues.queue_redraw()
+	_plate_cues.queue_redraw()
+
+
+## Hangs the tap row off the falling beat, from the step's first frame.
+func _place_row() -> void:
 	if _verb.beat():
 		var line := _pan.position.y + _pan_cues.fall_y(_verb.beat().position)
 		# A row just filled still has its old size until it is next laid out.
 		var height := maxf(_tap_row.size.y, _tap_row.get_combined_minimum_size().y)
 		_tap_row.position.y = line - height + _tap_sink
-	_pan_cues.queue_redraw()
-	_plate_cues.queue_redraw()
