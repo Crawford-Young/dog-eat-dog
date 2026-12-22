@@ -505,6 +505,27 @@ func test_a_queued_episode_gets_a_card_of_its_own() -> void:
 	assert_signal_emit_count(node, "activity_played", 1)
 
 
+## Nothing you cannot use stays up: the couch comes back after a card, and is
+## gone for good once the dog is asleep (the OS cursor is back by then, so a
+## drawn one would be a second arrow).
+func test_the_couch_is_only_on_screen_while_it_takes_input() -> void:
+	var couch := BUTTONS.values() + ["%LogoffButton", "%VirtualCursor", "Prompt"]
+	var carded := await _carded("games")
+	for path in couch:
+		assert_false(carded.get_node(path).visible, "%s under a card" % path)
+	cfg.freetime_card_seconds = 0.0
+	var awake := _evening()
+	await _play(awake, "games")
+	for path in couch:
+		assert_true(awake.get_node(path).visible, "%s after a card" % path)
+	cfg.evening_book_asleep_chance = 1.0
+	var asleep := _evening()
+	await _play(asleep, "book")
+	assert_true(asleep.get_node("%OutcomeLabel").visible)
+	for path in couch:
+		assert_false(asleep.get_node(path).visible, "%s while asleep" % path)
+
+
 func test_the_card_draws_over_the_couch_and_never_eats_a_click() -> void:
 	var node := _evening()
 	var card: Control = node.get_node("%Card")

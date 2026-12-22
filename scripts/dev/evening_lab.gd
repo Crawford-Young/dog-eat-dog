@@ -8,8 +8,8 @@ extends Control
 ##
 ## It spends its DayClock the way game.gd spends the real one: seconds at
 ## clock_scale, each outcome's minutes on top, and nothing while the scene shows
-## a card or holds its closing line. A ride starts at the home_by line, the latest arrival that
-## isn't a drive-home MISS.
+## a card or holds its closing line. A ride starts at the home_by line, the
+## latest arrival that isn't a drive-home MISS.
 
 const EVENING := preload("res://scenes/minigames/evening.tscn")
 

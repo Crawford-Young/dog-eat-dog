@@ -46,6 +46,7 @@ var _asleep: bool = false
 
 @onready var _cursor: ColorRect = %VirtualCursor
 @onready var _home: Control = %Home
+@onready var _prompt: Label = $Prompt
 @onready var _logoff_btn: Button = %LogoffButton
 @onready var _outcome_label: Label = %OutcomeLabel
 @onready var _autoplay: Control = %Autoplay
@@ -164,16 +165,20 @@ func _tick_couch(delta: float) -> void:
 		_show_card(outcome)
 
 
-## Draws the couch as the session has it.
+## Draws the couch as the session has it, and only while it takes input: a card
+## or a sleeping dog has the screen to itself.
 func _refresh() -> void:
 	_cursor.position = _cursor_pos - _cursor.size / 2.0
-	_cursor.visible = not is_showing_card()
+	var usable := _running and not is_showing_card()
+	for part: Control in [_cursor, _prompt, _logoff_btn]:
+		part.visible = usable
 	for kind in _buttons:
+		_buttons[kind].visible = usable
 		_buttons[kind].modulate = Color.WHITE.lerp(REST_TINT, _session.dwell_ratio(kind))
 	var tv: Button = _buttons[FreetimeActivities.EPISODE]
 	tv.disabled = _session.is_tv_off()
 	tv.get_node(^"Prop").modulate.a = TV_OFF_ALPHA if _session.is_tv_off() else 1.0
-	_autoplay.visible = _session.is_autoplay_pending() and not is_showing_card()
+	_autoplay.visible = usable and _session.is_autoplay_pending()
 	_autoplay_bar.value = _session.autoplay_fraction()
 
 
