@@ -80,10 +80,19 @@ static func markdown(t: Dictionary) -> String:
 	lines.append("- season ends: %s" % _season_counts(t.get("seasons", [])))
 	lines.append("- season log: %s" % _season_log(t.get("seasons", [])))
 	lines.append("- chores skipped: %s" % _skips_text(t.skips))
-	lines.append("- free-time games played: %d" % t.freetime_games)
+	lines.append("- free-time activities: %s" % _activities_text(t.get("activities", {})))
+	lines.append("- next-morning energy: %s" % _margin_text(t.get("mornings", [])))
 	lines.append("- simulated: %d frames (%.1f s)" % [t.frames, t.frames / 60.0])
 	lines.append("- wall time: %.1f s" % t.wall_seconds)
 	return "\n".join(lines)
+
+
+static func _activities_text(activities: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for kind in activities:
+		if activities[kind] > 0:
+			parts.append("%s %d" % [kind, activities[kind]])
+	return "none" if parts.is_empty() else ", ".join(parts)
 
 
 static func json(t: Dictionary) -> String:

@@ -83,10 +83,15 @@ func has_countdown() -> bool:
 	return _counting or time_fraction() > 0.0
 
 
-## True only while a lost game plays its gag, before the result reports. The
-## host pauses the DayClock on it: the gag is presentation, not time spent.
+## True only while a lost game plays its gag, before the result reports.
 func is_gagging() -> bool:
 	return _gag_left > 0.0
+
+
+## True while the screen shows presentation the host's DayClock waits out: a lost
+## game's gag here. Override to add a game's own (free time's cards).
+func holds_clock() -> bool:
+	return is_gagging()
 
 
 ## Called once when the countdown runs out. Override to end the game.

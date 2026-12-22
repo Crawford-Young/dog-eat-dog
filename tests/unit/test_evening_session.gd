@@ -25,7 +25,7 @@ func _rng(seed_value: int = 7) -> RandomNumberGenerator:
 
 
 func _session(energy: float = 100.0, debt: float = 0.0) -> EveningSession:
-	return EveningSession.new(EveningSession.params_for(energy, cfg, debt), _rng())
+	return EveningSession.new(Difficulty.evening_params(energy, cfg, debt), _rng())
 
 
 ## Five buttons, all the same distance from the origin.
@@ -260,6 +260,18 @@ func test_resting_on_a_queued_episode_leaves_it_to_the_countdown() -> void:
 	assert_eq(s.tick(cfg.evening_autoplay_time).get("kind"), "episode")
 
 
+## The drift can run over the queued episode in the middle of a rest elsewhere;
+## that rest starts over, like leaving a button any other way.
+func test_crossing_a_queued_episode_drops_the_rest_you_had_going() -> void:
+	var s := _session()
+	s.hover("episode", PLAY)
+	var most := cfg.temptation_dwell_time * 0.75
+	assert_eq(s.hover("book", most), {})
+	assert_eq(s.hover("episode", 0.01), {})
+	assert_eq(s.dwell_ratio("book"), 0.0)
+	assert_eq(s.hover("book", most), {}, "a fresh rest, not the end of the old one")
+
+
 func test_cancelling_turns_the_tv_off_until_something_else_is_played() -> void:
 	var s := _session()
 	s.hover("episode", PLAY)
@@ -401,3 +413,26 @@ func test_the_same_seed_plays_the_same_evening() -> void:
 		assert_eq(a.hover(kind, PLAY), b.hover(kind, PLAY))
 	assert_eq(a.result(), b.result())
 	assert_eq(a.plays(), 3)
+
+
+func test_every_play_is_titled_from_its_own_pool_and_never_twice_running() -> void:
+	for kind in KINDS:
+		cfg.evening_autoplay_time = 0.0
+		var s := _session()
+		var last := ""
+		for i in 30:
+			var title: String = s.hover(kind, PLAY).get("title", "")
+			assert_has(FreetimeActivities.TITLES[kind], title)
+			assert_ne(title, last)
+			last = title
+
+
+func test_the_probe_detail_lists_the_plays_in_order() -> void:
+	var s := _session()
+	assert_eq(s.probe_detail(), {"played": []})
+	var book := s.hover("book", PLAY)
+	s.hover("friends", PLAY)
+	var played: Array = s.probe_detail().played
+	assert_eq(played.map(func(p: Dictionary) -> String: return p.kind), ["book", "friends"])
+	assert_eq(played[0], {"kind": "book", "minutes": book.minutes,
+			"energy_swing": book.energy_swing, "reputation_swing": 0.0})

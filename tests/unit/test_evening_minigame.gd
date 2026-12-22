@@ -18,7 +18,7 @@ const NO_ART_ROOT := "res://tests/fixtures/props/none"
 var cfg: BalanceConfig
 
 
-## No pull and no autoplay unless a test asks: the cursor stays where it is put.
+## No pull, card or autoplay unless a test asks: the cursor stays where it is put.
 func before_each() -> void:
 	cfg = BalanceConfig.new()
 	cfg.temptation_pull_ceiling = 0.0
@@ -26,6 +26,7 @@ func before_each() -> void:
 	cfg.evening_book_asleep_chance = 0.0
 	cfg.evening_autoplay_time = LONG
 	cfg.evening_outcome_hold = LONG
+	cfg.freetime_card_seconds = 0.0
 
 
 func _evening(energy: float = 100.0, debt: float = 0.0) -> Minigame:
@@ -33,7 +34,7 @@ func _evening(energy: float = 100.0, debt: float = 0.0) -> Minigame:
 	node.props_root = NO_ART_ROOT
 	add_child_autofree(node)
 	watch_signals(node)
-	var params := EveningSession.params_for(energy, cfg, debt)
+	var params := Difficulty.evening_params(energy, cfg, debt)
 	params["rng"] = RngSource.seeded(3).next_rng()
 	node.setup(params)
 	return node
@@ -210,7 +211,7 @@ func test_the_habit_drags_the_cursor_back_to_what_you_just_did() -> void:
 		cfg.temptation_pull_ceiling = 0.0
 		var node := _evening()
 		await _play(node, kind)
-		var params := EveningSession.params_for(100.0, BalanceConfig.new(), 0.0)
+		var params := Difficulty.evening_params(100.0, BalanceConfig.new(), 0.0)
 		var home := _centre(node, "%Home")
 		assert_eq(node.session().pulling_kind(home, node.centres()), kind)
 		# The same couch with the real pull: one play, then let go of the mouse.
@@ -371,7 +372,7 @@ func test_the_book_can_end_it_after_its_line_has_been_read() -> void:
 	assert_true(_outcome(node).get("ends_night", false))
 	assert_signal_not_emitted(node, "finished")
 	assert_false(node.is_running(), "asleep: nothing takes input")
-	assert_true(node.is_gagging(), "the host's clock holds still while the line is up")
+	assert_true(node.holds_clock(), "the host's clock holds still while the line is up")
 	assert_true((node.get_node("%OutcomeLabel") as Label).visible)
 	_move_to(node, _centre(node, "%LogoffButton"))
 	_click(node)
@@ -380,11 +381,11 @@ func test_the_book_can_end_it_after_its_line_has_been_read() -> void:
 	assert_signal_emit_count(node, "finished", 1)
 	assert_eq(_finish_result(node).get("choice"), "asleep")
 	assert_false(_finish_result(node).get("failed", true), "an early night is no loss")
-	assert_false(node.is_gagging())
+	assert_false(node.holds_clock())
 
 
-func test_an_open_evening_is_never_gagging() -> void:
-	assert_false(_evening().is_gagging())
+func test_an_open_evening_is_never_holding_the_clock() -> void:
+	assert_false(_evening().holds_clock())
 
 
 ## Headless has no OS cursor to grab, so this reads the scene's own claim on it.
@@ -425,6 +426,88 @@ func test_the_scene_runs_a_whole_evening_without_a_host_rng() -> void:
 	var node: Minigame = EveningScene.instantiate()
 	add_child_autofree(node)
 	watch_signals(node)
-	node.setup(EveningSession.params_for(50.0, cfg, 0.0))
+	node.setup(Difficulty.evening_params(50.0, cfg, 0.0))
 	await _play(node, "friends")
 	assert_signal_emit_count(node, "activity_played", 1)
+
+
+# --- the title card (#19) ---------------------------------------------------
+
+
+## A frozen evening with a one-second card, resting on `kind` for one frame.
+func _carded(kind: String) -> Minigame:
+	cfg.freetime_card_seconds = 1.0
+	var node := _evening()
+	await wait_process_frames(1)
+	node.set_process(false)
+	node._process(0.0)
+	_move_to(node, _centre(node, BUTTONS[kind]))
+	node._process(0.01)
+	return node
+
+
+func test_every_activity_holds_the_screen_as_a_card_before_its_bill() -> void:
+	for kind in KINDS:
+		var node := await _carded(kind)
+		var card: Control = node.get_node("%Card")
+		assert_true(card.visible and node.is_showing_card(), kind)
+		assert_has(FreetimeActivities.TITLES[kind], node.get_node("%CardTitle").text)
+		assert_eq(node.get_node("%CardHeader").text, FreetimeActivities.HEADERS[kind])
+		assert_eq(node.get_node("%CardProp").get_child_count(), 1, "one picture slot")
+		assert_true(node.holds_clock(), "the card is presentation")
+		assert_signal_not_emitted(node, "activity_played", "no bill until the card ends")
+		assert_false(node.get_node("%OutcomeLabel").visible, "nor a verdict")
+		node._process(1.0)
+		assert_signal_emit_count(node, "activity_played", 1)
+		assert_false(card.visible or node.is_showing_card())
+		assert_true(node.get_node("%OutcomeLabel").visible, "the line lands with the bill")
+		assert_false(node.holds_clock())
+
+
+func test_the_couch_waits_under_the_card() -> void:
+	cfg.temptation_pull_ceiling = 600.0
+	var node := await _carded("episode")
+	var at: Vector2 = node.cursor_position()
+	var bar: float = node.session().autoplay_fraction()
+	_move_to(node, _centre(node, "%LogoffButton"))
+	_click(node)
+	node._process(0.5)
+	assert_eq(node.cursor_position(), at, "neither the hand nor the pull moves it")
+	assert_eq(node.session().autoplay_fraction(), bar, "the next episode waits too")
+	assert_false(node.get_node("%VirtualCursor").visible)
+	assert_signal_not_emitted(node, "finished")
+	assert_eq(node.session().plays(), 1)
+
+
+func test_a_queued_episode_gets_a_card_of_its_own() -> void:
+	cfg.evening_autoplay_time = 0.5
+	var node := await _carded("episode")
+	node._process(1.0)
+	node._process(0.5)
+	assert_true(node.is_showing_card(), "the next one started by itself")
+	assert_false(node.get_node("%Autoplay").visible)
+	assert_signal_emit_count(node, "activity_played", 1)
+
+
+func test_the_card_draws_over_the_couch_and_never_eats_a_click() -> void:
+	var node := _evening()
+	var card: Control = node.get_node("%Card")
+	for path in BUTTONS.values() + ["%LogoffButton", "%OutcomeLabel", "%Autoplay"]:
+		assert_gt(card.get_index(), node.get_node(path).get_index(), path)
+	for control in [card] + card.find_children("*", "Control", true, false):
+		assert_eq(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, control.name)
+	assert_eq(card.get_theme_stylebox("panel").bg_color.a, 1.0, "opaque")
+
+
+func test_a_cancelled_episode_dims_its_picture() -> void:
+	var node := _evening()
+	var prop: Control = node.get_node("%EpisodeButton/Prop")
+	await _play(node, "episode")
+	assert_eq(prop.modulate.a, 1.0)
+	_move_to(node, _centre(node, "%CancelButton"))
+	_click(node)
+	await wait_process_frames(2)
+	assert_lt(prop.modulate.a, 0.5)
+	await _play(node, "book")
+	await wait_process_frames(1)
+	assert_eq(prop.modulate.a, 1.0, "something else played: the TV is back")

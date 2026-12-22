@@ -46,16 +46,11 @@ func test_listening_scene_instantiates() -> void:
 	assert_not_null(node)
 
 
-func test_freetime_scene_instantiates() -> void:
-	var scene: PackedScene = load("res://scenes/minigames/freetime.tscn")
+func test_evening_scene_instantiates() -> void:
+	var scene: PackedScene = load("res://scenes/minigames/evening.tscn")
 	var node := scene.instantiate()
 	add_child_autofree(node)
-	node.setup({
-		"pull_strength": 60.0,
-		"dwell_time": 0.25,
-		"pull_growth": 90.0,
-		"pull_ceiling": 600.0,
-	})
+	node.setup(Difficulty.evening_params(65.0, BalanceConfig.new(), 0.0))
 	assert_not_null(node)
 
 

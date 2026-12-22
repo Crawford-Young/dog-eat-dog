@@ -96,6 +96,10 @@ static func apply(slot: String, result: Dictionary, state: GameState, cfg: Balan
 			# this runs — same shape as the overrun it stamps onto the drive.
 			# StatEffects never touches a clock (wave-3a invariant).
 			state.bedtime = result.get("band", "mid")
+			# The evening's swings, summed by its session and taken only here:
+			# solo ones wait for tomorrow's refill, friends are office talk (#20).
+			state.evening_swing = result.get("energy_swing", 0.0)
+			state.bump_reputation(result.get("reputation_swing", 0.0))
 			state.ledger.record_night(
 				result.get("bed_minute", float(cfg.bed_mid_line_minutes)),
 				float(cfg.morning_start_minutes),

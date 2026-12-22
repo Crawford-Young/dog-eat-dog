@@ -410,6 +410,12 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## Real seconds an outcome's line stays up, and how long the dog sleeps on the
 ## couch before the evening ends when the book wins.
 @export var evening_outcome_hold: float = 2.0
+## The most a lucky evening can add to the refill, in the same energy points.
+## Without it the cheap reliable plus (another episode, once the late band is
+## lost anyway) is an income, not a gamble. A won game and a little more, and well
+## under the refill any lost band costs, so no streak buys a bedtime back. Bad
+## evenings have no floor: volume is doomscroll's whole trap.
+@export var evening_energy_gain_cap: float = 12.0
 @export var evening_games_win_chance: float = 0.5
 @export var evening_games_energy_swing: float = 8.0
 @export var evening_doomscroll_minutes: float = 15.0

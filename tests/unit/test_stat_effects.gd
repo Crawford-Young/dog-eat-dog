@@ -253,7 +253,7 @@ func test_freetime_takes_its_bedtime_from_the_clock_not_the_game_count() -> void
 	var cfg := BalanceConfig.new()
 	var state := GameState.new()
 	StatEffects.apply(
-		"freetime", {"games_played": 0, "band": "late", "bed_minute": 1421.0}, state, cfg
+		"freetime", {"band": "late", "bed_minute": 1421.0}, state, cfg
 	)
 	assert_eq(state.bedtime, "late", "zero games can still be a late night if you dawdled")
 
@@ -262,7 +262,7 @@ func test_freetime_records_the_night_on_the_ledger() -> void:
 	var cfg := BalanceConfig.new()
 	var state := GameState.new()
 	StatEffects.apply(
-		"freetime", {"games_played": 4, "band": "late", "bed_minute": 1421.0}, state, cfg
+		"freetime", {"band": "late", "bed_minute": 1421.0}, state, cfg
 	)
 	assert_eq(state.ledger.debt_minutes, 41.0, "a 23:41 bed is 41 minutes past the square 23:00")
 	assert_lt(state.energy_ceiling, 100.0, "and the ceiling drops the same night")
@@ -275,7 +275,7 @@ func test_a_long_evening_of_games_drains_no_energy_directly() -> void:
 	var state := GameState.new()
 	state.energy = 60.0
 	StatEffects.apply(
-		"freetime", {"games_played": 6, "band": "late", "bed_minute": 1421.0}, state, cfg
+		"freetime", {"band": "late", "bed_minute": 1421.0}, state, cfg
 	)
 	assert_eq(state.energy, 60.0, "the games themselves take nothing")
 
@@ -568,3 +568,32 @@ func test_a_lost_brush_or_shower_forfeits_its_restore() -> void:
 func test_a_lost_shower_still_counts_as_showered() -> void:
 	var pair := _won_and_lost("shower", {"score": 0.0, "skipped": false})
 	assert_true(pair[1].showered_today, "no stink line, no skip penalty tomorrow")
+
+
+# --- evening swings (#20) ---------------------------------------------------
+
+
+func test_freetime_carries_the_energy_swing_to_tomorrow_only() -> void:
+	StatEffects.apply("freetime", {"band": "mid", "bed_minute": 1380.0,
+			"energy_swing": -9.0, "reputation_swing": 0.0}, state, cfg)
+	assert_eq(state.evening_swing, -9.0)
+	assert_eq(state.energy, 65.0, "tonight's energy never moves")
+	assert_eq(state.reputation, 0.5)
+
+
+func test_friends_move_reputation_and_nothing_else() -> void:
+	StatEffects.apply("freetime", {"band": "mid", "bed_minute": 1380.0,
+			"energy_swing": 0.0, "reputation_swing": 0.08}, state, cfg)
+	assert_almost_eq(state.reputation, 0.58, 0.0001)
+	assert_eq(state.evening_swing, 0.0)
+	StatEffects.apply("freetime", {"band": "mid", "bed_minute": 1380.0,
+			"reputation_swing": -2.0}, state, cfg)
+	assert_eq(state.reputation, 0.0, "through the clamped path")
+
+
+func test_an_evening_with_no_swings_carries_none() -> void:
+	state.evening_swing = 5.0
+	StatEffects.apply("freetime", {"band": "mid", "bed_minute": 1380.0, "skipped": true},
+			state, cfg)
+	assert_eq(state.evening_swing, 0.0)
+	assert_eq(state.reputation, 0.5)
