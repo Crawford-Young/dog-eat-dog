@@ -192,6 +192,22 @@ func test_a_watched_shift_is_tighter_and_counts_double() -> void:
 	assert_false(watcher.visible, "the boss leaves with the shift")
 
 
+func test_the_watching_boss_stands_clear_of_the_shift() -> void:
+	_cfg.watched_shift_chance = 1.0
+	for slot: String in ["work_am", "work_pm"]:
+		var main := _day(slot, 5)
+		await wait_process_frames(2)
+		var office: Control = main._office
+		var stand: Control = office.get_node("%WatcherSlot")
+		assert_true(stand.get_global_rect().grow(1.0).encloses(
+				(stand.get_child(0) as Control).get_global_rect()), "the boss fits his spot")
+		for part: Control in [stand, office.get_node("%WatcherLabel")]:
+			for piece: Control in main._hosted.get_children().filter(
+					func(node: Node) -> bool: return node is Control):
+				assert_false(part.get_global_rect().intersects(piece.get_global_rect()),
+						"%s: %s is behind %s" % [slot, piece.name, part.name])
+
+
 # --- fun night ---
 
 func _to_fun_night(seed_value := 1) -> Control:

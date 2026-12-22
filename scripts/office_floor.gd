@@ -19,7 +19,7 @@ const BossScreen := preload("res://scenes/minigames/microgames/boss_walks_by.tsc
 const BOSS_KEY := "boss_walks_by"
 const WATCHED_COPY := "the boss is watching. this shift counts double."
 const WATCHER := "🕴"
-const WATCHER_FONT_SIZE := 330
+const WATCHER_FONT_SIZE := 200
 const WATCHER_TINT := Color(0.0, 0.0, 0.0, 0.75)
 
 var _cfg: BalanceConfig
