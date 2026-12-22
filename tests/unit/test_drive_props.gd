@@ -1,0 +1,122 @@
+extends GutTest
+
+## The road draws its cars and its surface through the art slots (#24): the
+## player's car, two kinds of traffic and one road tile. All of it is
+## presentation: no car's size, lane or place moves.
+
+const DRIVE := "res://scenes/minigames/drive.tscn"
+## Holds no art, so every slot draws its emoji placeholder.
+const NO_ART_ROOT := "res://tests/fixtures/props/none"
+## Never on disk: the art tests put textures here through the resource cache.
+const ART_ROOT := "res://tests/fixtures/props/cached"
+const CAR_SIZE := Vector2(48, 72)
+
+var _cached: Array[Texture2D] = []
+
+
+func after_each() -> void:
+	_cached.clear()
+
+
+func _drive(root := NO_ART_ROOT) -> Minigame:
+	var node: Minigame = load(DRIVE).instantiate()
+	node.props_root = root
+	add_child_autofree(node)
+	node.setup(Difficulty.drive_params(100.0, BalanceConfig.new()))
+	return node
+
+
+## A texture the loader finds at the slot's path, for as long as the test runs.
+func _art(slot: String, extent: Vector2i) -> Texture2D:
+	var picture := ImageTexture.create_from_image(
+			Image.create(extent.x, extent.y, false, Image.FORMAT_RGBA8))
+	picture.take_over_path(PropArt.path("drive", slot, ART_ROOT))
+	_cached.append(picture)
+	return picture
+
+
+func _emoji(slot: Node) -> String:
+	return (slot.get_child(0) as Label).text
+
+
+func test_every_car_draws_its_placeholder_until_its_png_lands() -> void:
+	var node := _drive()
+	assert_eq(_emoji(node.get_node("%Player")), "🚘")
+	var cars: Array = node.traffic_slots()
+	assert_eq(cars.size(), node.sim().cars().size(), "one slot a car")
+	assert_gt(cars.size(), 1)
+	for i in cars.size():
+		assert_eq(_emoji(cars[i]), ["🚖", "🚍"][i % 2])
+
+
+func test_a_png_takes_each_slot() -> void:
+	var player := _art("player", Vector2i(96, 144))
+	var kinds := [_art("traffic_a", Vector2i(96, 144)), _art("traffic_b", Vector2i(96, 144))]
+	var road := _art("road", Vector2i(100, 50))
+	var node := _drive(ART_ROOT)
+	assert_same((node.get_node("%Player").get_child(0) as TextureRect).texture, player)
+	var cars: Array = node.traffic_slots()
+	for i in cars.size():
+		assert_same((cars[i].get_child(0) as TextureRect).texture, kinds[i % 2])
+	assert_same(node.get_node("%RoadTile").texture, road)
+
+
+func test_the_cars_keep_their_size_and_let_the_mouse_through() -> void:
+	var node := _drive()
+	for slot: Control in [node.get_node("%Player")] + node.traffic_slots():
+		assert_eq(slot.size, CAR_SIZE)
+		assert_eq(slot.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq((slot.get_child(0) as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(node.get_node("%RoadTile").mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_the_road_is_drawn_under_every_car() -> void:
+	var node := _drive()
+	var road: Control = node.get_node("%RoadTile")
+	for slot: Control in [node.get_node("%Player")] + node.traffic_slots():
+		assert_same(slot.get_parent(), road.get_parent())
+		assert_gt(slot.get_index(), road.get_index())
+
+
+func test_the_road_rolls_as_far_as_the_dog_drives() -> void:
+	_art("road", Vector2i(100, 50))
+	var node := _drive(ART_ROOT)
+	var road: RoadTile = node.get_node("%RoadTile")
+	node.set_process(false)
+	node._process(0.5)
+	assert_gt(node.sim().distance, 0.0)
+	assert_almost_eq(road.travelled, node.sim().distance * node.PIXELS_PER_UNIT, 0.01)
+
+
+func test_tiles_cover_the_road_with_no_gap_wherever_it_has_rolled_to() -> void:
+	var road := RoadTile.new()
+	add_child_autofree(road)
+	road.texture = _art("road", Vector2i(100, 50))
+	road.size = Vector2(200, 330)
+	for travelled in [0.0, 1.0, 99.0, 100.0, 250.5, 98765.4]:
+		road.travelled = travelled
+		var tiles := road.tiles()
+		assert_lte(tiles[0].position.y, 0.0, "covers the top at %s" % travelled)
+		assert_gte(tiles[-1].end.y, road.size.y, "covers the bottom at %s" % travelled)
+		for i in tiles.size():
+			assert_eq(tiles[i].size, Vector2(200, 100), "keeps the picture's shape")
+			if i > 0:
+				assert_almost_eq(tiles[i].position.y, tiles[i - 1].end.y, 0.01)
+
+
+## Driving forward, the ground comes down the screen, the way the cars do.
+func test_the_road_rolls_downward() -> void:
+	var road := RoadTile.new()
+	add_child_autofree(road)
+	road.texture = _art("road", Vector2i(100, 50))
+	road.size = Vector2(200, 330)
+	var before := road.tiles()[0].position.y
+	road.travelled = 10.0
+	assert_almost_eq(road.tiles()[0].position.y, before + 10.0, 0.01)
+
+
+func test_a_road_with_no_picture_draws_no_tiles() -> void:
+	var road := RoadTile.new()
+	add_child_autofree(road)
+	road.size = Vector2(200, 330)
+	assert_eq(road.tiles(), [] as Array[Rect2])
