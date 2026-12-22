@@ -25,26 +25,26 @@ mouse_filter = 2
 
 [node name="WatcherSlot" type="Control" parent="Watcher"]
 unique_name_in_owner = true
-anchor_left = 0.74
-anchor_top = 0.3
-anchor_right = 1.04
-anchor_bottom = 1.0
+anchor_left = 0.02
+anchor_top = 0.57
+anchor_right = 0.23
+anchor_bottom = 0.98
 mouse_filter = 2
 
 [node name="Plate" type="Panel" parent="Watcher"]
 anchor_left = 0.28
-anchor_top = 0.09
+anchor_top = 0.8
 anchor_right = 0.72
-anchor_bottom = 0.15
+anchor_bottom = 0.87
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Plate")
 
 [node name="WatcherLabel" type="Label" parent="Watcher"]
 unique_name_in_owner = true
 anchor_left = 0.28
-anchor_top = 0.09
+anchor_top = 0.8
 anchor_right = 0.72
-anchor_bottom = 0.15
+anchor_bottom = 0.87
 mouse_filter = 2
 theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
