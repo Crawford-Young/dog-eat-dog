@@ -34,7 +34,7 @@ Override the Godot binary with the `GODOT` env var.
 
 ## Losing a Game
 
-Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and reputation (drive, drive home, work, free time and a fun night are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
+Every playable slot can be lost. A game lost on its own timer or score pops a gag, then a MISS. The drives and free time have no closing gag, since the clock judges them as they end, and neither has a fun night, since each lost game in it popped its own. A loss costs a little energy and reputation (drive, drive home, work, free time and a fun night are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
 
 | Slot | Lost when |
 |---|---|
@@ -71,7 +71,7 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 
 **The boss watching** is no microgame. He stands in the corner for the whole shift, words and emails give you three quarters of their usual time, emails come faster, and the shift moves reputation as much as two like it would, for better or worse.
 
-**A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. Each game takes 25 minutes off the evening clock, so bed is a mid night whichever way it went.
+**A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. Each game takes 25 minutes off the evening clock on top of the time it is played, so bed is a mid night whichever way it went.
 
 **The career obituary.** Every dumb way is remembered for the whole run, the day's own losses and the microgames alike. When the dog retires, the ending reads them out, most frequent first, with a count on the repeats, and names the first of them as the cause: "Here lies your dignity." The dog itself is fine. A new run starts with a clean record.
 

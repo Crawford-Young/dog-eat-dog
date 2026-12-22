@@ -39,9 +39,11 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## seconds, so the jump reads as the cost it is.
 @export var freetime_jump_red_seconds: float = 0.75
 # Hard ceiling on the drift, in px/sec. Log off is the one way out the player picks, so an
-# uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
-# just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well
-# under a deliberate flick, which clears a few thousand px/sec.
+# uncapped pull eventually outruns any mouse and softlocks the night. 600 is
+# under the worst uncapped pull after a single play (pull_max 420 + habit_bonus
+# 120 + pull_growth 90 + up to 45 of lean: 657 with the shipped leans, 675 at the
+# widest), so the cap can bite from the first play, and it is well under a
+# deliberate flick, which clears a few thousand px/sec.
 @export var temptation_pull_ceiling: float = 600.0
 
 ## Losing a minigame (issue #17): the gag beat before the result reports (keep
@@ -524,8 +526,10 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var office_event_gap_seconds: float = 5.0
 @export var office_resume_seconds: float = 0.6
 ## Game-minutes each fun night game takes off the evening, charged by game.gd as
-## its card ends. Three or four of them from 21:30 put bed at 22:45 to 23:15: a
-## mid night, whichever way it went.
+## its card ends. From 21:30 the cards alone put bed at 22:45 (three games) or
+## 23:10 (four), and the clock also runs while each game is played, so bed is
+## later than that: four slow games have ended at 23:27, three minutes short of
+## the 23:30 late line. Raising this can push a slow night into the late band.
 @export var fun_night_game_minutes: float = 25.0
 ## The beats around a microgame, in real seconds, and the typing pace of their
 ## lines (chars per second). Short on purpose: a fun night plays four of them.
