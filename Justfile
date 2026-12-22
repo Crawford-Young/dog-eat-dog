@@ -13,6 +13,10 @@ edit:
 lab:
     "{{godot}}" --path . res://scenes/dev/lab.tscn
 
+# playtest lab for the evening's activities (#20), riding on its own evening clock
+evening-lab:
+    "{{godot}}" --path . res://scenes/dev/evening_lab.tscn
+
 # headless unit tests
 test:
     "{{godot}}" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=.gutconfig.json
