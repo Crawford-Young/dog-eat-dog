@@ -38,7 +38,7 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## How long the clock label stays red after an activity's minutes land, in real
 ## seconds, so the jump reads as the cost it is.
 @export var freetime_jump_red_seconds: float = 0.75
-# Hard ceiling on the drift, in px/sec. Logoff is the loop's only exit, so an
+# Hard ceiling on the drift, in px/sec. Log off is the one way out the player picks, so an
 # uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
 # just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well
 # under a deliberate flick, which clears a few thousand px/sec.

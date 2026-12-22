@@ -35,7 +35,7 @@ extends SceneTree
 ##                    takeout          either profile)
 ##   free time        starts a book,   starts one of the other four, a
 ##                    then logs off    different one each day, logs off after 2
-##                    (the pull can start one first, or one more)
+##                    (the pull can start others before or after)
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.

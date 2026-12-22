@@ -513,11 +513,11 @@ func test_the_couch_is_only_on_screen_while_it_takes_input() -> void:
 	var carded := await _carded("games")
 	for path in couch:
 		assert_false(carded.get_node(path).visible, "%s under a card" % path)
-	cfg.freetime_card_seconds = 0.0
-	var awake := _evening()
-	await _play(awake, "games")
+	carded._process(cfg.freetime_card_seconds)
+	assert_false(carded.is_showing_card())
 	for path in couch:
-		assert_true(awake.get_node(path).visible, "%s after a card" % path)
+		assert_true(carded.get_node(path).visible, "%s after a card" % path)
+	cfg.freetime_card_seconds = 0.0
 	cfg.evening_book_asleep_chance = 1.0
 	var asleep := _evening()
 	await _play(asleep, "book")
