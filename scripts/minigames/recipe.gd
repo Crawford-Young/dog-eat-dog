@@ -15,7 +15,7 @@ extends RefCounted
 ## scene draws every step from its verb, so a new recipe needs no scene code.
 
 ## The one pan: ingredients drop in on the beat, the pan flips at the sizzle
-## peak, a stir until it shines, and the plate filled to the line.
+## peak, a stir until it shines, and the plate filled to its band.
 const ONE_PAN: Array[Dictionary] = [
 	{"name": "drop", "verb": "tap", "presses": 2,
 		"prompt": "drop them in, one by one"},
@@ -24,5 +24,5 @@ const ONE_PAN: Array[Dictionary] = [
 	{"name": "stir", "verb": "circle", "turns": 3.0, "band": 0.75,
 		"prompt": "stir until it shines"},
 	{"name": "plate", "verb": "hold", "fill": 0.5, "band": 0.75,
-		"prompt": "fill the plate to the line"},
+		"prompt": "fill the plate, not the counter"},
 ]

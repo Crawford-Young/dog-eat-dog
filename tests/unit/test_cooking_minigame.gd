@@ -9,7 +9,7 @@ extends GutTest
 ##
 ## The pan's shape, before and after the rebuild: four steps, in order a
 ## multi-tap step and a single tap (presses on the beat), a stir (circling
-## the pan) and a hold (released at the line). The beat starts each step at
+## the pan) and a hold (released in the band). The beat starts each step at
 ## the left end and ping-pongs at cook_beat_speed, so its centre passes every
 ## half-beat-length after the first quarter.
 

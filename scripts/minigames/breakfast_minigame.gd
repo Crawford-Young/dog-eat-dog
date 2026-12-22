@@ -6,14 +6,12 @@ extends Minigame
 ## running out of time, is a MISS (issue #17); a hit-floor MISS keeps its real
 ## score, which the energy refill reads.
 ##
-## Prop + feedback parity with cooking's rhythm redo: the active beat's food
-## is drawn and pulses, and %HitZone flashes on every press — bright
-## white-green for a hit, dim red for a miss.
+## The active beat's food is drawn and pulses, and %HitZone flashes on every
+## press: bright white-green for a hit, dim red for a miss.
 
 const BEAT_NAMES := ["toast!", "egg!", "cakes!"]
 const FAIL_GAG := "🍞🔥"
 ## The pulse the active prop throbs at — white at rest, this at the peak.
-## Same values as cooking's PULSE_COLOR, ported rather than reinvented.
 const PULSE_COLOR := Color(1.4, 1.4, 1.0)
 ## How long a press's hit/miss flash lasts before fading back to plain white.
 const FLASH_DURATION := 0.3
@@ -109,8 +107,7 @@ func _process(delta: float) -> void:
 	_update_visuals()
 
 
-## Pulse ported straight from cooking_minigame.gd's _update_pulse — the active
-## prop is the sole pulse target. The flash lands on %HitZone, not the prop:
+## The active prop is the sole pulse target. The flash lands on %HitZone, not the prop:
 ## _press() swaps the prop in the SAME synchronous call that stamps the flash
 ## (_start_beat() runs before the next frame), so a hidden outgoing prop would
 ## never render its flash — the zone is the one thing on screen both before

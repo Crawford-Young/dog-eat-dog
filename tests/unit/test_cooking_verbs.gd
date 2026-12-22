@@ -37,21 +37,21 @@ func test_every_step_has_a_prompt() -> void:
 ## gets its instructions for free.
 
 
-func test_a_tap_says_press_on_the_beat() -> void:
+func test_a_tap_says_press_in_the_green() -> void:
 	assert_eq(CookingVerbs.instruction({"verb": "tap", "presses": 1}),
-			"PRESS SPACE or CLICK on the beat")
+			"PRESS SPACE or CLICK in the green")
 	assert_eq(CookingVerbs.instruction({"verb": "tap", "presses": 3}),
-			"PRESS SPACE or CLICK on the beat, 3 times")
+			"PRESS SPACE or CLICK in the green, 3 times")
 
 
 func test_a_circle_says_hold_click_and_circle_the_mouse() -> void:
 	assert_eq(CookingVerbs.instruction({"verb": "circle", "turns": 3.0, "band": 0.75}),
-			"HOLD CLICK and CIRCLE the mouse, let go when it shines")
+			"HOLD CLICK and CIRCLE the mouse, let go in the green")
 
 
-func test_a_hold_says_hold_and_let_go_at_the_line() -> void:
+func test_a_hold_says_hold_and_let_go_in_the_green() -> void:
 	assert_eq(CookingVerbs.instruction({"verb": "hold", "fill": 0.5, "band": 0.75}),
-			"HOLD SPACE or CLICK, let go at the line")
+			"HOLD SPACE or CLICK, let go in the green")
 
 
 func test_every_one_pan_step_has_an_instruction() -> void:
