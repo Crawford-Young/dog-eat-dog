@@ -1,0 +1,41 @@
+class_name MicroRound
+extends Control
+
+## One microgame and the card after it (issue #27): what fun night plays several
+## of and an overlay plays one of. Its scene gives it an OutcomeCard child.
+
+## The card is down. The result is the microgame's own.
+signal finished(result: Dictionary)
+
+const Screen := preload("res://scenes/minigames/microgames/microgame.tscn")
+
+var _game: MicrogameScene
+
+@onready var _card: OutcomeCard = %OutcomeCard
+
+
+## Opens the microgame `key`. One at a time: wait for finished.
+func play(key: String, cfg: BalanceConfig, rng: RandomNumberGenerator) -> void:
+	var spec := MicrogameTable.spec(key, cfg)
+	_game = Screen.instantiate()
+	add_child(_game)
+	# Under the card, which stays the last child.
+	move_child(_game, 0)
+	_game.finished.connect(_on_game_finished.bind(spec, cfg))
+	_game.setup({"spec": spec, "rng": rng, "fail_gag_seconds": cfg.micro_gag_seconds})
+
+
+## The microgame on screen, its card included; null when there is none.
+func current_game() -> MicrogameScene:
+	return _game
+
+
+func _on_game_finished(result: Dictionary, spec: MicrogameSpec, cfg: BalanceConfig) -> void:
+	_card.done.connect(_on_card_done.bind(result), CONNECT_ONE_SHOT)
+	_card.show_result(spec, result, cfg)
+
+
+func _on_card_done(result: Dictionary) -> void:
+	_game.queue_free()
+	_game = null
+	finished.emit(result)

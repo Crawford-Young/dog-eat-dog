@@ -454,6 +454,17 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var watched_window_scale: float = 0.75
 @export var watched_gap_scale: float = 0.75
 @export var watched_shift_weight: float = 2.0
+## The beats around a microgame, in real seconds, and the typing pace of their
+## lines (chars per second). Short on purpose: a fun night plays four of them.
+## Gag is the pop on a loss, stamp the named one after it, line how long a typed
+## win line stays up once it is all there.
+@export var micro_gag_seconds: float = 0.7
+@export var micro_stamp_seconds: float = 1.1
+@export var micro_line_hold_seconds: float = 0.8
+@export var micro_text_speed: float = 60.0
+@export var fun_night_title_seconds: float = 2.0
+## How long the boss's shadow takes to cross before the game starts: the warning.
+@export var boss_telegraph_seconds: float = 1.4
 
 
 ## The morning's game-minute budget, derived. game.gd builds every DayClock

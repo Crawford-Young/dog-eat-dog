@@ -21,7 +21,7 @@ const ROWS := {
 		"win_line": "In the hole. One person clapped, once.",
 		"gag": "☕",
 		"dumb_way": "Sank the putt in the director's coffee",
-		"props": {"ball": "⚪", "hole": "⛳", "golfer": "🏌"},
+		"props": {"ball": "⚪", "hole": "⛳", "golfer": "🏌", "coffee": "☕"},
 	},
 	"bowling": {
 		"group": FUN_NIGHT,
@@ -92,7 +92,7 @@ const ROWS := {
 		"win_line": "Standing, visibly. That was the point.",
 		"gag": "👖",
 		"dumb_way": "Raised the desk past the pajama pants, camera on",
-		"props": {"desk": "💻", "dog": "🐶"},
+		"props": {"desk": "💻", "dog": "🐶", "pants": "👖"},
 	},
 	"reply_all": {
 		"group": HAZARD,
