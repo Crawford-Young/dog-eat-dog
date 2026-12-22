@@ -71,6 +71,18 @@ func test_every_outcome_spends_its_minutes() -> void:
 	assert_string_contains((lab.get_node("%Log") as Label).text, "friends")
 
 
+func test_a_long_night_keeps_the_newest_plays_in_view() -> void:
+	var lab := _lab()
+	_start(lab)
+	for i in 20:
+		lab.ride().activity_played.emit("friends", _outcome(1.0))
+	lab.ride().activity_played.emit("book", _outcome(1.0))
+	var log_label := lab.get_node("%Log") as Label
+	assert_true(log_label.text.begins_with("book"))
+	await wait_process_frames(2)
+	assert_lt(log_label.get_global_rect().end.y, 200.0, "clear of the buttons under it")
+
+
 func test_real_time_costs_the_evening_too() -> void:
 	var lab := _lab()
 	_start(lab)
@@ -130,6 +142,7 @@ func test_escape_backs_out_and_hands_the_cursor_back() -> void:
 	assert_true(node.has_cursor())
 	lab._unhandled_input(event)
 	assert_null(lab.ride())
+	assert_false(node.can_process(), "nor can it finish on its way out")
 	assert_true((lab.get_node("%Setup") as Control).visible)
 	await wait_process_frames(2)
 	assert_false(is_instance_valid(node), "gone, and _exit_tree released the cursor")

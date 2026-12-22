@@ -86,10 +86,10 @@ func _on_start_pressed() -> void:
 
 func _on_activity_played(kind: String, outcome: Dictionary) -> void:
 	_clock.spend(outcome.minutes)
-	_log.text += "%s  %.0f min  energy %+.1f  rep %+.3f%s\n" % [
+	_log.text = "%s  %.0f min  energy %+.1f  rep %+.3f%s\n" % [
 		kind, outcome.minutes, outcome.energy_swing, outcome.reputation_swing,
 		"  ASLEEP" if outcome.ends_night else "",
-	]
+	] + _log.text
 
 
 func _on_finished(result: Dictionary) -> void:
@@ -103,6 +103,8 @@ func _on_finished(result: Dictionary) -> void:
 
 
 func _end_ride() -> void:
+	# Freed at frame end, so it could still finish on the frame it was backed out.
+	_ride.process_mode = Node.PROCESS_MODE_DISABLED
 	_ride.queue_free()
 	_ride = null
 	_setup.visible = true

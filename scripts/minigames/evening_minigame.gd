@@ -116,6 +116,7 @@ func _process(delta: float) -> void:
 	_cursor_pos = _cursor_pos.clamp(Vector2.ZERO, size)
 	_rest(delta)
 	_cursor.position = _cursor_pos - _cursor.size / 2.0
+	_buttons[FreetimeActivities.EPISODE].disabled = _session.is_tv_off()
 	_autoplay.visible = _session.is_autoplay_pending()
 	_autoplay_bar.value = _session.autoplay_fraction()
 
