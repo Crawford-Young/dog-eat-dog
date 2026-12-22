@@ -2,9 +2,11 @@ class_name Lessons
 
 ## Day 1's lessons (#29): what each game wants, in a few words. Pure data, one
 ## row per lesson key. `words` is the input, `more` the one rule worth knowing,
-## `demo` a LessonDemo drawing with its `props` (art slot, placeholder), and
-## `close` the LessonGesture that ends it. Words name only inputs the scene
-## takes: check the scene's input handler before editing one.
+## `demo` a LessonDemo drawing with its `props` ([art slot, placeholder], plus
+## the game's art folder when the slot is a game's own, so the card shows the
+## picture the game does), and `close` the LessonGesture that ends it. Words
+## name only inputs the scene takes: check the scene's input handler before
+## editing one.
 
 const ROWS := {
 	"wake": {
@@ -20,12 +22,12 @@ const ROWS := {
 	"shower": {
 		"words": "circle the mouse on the stink",
 		"more": "no clicking. round and round until it is gone",
-		"demo": "circle", "close": "circle", "props": [["stink", "💨"], ["mouse", "🖱️"]],
+		"demo": "circle", "close": "circle", "props": [["cloud", "💨", "shower"], ["mouse", "🖱️"]],
 	},
 	"clothes": {
 		"words": "drag the clothes onto the dog",
 		"more": "pants before shoes",
-		"demo": "drag", "close": "click", "props": [["dog", "🐕"], ["shirt", "👕"], ["hand", "👆"]],
+		"demo": "drag", "close": "click", "props": [["dog", "🐕", "clothes"], ["shirt", "👕", "clothes"], ["hand", "👆"]],
 	},
 	"breakfast": {
 		"words": "space when the marker is on the plate",
@@ -35,7 +37,7 @@ const ROWS := {
 	"drive": {
 		"words": "change lanes with A and D",
 		"more": "or the arrows. traffic only slows you down",
-		"demo": "steer", "close": "steer", "props": [["car", "🚗"]],
+		"demo": "steer", "close": "steer", "props": [["player", "🚗", "drive"]],
 	},
 	"work_am": {
 		"words": "type the word",
@@ -51,7 +53,8 @@ const ROWS := {
 		"words": "A replies, D trashes",
 		"more": "or the arrows. reply to work, trash the junk",
 		"demo": "sort", "close": "steer",
-		"props": [["reply", "📤"], ["trash", "🗑️"], ["work", "📊"], ["junk", "🎰"]],
+		"props": [["reply", "📤", "work_pm"], ["trash", "🗑️", "work_pm"],
+				["report", "📊", "work_pm"], ["jackpot", "🎰", "work_pm"]],
 	},
 	"cooking_tap": {
 		"words": "press space in the green",
@@ -71,7 +74,7 @@ const ROWS := {
 	"freetime": {
 		"words": "the cursor drifts. push the mouse",
 		"more": "rest on a tile and it plays. no click needed",
-		"demo": "pull", "close": "glide", "props": [["games", "🎮"]],
+		"demo": "pull", "close": "glide", "props": [["games", "🎮", "freetime"]],
 	},
 	"evening_logoff": {
 		"words": "log off to go to bed",
@@ -81,12 +84,12 @@ const ROWS := {
 	"evening_games": {
 		"words": "games: win and wake up brighter",
 		"more": "lose and you wake up worse. either way it gets late",
-		"demo": "show", "close": "click", "props": [["games", "🎮"]],
+		"demo": "show", "close": "click", "props": [["games", "🎮", "freetime"]],
 	},
 	"evening_doomscroll": {
 		"words": "scrolling: short, and mostly bad",
 		"more": "whatever you play last pulls harder",
-		"demo": "show", "close": "click", "props": [["doomscroll", "📱"]],
+		"demo": "show", "close": "click", "props": [["doomscroll", "📱", "freetime"]],
 	},
 	"evening_episode": {
 		"words": "the next episode plays itself",
@@ -96,12 +99,12 @@ const ROWS := {
 	"evening_book": {
 		"words": "a book: quick, and good for you",
 		"more": "it may put you straight to sleep",
-		"demo": "show", "close": "click", "props": [["book", "📖"]],
+		"demo": "show", "close": "click", "props": [["book", "📖", "freetime"]],
 	},
 	"evening_friends": {
 		"words": "friends: the office hears about it",
 		"more": "a good night helps your reputation, a bad one hurts it",
-		"demo": "show", "close": "click", "props": [["friends", "🍻"]],
+		"demo": "show", "close": "click", "props": [["friends", "🍻", "freetime"]],
 	},
 }
 
