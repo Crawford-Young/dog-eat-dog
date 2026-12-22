@@ -117,6 +117,16 @@ var _probe_start := {}
 @onready var _clock_label: Label = %ClockLabel
 @onready var _timer_bar: Range = %TimerBar
 @onready var _ending_typer := TypewriterLabel.new()
+@onready var _walkthrough: Walkthrough = load(Walkthrough.SCENE).instantiate()
+
+
+## Day 1's lesson card. While it is up the day stands still (#29).
+func walkthrough() -> Walkthrough:
+	return _walkthrough
+
+
+func is_teaching() -> bool:
+	return is_node_ready() and _walkthrough.is_up()
 
 
 ## Read-only: is the evening clock the one running? The lab's day readout reads it.
@@ -131,6 +141,7 @@ func bed_minute() -> float:
 
 func _ready() -> void:
 	add_child(_ending_typer)
+	add_child(_walkthrough)
 	_ending_typer.bind(_ending_label)
 	_summary.visible = false
 	_ending.visible = false
@@ -154,6 +165,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_timer_bar()
 	_clock_label.visible = _clock_running
+	if _hold_for_lesson():
+		return
 	_jump_red_left = maxf(_jump_red_left - delta, 0.0)
 	# The stamp is presentation, like the gag: no clock is spent while it
 	# holds, nor on the frame it lets the next slot in.
@@ -165,6 +178,22 @@ func _process(delta: float) -> void:
 	if not _hosted_holds_clock():
 		clock.spend(delta * cfg.clock_scale)
 	_refresh_clock_label()
+
+
+## Day 1's walkthrough holds the whole frame: no clock, no red, no game. Only
+## the clock label is drawn, since a slot can open on its lesson. The probe
+## times the game, not the reading.
+func _hold_for_lesson() -> bool:
+	var held := _walkthrough.hold(_hosted)
+	if held and _clock_running:
+		_refresh_clock_label()
+	if _probe_start.has("mounted_msec"):
+		_probe_start["mounted_msec"] += _walkthrough.take_held_msec()
+	return held
+
+
+func _teach() -> void:
+	_walkthrough.teach(_hosted, _hosted_key, state.day, cfg)
 
 
 ## The clock label's time and colour. The colour is the clock's zone, or red
@@ -320,6 +349,8 @@ func _setup_hosted(node: Minigame, slot: String) -> void:
 		"mounted_msec": Time.get_ticks_msec(),
 	}
 	node.setup(params)
+	node.lesson_changed.connect(_teach)
+	_teach()
 
 
 ## The day-ramp speed `slot` runs at `progress` through the day; 1.0 unramped.
@@ -673,6 +704,7 @@ func _on_next_day_pressed() -> void:
 func _on_restart_pressed() -> void:
 	# Stop the ending mid-line — otherwise it keeps typing into a hidden label.
 	_ending_typer.skip()
+	_walkthrough.reset()
 	_ending_label.text = ""
 	state = GameState.new()
 	_seat_league()

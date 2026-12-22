@@ -12,6 +12,8 @@ extends Control
 ## game, and every result carries score, skipped and failed.
 
 signal finished(result: Dictionary)
+## lesson() may read differently now (#29). Emit it before the new input is live.
+signal lesson_changed
 
 ## Mirrors BalanceConfig.fail_gag_seconds, for a host that passes no params.
 const DEFAULT_FAIL_GAG_SECONDS := 1.5
@@ -92,6 +94,13 @@ func is_gagging() -> bool:
 ## game's gag here. Override to add a game's own (free time's cards).
 func holds_clock() -> bool:
 	return is_gagging()
+
+
+## The Lessons key for what this game wants from the player now (#29); "" means
+## the slot's own. Override in a game whose input changes as it goes,
+## and emit lesson_changed when it does.
+func lesson() -> String:
+	return ""
 
 
 ## Called once when the countdown runs out. Override to end the game.
