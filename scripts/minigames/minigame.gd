@@ -94,6 +94,12 @@ func holds_clock() -> bool:
 	return is_gagging()
 
 
+## The Lessons key for what this game wants from the player now (#29); "" means
+## the slot's own. Override in a game whose input changes as it goes.
+func lesson() -> String:
+	return ""
+
+
 ## Called once when the countdown runs out. Override to end the game.
 func _on_timeout() -> void:
 	pass

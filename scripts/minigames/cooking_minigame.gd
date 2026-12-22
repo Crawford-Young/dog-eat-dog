@@ -77,6 +77,11 @@ func verb() -> CookingVerbs.Verb:
 	return _verb
 
 
+## Each verb is its own lesson.
+func lesson() -> String:
+	return "cooking_" + str(_session.step().get("verb", ""))
+
+
 func _ready() -> void:
 	add_child(_typer)
 	_typer.bind(_prompt)

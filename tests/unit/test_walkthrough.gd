@@ -1,0 +1,248 @@
+extends GutTest
+
+## Day 1's walkthrough on the real day (#29): what freezes, what is held, how it
+## goes, and when it comes back.
+
+
+## The day's own viewport: the test runner's panel would sit over its buttons.
+var _screen: SubViewport
+
+
+func _main(slot := "") -> Control:
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	main.cfg = main.cfg.duplicate()
+	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.walkthrough_beat_seconds = 0.0
+	main.cfg.read_base_seconds = 0.0
+	main.cfg.read_seconds_per_word = 0.0
+	main.rng = RngSource.seeded(3)
+	main.start_from_slot = slot
+	_screen = SubViewport.new()
+	_screen.size = Vector2i(1280, 720)
+	add_child_autofree(_screen)
+	_screen.add_child(main)
+	main.set_process(false)
+	return main
+
+
+func _send(event: InputEvent) -> void:
+	_screen.push_input(event)
+
+
+func _key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	_send(event)
+
+
+## A button only fires under a pointer that is over it, so the pointer goes first.
+func _click(at: Vector2, pressed: bool) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	_send(motion)
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.global_position = at
+	event.pressed = pressed
+	_send(event)
+
+
+func _enter() -> void:
+	_key(KEY_ENTER, true)
+	_key(KEY_ENTER, false)
+
+
+## The lesson up after one frame of the day, "" for none.
+func _lesson(main: Control) -> String:
+	main._process(0.0)
+	return main.walkthrough().key()
+
+
+func _finish(main: Control, result := {}) -> void:
+	var done := {"score": 1.0, "skipped": false, "failed": false}
+	done.merge(result, true)
+	main._hosted.finished.emit(done)
+
+
+func test_day_one_teaches_each_game_once_wake_to_free_time():
+	var main := _main()
+	var taught: Array[String] = []
+	var slots: Array[String] = []
+	for step in 40:
+		if main._summary.visible:
+			break
+		var slot: String = main.schedule.current()
+		var key := _lesson(main)
+		if Slots.is_a(slot, Slots.COUNTED):
+			slots.append(slot)
+		if key != "":
+			assert_true(main.is_teaching())
+			taught.append(key)
+			_enter()
+			assert_false(main.is_teaching(), "%s closes on enter" % key)
+		_finish(main, {"choice": "cook"} if slot == "dinner" else {"choice": "logoff"})
+	assert_eq(slots.size(), 12)
+	assert_eq(taught, ["wake", "brush", "shower", "clothes", "breakfast", "drive", "work_am",
+		"lunch", "work_pm", "cooking_tap", "freetime"])
+
+
+func test_day_two_has_no_walkthrough_and_a_restart_replays_it():
+	var main := _main()
+	assert_eq(_lesson(main), "wake")
+	_enter()
+	assert_eq(_lesson(main), "", "once per day 1")
+	main.state.day = 2
+	main._begin_day()
+	for slot in ["wake", "brush", "shower"]:
+		assert_eq(_lesson(main), "", "day 2 %s" % slot)
+		_finish(main)
+	main._on_restart_pressed()
+	assert_eq(_lesson(main), "wake")
+
+
+func test_zero_walkthrough_days_turns_it_off():
+	var main := _main()
+	main.cfg.walkthrough_days = 0
+	assert_eq(_lesson(main), "")
+
+
+func test_the_game_and_the_clock_stand_still_under_a_lesson():
+	var main := _main()
+	_lesson(main)
+	var game: Minigame = main._hosted
+	var left := game.time_left()
+	var energy: float = main.state.energy
+	assert_false(game.can_process())
+	main.set_process(true)
+	await wait_process_frames(10)
+	assert_eq(game.time_left(), left, "countdown")
+	assert_eq(main.clock.elapsed, 0.0, "clock")
+	assert_eq(main.state.energy, energy)
+	assert_ne(main._clock_label.text, "", "the clock still reads its time")
+	_enter()
+	await wait_process_frames(10)
+	assert_lt(game.time_left(), left)
+	assert_gt(main.clock.elapsed, 0.0)
+
+
+func test_the_closing_press_and_its_release_stay_out_of_the_game():
+	var main := _main()
+	_lesson(main)
+	var wake: Minigame = main._hosted
+	_key(KEY_SPACE, true)
+	assert_true(main.is_teaching(), "waits for the release")
+	_key(KEY_SPACE, false)
+	assert_false(main.is_teaching())
+	assert_eq(wake._logic.progress, 0.0)
+	_key(KEY_SPACE, true)
+	assert_gt(wake._logic.progress, 0.0, "the next press is the game's")
+	_key(KEY_SPACE, false)
+
+
+func test_a_click_on_a_button_underneath_only_closes_the_lesson():
+	var main := _main("brush")
+	_lesson(main)
+	await wait_process_frames(2)
+	var brush: Minigame = main._hosted
+	var skip: Button = brush.find_child("SkipButton")
+	watch_signals(brush)
+	skip.grab_focus()
+	var at := skip.get_global_rect().get_center()
+	_click(at, true)
+	_click(at, false)
+	assert_false(main.is_teaching())
+	assert_signal_not_emitted(brush, "finished")
+	_lesson(main)
+	_click(at, true)
+	_click(at, false)
+	assert_signal_emitted(brush, "finished", "the button is live again")
+
+
+func test_a_frame_with_the_last_game_freed_holds_nothing():
+	var main := _main()
+	main._hosted.free()
+	assert_eq(_lesson(main), "")
+	assert_push_error_count(0)
+	assert_engine_error_count(0)
+
+
+func test_a_focused_button_underneath_ignores_enter():
+	var main := _main("brush")
+	_lesson(main)
+	watch_signals(main._hosted)
+	(main._hosted.find_child("SkipButton") as Button).grab_focus()
+	_enter()
+	assert_false(main.is_teaching())
+	assert_signal_not_emitted(main._hosted, "finished")
+
+
+func test_nothing_closes_a_lesson_before_its_beat():
+	var main := _main()
+	main.cfg.walkthrough_beat_seconds = 0.5
+	_lesson(main)
+	_enter()
+	assert_true(main.is_teaching())
+	main.walkthrough()._process(0.6)
+	_enter()
+	assert_false(main.is_teaching())
+
+
+func test_the_pan_teaches_each_verb_when_it_first_comes_up():
+	var main := _main("dinner")
+	_finish(main, {"choice": "cook"})
+	main._hosted._spoil_limit = 99
+	var taught: Array[String] = []
+	for step in Recipe.ONE_PAN:
+		var key := _lesson(main)
+		taught.append(key)
+		assert_false(key != "" and main._hosted.can_process(), "frozen for %s" % key)
+		if key != "":
+			_enter()
+		assert_eq(main._hosted.session().step().name, step.name, "the lesson cooked nothing")
+		main._hosted._commit()
+	assert_eq(taught, ["cooking_tap", "", "cooking_circle", "cooking_hold"])
+
+
+func test_free_time_teaches_the_pull_the_activity_then_log_off():
+	var main := _main("freetime")
+	assert_eq(_lesson(main), "freetime")
+	_enter()
+	var evening: EveningMinigame = main._hosted
+	evening._show_card(evening.session()._play("games"))
+	assert_eq(_lesson(main), "evening_games")
+	var cursor := evening.cursor_position()
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(300, 0)
+	_send(motion)
+	assert_eq(evening.cursor_position(), cursor, "a frozen couch takes no motion")
+	_enter()
+	evening._end_card()
+	assert_eq(_lesson(main), "evening_logoff")
+	_enter()
+	assert_false(evening.session().is_done(), "the closing input logged nobody off")
+	evening._show_card(evening.session()._play("games"))
+	assert_eq(_lesson(main), "", "games are known by now")
+
+
+func test_a_probe_line_leaves_the_lesson_out_of_its_seconds():
+	var main := _main()
+	_lesson(main)
+	var mounted: int = main._probe_start["mounted_msec"]
+	OS.delay_msec(30)
+	_enter()
+	_lesson(main)
+	assert_gte(main._probe_start["mounted_msec"] - mounted, 30)
+
+
+func test_the_walkthrough_is_drawn_over_the_whole_day():
+	var main := _main()
+	assert_eq(main.walkthrough().get_index(), main.get_child_count() - 1)
+	assert_eq(main.walkthrough().mouse_filter, Control.MOUSE_FILTER_IGNORE, "nothing up")
+	_lesson(main)
+	assert_eq(main.walkthrough().mouse_filter, Control.MOUSE_FILTER_STOP, "blocks while up")
+	for child in main.walkthrough().find_children("*", "Control", true, false):
+		assert_eq(child.mouse_filter, Control.MOUSE_FILTER_IGNORE, child.name)
