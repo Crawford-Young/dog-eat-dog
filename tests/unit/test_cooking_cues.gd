@@ -150,7 +150,7 @@ func test_the_spoon_is_under_the_cues_and_the_falling_pieces_over_them() -> void
 func _assert_painted(cues: Control, lit: bool, what: String) -> void:
 	cues.owner.set_process(false)
 	await wait_process_frames(2)
-	assert_eq(cues.painted_live, lit, what)
+	assert_eq(cues.painted_range, PanCues.LIVE if lit else PanCues.WAITING, what)
 
 
 func test_the_landing_mark_is_as_tall_as_the_window() -> void:
