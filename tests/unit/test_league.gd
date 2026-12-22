@@ -192,6 +192,12 @@ func test_title_words_stack_newest_first_and_stop_at_the_list() -> void:
 	assert_eq(League.title(0, 99), League.title(0, League.TITLE_WORDS.size()))
 
 
+func test_the_seats_moved_read_as_plain_text_and_no_move_as_nothing() -> void:
+	assert_eq(League.move_text(2), "+2")
+	assert_eq(League.move_text(-3), "-3")
+	assert_eq(League.move_text(0), "")
+
+
 func test_a_title_resets_with_the_role() -> void:
 	var league := _league(0)
 	league.title_words = 3

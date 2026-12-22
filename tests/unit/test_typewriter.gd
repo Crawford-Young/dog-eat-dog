@@ -85,3 +85,25 @@ func test_restart_shows_no_lead_unless_asked() -> void:
 
 func test_a_lead_past_the_text_shows_it_all() -> void:
 	assert_true(Typewriter.new("hi", 10.0, 9).is_done())
+
+
+## A line on a laid-out screen is laid out whole and revealed in place (#19),
+## so it neither rewraps nor pushes what is under it while it types.
+func test_a_revealed_line_has_its_room_from_the_start() -> void:
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = 60.0
+	add_child_autofree(label)
+	var typer := TypewriterLabel.new()
+	add_child_autofree(typer)
+	typer.bind(label, true)
+	typer.play("a line that wraps", 10.0)
+	assert_eq(label.text, "a line that wraps")
+	assert_eq(label.visible_characters, 0)
+	var lines := label.get_line_count()
+	assert_gt(lines, 1, "precondition: it wraps")
+	typer._process(0.35)
+	assert_eq(label.visible_characters, 3)
+	assert_eq(label.get_line_count(), lines)
+	typer.skip()
+	assert_eq(label.visible_ratio, 1.0)

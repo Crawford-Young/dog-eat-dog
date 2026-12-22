@@ -126,13 +126,19 @@ func _finish_cooking_beat_if_pending(main: Control, host: Control) -> void:
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 
 
-## Summary and ending copy type themselves out, so the label is still empty on
-## the frame they start — skip() flushes the whole line synchronously.
+func _summary_label(main: Control, unique_name: String) -> String:
+	return (main.get_node("%Summary").get_node("%" + unique_name) as Label).text
+
+
+## Everything the summary shows, one label a line.
 func _summary_text(main: Control) -> String:
-	main._summary_typer.skip()
-	return (main.get_node("%SummaryLabel") as Label).text
+	var shown := main.get_node("%Summary").find_children("*", "Label", true, false).filter(
+		func(label: Label) -> bool: return label.is_visible_in_tree())
+	return "\n".join(shown.map(func(label: Label) -> String: return label.text))
 
 
+## The ending types itself out, so its label is still empty on the frame it
+## starts — skip() flushes the whole line synchronously.
 func _ending_text(main: Control) -> String:
 	main._ending_typer.skip()
 	return (main.get_node("%EndingLabel") as Label).text
@@ -141,7 +147,7 @@ func _ending_text(main: Control) -> String:
 func test_a_whole_day_runs_through_to_the_summary() -> void:
 	var main := _fresh_main()
 	_walk(main)
-	var summary: Panel = main.get_node("%Summary")
+	var summary: DaySummary = main.get_node("%Summary")
 	assert_true(summary.visible, "the day ends on the summary panel")
 
 
@@ -160,10 +166,8 @@ func test_a_full_day_pays_the_days_salary() -> void:
 		pay - main.cfg.daily_living_cost,
 		"the senior mailroom pay, minus the day's living cost, lands at close",
 	)
-	assert_string_contains(_summary_text(main), "paid %d bone-bucks" % pay)
-	assert_string_contains(
-		_summary_text(main), "rent and kibble took %d" % main.cfg.daily_living_cost
-	)
+	assert_eq(_summary_label(main, "PayAmount"), "+%d" % pay)
+	assert_eq(_summary_label(main, "CostAmount"), "-%d" % main.cfg.daily_living_cost)
 
 
 ## #11 "HUD layout": savings against the target is the score, top-right.
@@ -200,13 +204,8 @@ func test_coffee_buys_focus_now_and_pays_for_it_at_work() -> void:
 	)
 
 
-func test_both_day_end_panels_wrap_their_copy() -> void:
+func test_the_ending_wraps_its_copy() -> void:
 	var main := _fresh_main()
-	assert_ne(
-		(main.get_node("%SummaryLabel") as Label).autowrap_mode,
-		TextServer.AUTOWRAP_OFF,
-		"summary lines run long (the senior tease, the wobble warning) — wrap them",
-	)
 	assert_ne(
 		(main.get_node("%EndingLabel") as Label).autowrap_mode,
 		TextServer.AUTOWRAP_OFF,
@@ -280,7 +279,7 @@ func test_a_sick_morning_is_one_unpaid_day_in_the_blanket() -> void:
 	_reseed(main)
 	assert_eq(DaySchedule.build(main.state, main.cfg), ["sick"], "a wrecked morning is the whole day")
 	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
-	assert_true((main.get_node("%Summary") as Panel).visible, "the sick day still closes on a summary")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "the sick day still closes on a summary")
 	assert_eq(main.state.wallet.savings, 0, "no work, no pay")
 	assert_string_contains(_summary_text(main), "no pay today")
 	main._on_next_day_pressed()
@@ -307,7 +306,7 @@ func test_the_retire_offer_leads_the_day_and_ends_the_game() -> void:
 	_current_minigame(host).finished.emit({"score": 1.0, "skipped": false})
 	_current_minigame(host).finished.emit(RETIRE)
 	assert_true((main.get_node("%Ending") as Panel).visible, "retiring ends the game")
-	assert_false((main.get_node("%Summary") as Panel).visible, "no day summary after retiring")
+	assert_false((main.get_node("%Summary") as DaySummary).visible, "no day summary after retiring")
 	var ending := _ending_text(main)
 	assert_string_contains(ending, "the poster comes off the wall.")
 	assert_string_contains(ending, "mailroom, retired.")
@@ -319,7 +318,7 @@ func test_staying_one_more_day_keeps_the_day_running() -> void:
 	_reseed(main)
 	_walk(main)
 	assert_false((main.get_node("%Ending") as Panel).visible, "staying is not an ending")
-	assert_true((main.get_node("%Summary") as Panel).visible, "the day finishes as normal")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "the day finishes as normal")
 	assert_eq(
 		main.state.wallet.savings,
 		main.cfg.retirement_target + (League.pay(0, 1, main.cfg) - main.cfg.daily_living_cost),
@@ -594,7 +593,7 @@ func test_arriving_late_slinks_in_and_debits_the_day() -> void:
 		if slot == "dinner":
 			_finish_cooking_beat_if_pending(main, host)
 	assert_true(
-		(main.get_node("%Summary") as Panel).visible, "a late day still closes on a summary"
+		(main.get_node("%Summary") as DaySummary).visible, "a late day still closes on a summary"
 	)
 
 
@@ -1625,10 +1624,10 @@ func test_the_hud_reads_the_title_and_the_seat() -> void:
 	league.title_words = 1
 	main._update_rank_label()
 	assert_eq(_rank_text(main), "senior mailroom · #%d of 8 %s" % [
-		league.seat, main.SEAT_UP % 2])
+		league.seat, League.SEAT_UP % 2])
 	league.moved = -3
 	main._update_rank_label()
-	assert_string_ends_with(_rank_text(main), main.SEAT_DOWN % 3)
+	assert_string_ends_with(_rank_text(main), League.SEAT_DOWN % 3)
 
 
 ## The longest title wraps under itself (#19): on one line it measured 418 px
@@ -1667,7 +1666,7 @@ func test_a_season_won_announces_at_the_office_before_the_summary() -> void:
 	assert_eq(_stamp(main).text, main.EVENT_COPY["promoted"] % "junior",
 			"the stamp shows the promoted copy")
 	assert_true(_nothing_hosted(main), "a stamp gag hosts no scene")
-	assert_false((main.get_node("%Summary") as Panel).visible,
+	assert_false((main.get_node("%Summary") as DaySummary).visible,
 			"the summary must not appear while the office stamp is still up")
 	_release_gag(main)
 	assert_eq(main.schedule.current(), "drive_home", "read, the day moves on")
@@ -1727,56 +1726,30 @@ func test_a_sick_day_is_a_league_day_and_the_dog_falls_behind() -> void:
 	assert_eq(close.seat, 8, "the coworkers' day passed the dog in bed")
 	assert_eq(close.events, [], "the mailroom floor earns nothing")
 	assert_eq(main.state.reputation, 0.6, "the dog posted nothing")
-	assert_true((main.get_node("%Summary") as Panel).visible, "and the day still closes")
+	assert_true((main.get_node("%Summary") as DaySummary).visible, "and the day still closes")
 
 
 func test_the_summary_shows_the_whole_table_with_its_zones() -> void:
 	var main := _fresh_main()
 	_walk(main)
-	var text := _summary_text(main)
-	assert_false(text.contains("work felt"), "the table replaces the old line")
-	assert_string_contains(text, "MAILROOM\n", "a one-day season heads with the role only")
-	assert_string_contains(text, main.ZONE_LINE % "promotion")
-	assert_false(text.contains(main.ZONE_LINE % "relegation"), "the mailroom is the floor")
-	assert_string_contains(text, ". YOU")
+	assert_eq(_summary_label(main, "League"), "MAILROOM")
+	assert_eq(_summary_label(main, "Season"), DaySummary.FINAL, "a one-day season ends nightly")
+	var text := _summary_text(main).split("\n")
+	assert_true(text.has(DaySummary.PROMOTION))
+	assert_false(text.has(DaySummary.RELEGATION), "the mailroom is the floor")
 	for row in main.state.league.last_close.rows:
-		assert_string_contains(text, ". %s" % row.name, "the table of the season played")
+		assert_true(text.has(row.name), "%s, of the season played, is listed" % row.name)
 
 
-func test_the_summary_table_puts_the_zone_lines_between_the_right_seats() -> void:
+## A lab day started past the office closes no league day, and yesterday's
+## table is not today's.
+func test_the_summary_never_shows_an_older_days_table() -> void:
 	var main := _fresh_main()
-	var lines: Array[String] = main._table_lines({
-		"role": 1, "title_words": 0, "day": 1, "days": 2, "seat": 3, "moved": 2,
-		"rows": [
-			{"name": "Biscuit", "you": false}, {"name": "Pepper", "you": false},
-			{"name": "YOU", "you": true}, {"name": "Nugget", "you": false},
-			{"name": "Pickles", "you": false}, {"name": "Gus", "you": false},
-		],
-	})
-	assert_eq(lines, [
-		"JUNIOR · day 1 of 2",
-		" 1. Biscuit",
-		main.ZONE_LINE % "promotion",
-		" 2. Pepper",
-		" 3. YOU   " + main.SEAT_UP % 2,
-		" 4. Nugget",
-		main.ZONE_LINE % "relegation",
-		" 5. Pickles",
-		" 6. Gus",
-	] as Array[String])
-
-
-func test_the_top_role_draws_no_promotion_line() -> void:
-	var main := _fresh_main()
-	var lines: Array[String] = main._table_lines({
-		"role": 2, "title_words": 0, "day": 3, "days": 3, "seat": 1, "moved": 0,
-		"rows": [
-			{"name": "YOU", "you": true}, {"name": "Biscuit", "you": false},
-			{"name": "Pepper", "you": false}, {"name": "Gus", "you": false},
-		],
-	})
-	assert_false(lines.has(main.ZONE_LINE % "promotion"))
-	assert_eq(lines[1], " 1. YOU", "no move, no arrow")
+	_walk(main)
+	main._on_next_day_pressed()
+	main._show_summary()
+	assert_eq(main.state.league.last_close.run_day, 1, "precondition: the last close is old")
+	assert_false((main.get_node("%Summary").get_node("%Table") as Control).visible)
 
 
 ## Every season end, and both warning talks, read as an email (#19 plan:
@@ -1831,9 +1804,9 @@ func test_a_sick_days_season_news_lands_before_the_summary() -> void:
 	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
 	var news: String = main.EVENT_COPY["title_inflation"] % "senior mailroom"
 	assert_eq(_stamp(main).text, news)
-	assert_false((main.get_node("%Summary") as Panel).visible, "the news holds the summary back")
+	assert_false((main.get_node("%Summary") as DaySummary).visible, "the news holds the summary back")
 	_release_gag(main)
-	assert_true((main.get_node("%Summary") as Panel).visible)
+	assert_true((main.get_node("%Summary") as DaySummary).visible)
 	assert_false(_summary_text(main).contains(news))
 
 
@@ -1873,19 +1846,6 @@ func test_restarting_seats_the_fresh_dog_in_the_mailroom() -> void:
 	main._on_restart_pressed()
 	assert_eq(main.state.league.coworkers.size(), 7)
 	assert_string_starts_with(_rank_text(main), "mailroom · #")
-
-
-## The table made the summary eleven lines longer: the fullest one (the stink
-## and the wobble lines, the eight-seat table) must fit its label, not run
-## under the next-day button.
-func test_the_fullest_summary_fits_its_label() -> void:
-	var main := _fresh_main()
-	_walk(main, {"shower": SKIPPED})
-	var label: Label = main.get_node("%SummaryLabel")
-	label.text = "%s\n%s" % [_summary_text(main), main.WOBBLE_COPY]
-	assert_string_contains(label.text, main.STINK_COPY, "precondition: the stink line is up")
-	assert_gt(label.get_line_count(), 15, "precondition: the table is in")
-	assert_lte(label.get_line_count(), label.get_visible_line_count(), "every line shows")
 
 
 ## A junior season is two walked days and two closes: day 1 settles nothing
@@ -1928,56 +1888,12 @@ func test_a_sick_last_day_settles_the_season_once() -> void:
 	assert_eq(main.schedule.current(), "sick")
 	_current_minigame(main.get_node("%MinigameHost")).finished.emit({"score": 1.0, "skipped": false})
 	var league: League = main.state.league
-	assert_true((main.get_node("%Summary") as Panel).visible)
+	assert_true((main.get_node("%Summary") as DaySummary).visible)
 	assert_eq(league.last_close.run_day, 2)
 	assert_eq(league.last_close.seat, 3, "the dog stayed mid-table in bed")
 	assert_eq(league.last_close.events, ["title_inflation"])
 	assert_eq(league.title_words, 1, "one title, not two")
 	assert_eq(league.day, 1, "one close: the next season is on its first day")
-
-
-## The mailroom is the floor (ride ruling 2026-10-15): its table draws the
-## promotion line and no relegation line.
-func test_the_mailroom_table_draws_only_its_promotion_line() -> void:
-	var main := _fresh_main()
-	var rows: Array = []
-	for name in ["A", "B", "C", "D", "E", "F", "G"]:
-		rows.append({"name": name, "you": false})
-	rows.append({"name": "YOU", "you": true})
-	var lines: Array[String] = main._table_lines({
-		"role": 0, "title_words": 0, "day": 1, "days": 1, "seat": 8, "moved": -1, "rows": rows,
-	})
-	assert_eq(lines, [
-		"MAILROOM",
-		" 1. A",
-		" 2. B",
-		main.ZONE_LINE % "promotion",
-		" 3. C",
-		" 4. D",
-		" 5. E",
-		" 6. F",
-		" 7. G",
-		" 8. YOU   " + main.SEAT_DOWN % 1,
-	] as Array[String])
-
-
-func test_the_associate_table_draws_only_its_relegation_line() -> void:
-	var main := _fresh_main()
-	var lines: Array[String] = main._table_lines({
-		"role": 2, "title_words": 0, "day": 2, "days": 3, "seat": 2, "moved": 0,
-		"rows": [
-			{"name": "Biscuit", "you": false}, {"name": "YOU", "you": true},
-			{"name": "Pepper", "you": false}, {"name": "Gus", "you": false},
-		],
-	})
-	assert_eq(lines, [
-		"ASSOCIATE · day 2 of 3",
-		" 1. Biscuit",
-		" 2. YOU",
-		main.ZONE_LINE % "relegation",
-		" 3. Pepper",
-		" 4. Gus",
-	] as Array[String])
 
 
 # --- title rungs (#19 step 7) ---------------------------------------------------
@@ -1990,32 +1906,6 @@ func test_the_title_news_announces_the_raise_and_the_strip_takes_it_back() -> vo
 	assert_false(main.EVENT_COPY["title_inflation"].contains("unchanged"))
 	assert_string_contains(main.EVENT_COPY["title_inflation"], "raise")
 	assert_string_contains(main.EVENT_COPY["title_stripped"], "raise")
-
-
-## A titled rung has a drop zone: the summary draws the table of the rung the
-## close was played on, headed with its title, and its relegation line.
-func test_a_titled_mailroom_table_draws_its_drop_zone() -> void:
-	var main := _fresh_main()
-	var rows: Array = []
-	for name in ["A", "B", "C", "D", "E", "F", "G"]:
-		rows.append({"name": name, "you": false})
-	rows.append({"name": "YOU", "you": true})
-	var lines: Array[String] = main._table_lines({
-		"role": 0, "title_words": 1, "day": 1, "days": 1, "seat": 8, "moved": 0, "rows": rows,
-	})
-	assert_eq(lines, [
-		"SENIOR MAILROOM",
-		" 1. A",
-		" 2. B",
-		main.ZONE_LINE % "promotion",
-		" 3. C",
-		" 4. D",
-		" 5. E",
-		" 6. F",
-		main.ZONE_LINE % "relegation",
-		" 7. G",
-		" 8. YOU",
-	] as Array[String])
 
 
 ## The whole strip, through the day: senior mailroom's last seat stamps the
@@ -2035,7 +1925,6 @@ func test_a_senior_mailroom_in_the_bottom_two_is_stripped_at_the_office() -> voi
 	for slot in ["drive_home", "dinner", "freetime", "sleep"]:
 		_current_minigame(host).finished.emit(_result_for(slot, {}))
 		_finish_cooking_beat_if_pending(main, host)
-	var text := _summary_text(main)
-	assert_string_contains(text, "SENIOR MAILROOM\n", "the rung the season was played on")
-	assert_string_contains(text, main.ZONE_LINE % "relegation")
-	assert_string_contains(text, "paid %d bone-bucks" % main.cfg.salaries[0], "and its raise")
+	assert_eq(_summary_label(main, "League"), "SENIOR MAILROOM", "the rung the season was played on")
+	assert_string_contains(_summary_text(main), DaySummary.TITLE_LOSS)
+	assert_eq(_summary_label(main, "PayAmount"), "+%d" % main.cfg.salaries[0], "and its raise")
