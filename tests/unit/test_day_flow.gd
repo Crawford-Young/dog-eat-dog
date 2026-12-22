@@ -48,6 +48,9 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 	main.cfg.stamp_hold_seconds = stamp_hold
 	# Day 1 without its lessons: test_walkthrough covers them.
 	main.cfg.walkthrough_days = 0
+	# A walk past day 4 on a rolled seed is a plain one; test_office_floor has these.
+	main.cfg.fun_night_chance = 0.0
+	main.cfg.watched_shift_chance = 0.0
 	if stamp_hold <= 0.0:
 		main.cfg.read_base_seconds = 0.0
 		main.cfg.read_seconds_per_word = 0.0

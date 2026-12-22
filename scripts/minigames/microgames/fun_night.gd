@@ -10,6 +10,10 @@ extends Minigame
 ## evening sank reputation. No countdown of its own and no gag at the end: every
 ## game in it had both.
 
+## One of the night's games is over, its card included. The host charges its
+## minutes to the evening clock.
+signal game_played(result: Dictionary)
+
 const SUBTITLE := "Attendance is optional. We are taking attendance."
 ## Art slots under the title: slot -> placeholder.
 const DECOR := {"balloon": "🎈", "party": "🎉", "cake": "🎂"}
@@ -55,6 +59,12 @@ func current_game() -> MicrogameScene:
 	return _round.current_game()
 
 
+## The evening clock runs only while a game is in play: the title, the gags and
+## the cards are presentation, and a game's minutes are charged whole.
+func holds_clock() -> bool:
+	return current_game() == null or not current_game().is_running()
+
+
 func _art_folder() -> String:
 	return "fun_night"
 
@@ -75,6 +85,7 @@ func _play_next() -> void:
 
 func _on_round_finished(result: Dictionary) -> void:
 	_results.append(result)
+	game_played.emit(result)
 	if _queue.is_empty():
 		_report()
 	else:
