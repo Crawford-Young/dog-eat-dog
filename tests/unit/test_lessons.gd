@@ -125,3 +125,23 @@ func test_a_glide_closes_on_distance_never_under_a_held_button():
 	gesture.feed(_button(true))
 	assert_false(gesture.feed(_motion(Vector2(60, 0))), "the release would reach the game")
 	assert_true(_gesture("glide").feed(_motion(Vector2(101, 0))))
+
+
+func test_the_free_time_lesson_names_the_mouse():
+	assert_string_contains(Lessons.ROWS.freetime.words, "mouse")
+
+
+## Every lunch line ending in a question mark is not the same cue, so the lesson
+## cannot sort them by punctuation.
+func test_the_lunch_rule_is_no_rule_about_questions():
+	var cues := {}
+	for beat in preload("res://scripts/minigames/listening_minigame.gd").BEATS:
+		if beat.text.ends_with("?") or beat.text.ends_with("!"):
+			cues[beat.cue] = true
+	assert_gt(cues.size(), 1, "one mark, two answers")
+	assert_does_not_have(Lessons.ROWS.lunch.more.replace(",", "").split(" "), "question")
+
+
+func test_friends_can_hurt_and_any_last_activity_pulls_harder():
+	assert_string_contains(Lessons.ROWS.evening_friends.more, "hurts")
+	assert_string_contains(Lessons.ROWS.evening_doomscroll.more, "last")

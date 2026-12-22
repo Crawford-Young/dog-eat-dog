@@ -44,7 +44,7 @@ const ROWS := {
 	},
 	"lunch": {
 		"words": "nod or shake at what you hear",
-		"more": "a question gets a nod, an outrage a shake, a sigh nothing",
+		"more": "friendly talk gets a nod, an outrage a shake, a sigh nothing",
 		"demo": "nod", "close": "nod", "props": [["mouse", "🖱️"], ["mouse", "🖱️"]],
 	},
 	"work_pm": {
@@ -69,7 +69,7 @@ const ROWS := {
 		"demo": "hold", "close": "space",
 	},
 	"freetime": {
-		"words": "the cursor drifts. push back",
+		"words": "the cursor drifts. push the mouse",
 		"more": "rest on a tile and it plays. no click needed",
 		"demo": "pull", "close": "glide", "props": [["games", "🎮"]],
 	},
@@ -85,7 +85,7 @@ const ROWS := {
 	},
 	"evening_doomscroll": {
 		"words": "scrolling: short, and mostly bad",
-		"more": "now it has you, it pulls harder",
+		"more": "whatever you play last pulls harder",
 		"demo": "show", "close": "click", "props": [["doomscroll", "📱"]],
 	},
 	"evening_episode": {
@@ -100,7 +100,7 @@ const ROWS := {
 	},
 	"evening_friends": {
 		"words": "friends: the office hears about it",
-		"more": "a good night helps your reputation. a bad one does not",
+		"more": "a good night helps your reputation, a bad one hurts it",
 		"demo": "show", "close": "click", "props": [["friends", "🍻"]],
 	},
 }
