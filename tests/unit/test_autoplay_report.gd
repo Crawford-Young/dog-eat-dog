@@ -153,8 +153,8 @@ func test_the_season_count_includes_the_seasons_that_settled_nothing() -> void:
 			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 0, none 1)")
 
 
-## Step 5 ruling (#19): the pull's dwell beats any log-off, so the policy row
-## says how many games the bot lets through and that the pull takes one more.
+## The policy row says what the bot goes for in free time, and after how many
+## activities it fights for log off.
 func test_the_free_time_policy_row_names_the_nights() -> void:
 	assert_has(Profiles.policy_rows(Profiles.PROFILES.sharp),
 			"free time: starts book, logs off after 1")

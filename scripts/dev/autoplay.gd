@@ -33,9 +33,9 @@ extends SceneTree
 ##   dinner           cook every 2nd   cook every 3rd day, else takeout
 ##                    day, else        (cook when takeout is unaffordable,
 ##                    takeout          either profile)
-##   free-time games  logs off at      lets 2 through,
-##                    once             then logs off
-##                    (the pull takes one more either way)
+##   free time        starts a book,   starts one of the other four, a
+##                    then logs off    different one each day, logs off after 2
+##                    (the pull can start one first, or one more)
 ##   retire offer     take it          take it (ends the run either way)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
