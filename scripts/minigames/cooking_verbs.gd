@@ -136,6 +136,8 @@ class MeterVerb:
 	var _meter: HoldMeter
 	var _band: float
 	var _holding := false
+	## Whether SPACE started the hold, rather than the click.
+	var _held_by_key := false
 	var _hit := false
 	var _done := false
 
@@ -144,13 +146,15 @@ class MeterVerb:
 		_band = band
 
 	func press(by_key: bool) -> int:
-		if not _done and _takes(by_key):
+		if not _done and not _holding and _takes(by_key):
 			_holding = true
+			_held_by_key = by_key
 		return NONE
 
-	## A release with no press before it is a stray and grades nothing.
+	## Only the input that started the hold ends it (#19); any other release is
+	## a stray and grades nothing.
 	func release(by_key: bool) -> int:
-		if not _holding or not _takes(by_key):
+		if not _holding or by_key != _held_by_key:
 			return NONE
 		_holding = false
 		_done = true

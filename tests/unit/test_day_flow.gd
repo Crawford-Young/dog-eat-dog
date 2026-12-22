@@ -1631,6 +1631,29 @@ func test_the_hud_reads_the_title_and_the_seat() -> void:
 	assert_string_ends_with(_rank_text(main), main.SEAT_DOWN % 3)
 
 
+## The longest title wraps under itself (#19): on one line it measured 418 px
+## in a 384 px label and ran under the summary.
+func test_the_longest_standing_stays_clear_of_the_summary() -> void:
+	var main := _fresh_main()
+	var label: Label = main.get_node("%RankLabel")
+	var league: League = main.state.league
+	league.title_words = League.TITLE_WORDS.size()
+	for role in League.ROLES.size():
+		league.role = role
+		league.moved = -(league.seats() - 1)
+		league.seat = league.seats()
+		main._update_rank_label()
+		await wait_process_frames(1)
+		var font := label.get_theme_font(&"font")
+		var font_size := label.get_theme_font_size(&"font_size")
+		var drawn := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT,
+				label.size.x, font_size)
+		assert_lte(label.global_position.x + drawn.x,
+				(main.get_node("%Summary") as Control).global_position.x, label.text)
+		assert_eq(label.get_visible_line_count(), label.get_line_count(), "every line shows")
+		assert_lte(label.get_line_count(), 2, label.text)
+
+
 func test_a_season_won_announces_at_the_office_before_the_summary() -> void:
 	# QA ruling (issue #10 / finding 1): rank news is a same-day office stamp,
 	# holding the day back until it is read.

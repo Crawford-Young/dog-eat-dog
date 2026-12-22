@@ -121,6 +121,7 @@ func _show_card() -> void:
 	_title_index = _next_title()
 	_card_title.text = TITLES[_title_index]
 	_card.visible = true
+	_cursor.visible = false
 	_card_left = _card_seconds
 	if _card_left <= 0.0:
 		_end_card()
@@ -144,6 +145,7 @@ func _tick_card(delta: float) -> void:
 func _end_card() -> void:
 	_card_left = 0.0
 	_card.visible = false
+	_cursor.visible = true
 	_recenter_cursor()
 	_update_counter()
 	game_played.emit()
