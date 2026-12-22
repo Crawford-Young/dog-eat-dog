@@ -170,13 +170,19 @@ func _commit() -> void:
 	_session.act(_verb.quality())
 	_step_marks.record(_session.spoiled > spoiled_before)
 	if _session.spoiled >= _spoil_limit:
-		_fail(FAIL_GAG, _session.result())
+		_lose(_session.result())
 		return
 	_begin_step()
 
 
 func _on_timeout() -> void:
-	_fail(FAIL_GAG)
+	_lose()
+
+
+func _lose(extra := {}) -> void:
+	_pan_cues.over = true
+	_plate_cues.over = true
+	_fail(FAIL_GAG, extra)
 
 
 ## A left click anywhere or SPACE is a press and its release, as in breakfast

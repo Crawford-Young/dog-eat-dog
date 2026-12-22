@@ -40,13 +40,6 @@ offset_right = 480.0
 offset_bottom = 161.0
 mouse_filter = 2
 
-[node name="PanCues" type="Control" parent="Pan"]
-unique_name_in_owner = true
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("2")
-
 [node name="StirSpot" type="Control" parent="Pan"]
 unique_name_in_owner = true
 visible = false
@@ -59,6 +52,13 @@ offset_top = -40.0
 offset_right = 40.0
 offset_bottom = 40.0
 mouse_filter = 2
+
+[node name="PanCues" type="Control" parent="Pan"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2")
 
 [node name="Plate" type="Control" parent="."]
 unique_name_in_owner = true

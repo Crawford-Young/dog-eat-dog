@@ -35,11 +35,23 @@ const ELLIPSE_POINTS := 72
 
 ## The step's driver; null once the pan is done.
 var verb: CookingVerbs.Verb
+## Set when the pan is won or lost, so nothing stays lit under the ending.
+var over := false:
+	set(value):
+		over = value
+		queue_redraw()
+## Whether the last paint was lit, read by the tests.
+var painted_live := false
 var _flash := Color.TRANSPARENT:
 	set(value):
 		_flash = value
 		queue_redraw()
 var _flash_fade: Tween
+
+
+## Whether a press or a release counts right now; never once the pan is over.
+func is_live() -> bool:
+	return not over and verb.is_on_target()
 
 
 ## Where a tap's art stands with its beat at `beat_position`: at the contact
@@ -67,7 +79,7 @@ func gauge_band() -> Vector2:
 ## How much the pan shines: full exactly while letting go counts, building to
 ## SHINE_BEFORE on the way there, none past it.
 func shine() -> float:
-	if verb.is_on_target():
+	if is_live():
 		return 1.0
 	var accepts := verb.accept_range()
 	return SHINE_BEFORE * verb.meter().value / accepts.x if verb.meter().value < accepts.x else 0.0
@@ -89,6 +101,7 @@ func flash(hit: bool) -> void:
 
 
 func _draw() -> void:
+	painted_live = false
 	if verb and verb.beat():
 		_draw_landing()
 	elif verb and verb is CookingVerbs.Circle:
@@ -100,7 +113,8 @@ func _draw() -> void:
 ## The mark, two arrows that point it out, and the line the pieces fall on.
 func _draw_landing() -> void:
 	var mark := landing_mark()
-	var live := verb.is_on_target()
+	var live := is_live()
+	painted_live = live
 	draw_rect(mark, LIVE if live else WAITING)
 	draw_rect(mark.grow(1.0), Color.WHITE if live else TRACK, false, 2.0)
 	var middle := mark.get_center().y
@@ -115,7 +129,8 @@ func _draw_landing() -> void:
 
 
 func _draw_stir() -> void:
-	var live := verb.is_on_target()
+	var live := is_live()
+	painted_live = live
 	draw_colored_polygon(_ellipse(SURFACE), Color(SHINE_COLOR, shine() * 0.75))
 	draw_colored_polygon(_ellipse(SURFACE), Color(SCORCH_COLOR, scorch() * 0.85))
 	if live:

@@ -16,6 +16,18 @@ const ARC_POINTS := 48
 
 ## The step's driver; null once the pan is done.
 var verb: CookingVerbs.Verb
+## Set when the pan is won or lost, so nothing stays lit under the ending.
+var over := false:
+	set(value):
+		over = value
+		queue_redraw()
+## Whether the last paint was lit, read by the tests.
+var painted_live := false
+
+
+## Whether a press or a release counts right now; never once the pan is over.
+func is_live() -> bool:
+	return not over and verb.is_on_target()
 
 
 ## Where the food's surface is with the meter at `value`.
@@ -30,10 +42,12 @@ func band() -> Vector2:
 
 
 func _draw() -> void:
+	painted_live = false
 	if verb == null or not verb is CookingVerbs.Hold:
 		return
 	var value := verb.meter().value
-	var live := verb.is_on_target()
+	var live := is_live()
+	painted_live = live
 	var middle := size / 2.0
 	if value > 0.0:
 		draw_colored_polygon(_food(value), FOOD)

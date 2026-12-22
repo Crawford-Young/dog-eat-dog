@@ -6,7 +6,10 @@ extends Control
 ## cue is PanCues' and StepMarks', over it.
 
 ## Where the middle of the cooking surface is in the picture, px: PanCues sits
-## there, and a PNG has to put its own surface there too.
+## there, and a PNG has to put its own surface there too. A pan.png is the whole
+## picture at this size's shape (960x288, so 1920x576 at 2x), the surface about
+## 392x108 across and the rim 480x152; any other shape is shrunk to fit and the
+## cues miss it.
 const SURFACE_CENTER := Vector2(480.0, 127.0)
 const HOB := Color(0.2, 0.21, 0.24)
 const HOB_EDGE := Color(0.34, 0.35, 0.39)
