@@ -14,6 +14,8 @@ var travelled := 0.0:
 	set(value):
 		travelled = value
 		queue_redraw()
+## What the last frame painted, so a test can see an invisible or frozen road.
+var painted: Array[Rect2] = []
 
 
 func _init() -> void:
@@ -36,5 +38,6 @@ func tiles() -> Array[Rect2]:
 
 
 func _draw() -> void:
-	for rect in tiles():
+	painted = tiles()
+	for rect in painted:
 		draw_texture_rect(texture, rect, false)
