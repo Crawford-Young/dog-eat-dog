@@ -19,6 +19,8 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just run` | Run the game |
 | `just edit` | Open the Godot editor |
 | `just lab` | Open the dev lab — day presets and single-activity launchers |
+| `just evening-lab` | Open the dev lab for the evening's activities |
+| `just face-lab` | Open the dev lab for the microgames — each one alone, a fun night, a hazard, the boss, the obituary |
 | `just test` | Headless GUT unit tests |
 | `just import` | Headless asset/scene reimport |
 | `just cache` | Rebuild script-class cache (after new `class_name`) |
@@ -28,11 +30,11 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 
 Override the Godot binary with the `GODOT` env var.
 
-`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat and savings, and every season end (a count by outcome and a log). `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
+`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat, savings and reputation, the microgames won and lost by name, and every season end (a count by outcome and a log). `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
 
 ## Losing a Game
 
-Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and reputation (drive, drive home, work and free time are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
+Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a little energy and reputation (drive, drive home, work, free time and a fun night are charged through their own rules instead). The coffee cart and the dinner choice are breathers, not games: nothing there can be lost (the pan that cook opens can).
 
 | Slot | Lost when |
 |---|---|
@@ -46,10 +48,32 @@ Every playable slot can be lost. A loss pops a gag, then a MISS, and costs a lit
 | Drive home | home past 9:46 |
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
+| Mandatory fun night | half or fewer of its games won |
 
 **Day 1 teaches every game.** The first time each one comes up, a card shows the input in a few words and a moving picture. The day stands still behind it, clock included, and nothing is charged. Do the input once, press ENTER or click, and the game starts. The pan teaches each of its verbs and free time each activity, as they first turn up. From day 2 there are none; starting over brings them back.
 
-The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home and free time it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
+A MISS says what went wrong: under the word is the dumb way the dog just lost face ("Overslept the meeting about punctuality"), and the stamp stays up 1.8 seconds instead of 0.8 so it can be read. Only a fun night's MISS has no line, because each lost game in it already had a stamp of its own.
+
+The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home, free time and a fun night it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
+
+## Losing Face
+
+From the second day on, the office can go wrong in the middle of a shift. What it puts at stake is reputation, counted here out of 100 (the game never shows the number, only the league seat it earns).
+
+| What | Can happen | Chance | At stake |
+|---|---|---|---|
+| Office hazard | day 2 on, in either work shift | 30% a shift | 3 if you lose it |
+| The boss walks by | day 3 on, in either work shift | 20% a shift | 6 if you are caught |
+| The boss watches | day 5 on, a whole work shift | 15% a shift | the shift counts double |
+| Mandatory fun night | day 4 on, the evening after a work day | 15% an evening | 8 to 16, up or down |
+
+**A hazard** is one microgame of two to three seconds that lands on the work game without warning: a jammed printer, a standing desk, a reply-all storm, fish in the microwave or a fire drill. **The boss walking by** is announced: a shadow crosses the desk over a line about footsteps, then he takes 1.4 to 1.9 seconds to reach the desk, and the game has to be hidden by then. The work game and its timer stop until it is over and for a moment after, so either one costs reputation when lost, never shift time. Handling one earns nothing.
+
+**The boss watching** is no microgame. He stands in the corner for the whole shift, words and emails give you three quarters of their usual time, emails come faster, and the shift moves reputation as much as two like it would, for better or worse.
+
+**A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. Each game takes 25 minutes off the evening clock, so bed is a mid night whichever way it went.
+
+**The career obituary.** Every dumb way is remembered for the whole run, the day's own losses and the microgames alike. When the dog retires, the ending reads them out, most frequent first, with a count on the repeats, and names the first of them as the cause: "Here lies your dignity." The dog itself is fine. A new run starts with a clean record.
 
 ## Web Export
 
@@ -85,7 +109,7 @@ The clock's colour is the warning: **calm → amber → red** as 8:00 closes in,
 
 ## The Evening Clock
 
-The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **9:30** on the drive home and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **10:00** is an early night, before **11:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
+The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **9:30** on the drive home (or at the door of a mandatory fun night) and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **10:00** is an early night, before **11:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
 
 Everything done in free time costs its own stretch of that clock, so "one more game" is a real trade. Each activity takes the screen for a second as a title card (the cursor and the clock wait), then the clock jumps and flashes red, and one line says how it went. A good or bad evening alone shows up in how the dog wakes; an evening with friends shows up in its reputation. The book can put the dog to sleep, which ends the night. Dinner is the other trade: cooking costs clock, so bed comes later; takeout costs $12 and no clock, and fills the dog about as much as a middling cook.
 
@@ -108,6 +132,8 @@ Late nights go on a sleep ledger. A bedtime that leaves less than a full night a
 | Dinner | A breather: an untimed card. Cook opens the pan, which spends evening clock, so bed comes later; takeout ($12, +8 energy) spends none, and the clock waits while you choose. Takeout is greyed out when you cannot pay |
 | Cooking | One pan, four steps, each opening on what to press in plain words ("PRESS SPACE or CLICK in the green, 2 times") ahead of its flavour line: drop the ingredients in (two click-or-`Space` presses, each as the falling line meets the green landing mark), flip (one press, same mark), stir (hold-and-circle with the mouse; a gauge runs round the rim, let go in its green band, when the pan shines) and plate (hold click-or-`Space`, let go when the food reaches the green band). Green lights up exactly while a press or release counts, and a row of marks under the pan shows which steps are done, spoiled, now and next. The timing is tight, and tighter when the dog is tired, though a wrecked dog can fumble one of the two drops without spoiling it. Each spoiled step is a smaller energy refill; a third spoiled step, or the pan's ten-second timer running out, burns the dinner and counts as a MISS. A careful cook beats takeout; a sloppy one does not |
 | Freetime | Mouse is captured and pulled toward five activities (games, a book, friends, an episode, a scroll). Hover one long enough and it plays: a title card holds the screen, then the clock jumps. Once you have done something, the pull leans hardest back toward it, more so the more sleep debt you carry. Click **cancel** to stop the next episode and switch the TV off until you have done something else, and **Log off** to end the night |
+| Office hazard / the boss walks by | Mouse only, over the stopped work game; the line under the prompt says what to do. Printer: click as fast as you can. Standing desk: hold the button, let go at the green line. Reply-all: do not click. Fish: click while it is in the green. Fire drill: click the door under the exit sign. Boss: click before he gets to the desk |
+| Mandatory fun night | Mouse only, the same kind of microgame: hold and let go, aim and click, keep the hand still, click on the note, click the right dish, click fast |
 | Sleep | No input needed — the line shows whole and moves on by itself; click or `Space` moves on sooner. Bedtime is the evening clock's reading at log-off, with the night's ledger line |
 | Coffee cart | A breather: an untimed card. Coffee ($5) sharpens morning work, then crashes; a snack ($3) sharpens afternoon work, no crash; both is $8; water is free, and the money you keep is the score. Whatever you can't pay for is greyed out |
 | Retire offer | Choice card, first thing in the morning once savings hit the target — retire ends the run |
@@ -130,6 +156,7 @@ Design specs and wave checklists live in the private planning-docs repo (`~/code
 | B | Reworked games — word burst, inbox triage, 10 s drive, drive-home deadline, a coffee-cart shop (coffee, snack, both or water), dinner as a choice (cook or takeout), prop art slots, a per-game day ramp that speeds play up through the day | built, ride pending |
 | C (#19) | Pace and evening — text that shows whole and reads for a set time, "per my last email" office news, free-time title cards and clock jumps, one reputation stat, a league table for each of three roles, buzzword lunch talk, and a one-pan recipe rebuilt for cooking and tuned by the bot | built, ride pending |
 | D (#20) | Evening activities — five things to do in free time, each with its own pull, clock cost and outcome, carried into the next morning or the league | built, ride pending |
+| E (#27) | Losing face — office hazards, the boss, a mandatory fun night, a named MISS and the career obituary on the ending | built, ride pending |
 
 ## Credits
 
