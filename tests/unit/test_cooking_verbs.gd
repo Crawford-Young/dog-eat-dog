@@ -168,6 +168,21 @@ func test_a_release_with_no_hold_is_ignored() -> void:
 	assert_false(verb.is_done())
 
 
+## The input that starts a hold is the one that ends it (#19): a stray click
+## while SPACE is down must not plate the food, nor a stray SPACE under a click.
+func test_only_the_input_that_started_a_hold_ends_it() -> void:
+	for by_key in [true, false]:
+		var verb := _hold()
+		verb.press(by_key)
+		verb.tick(0.2)
+		verb.press(not by_key)
+		assert_eq(verb.release(not by_key), CookingVerbs.NONE, "the other input's release")
+		assert_false(verb.is_done(), "still holding")
+		verb.tick(0.75 / (SPEED * 0.5) - 0.2)
+		assert_almost_eq(verb.meter().value, 0.75, 0.0001, "and still filling")
+		assert_eq(verb.release(by_key), CookingVerbs.HIT)
+
+
 # --- circle -------------------------------------------------------------------
 
 
@@ -202,6 +217,16 @@ func test_a_circle_takes_the_mouse_only() -> void:
 	assert_eq(verb.release(true), CookingVerbs.NONE, "nor let go of the spoon")
 	assert_eq(verb.release(false), CookingVerbs.HIT, "a stir let go at the shine")
 	assert_eq(verb.quality(), 1.0)
+
+
+func test_space_cannot_end_or_take_over_a_stir() -> void:
+	var verb := _circle()
+	verb.press(false)
+	_turn(verb, 1.0)
+	verb.press(true)
+	assert_eq(verb.release(true), CookingVerbs.NONE)
+	assert_false(verb.is_done())
+	assert_eq(verb.release(false), CookingVerbs.MISS, "the click still lets go")
 
 
 func test_circling_inside_the_dead_zone_does_not_stir() -> void:

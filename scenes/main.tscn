@@ -41,9 +41,10 @@ text = "dog is doing okay"
 unique_name_in_owner = true
 offset_left = 16.0
 offset_top = 92.0
-offset_right = 400.0
+offset_right = 336.0
 offset_bottom = 116.0
 text = "mailroom"
+autowrap_mode = 2
 
 [node name="ClockLabel" type="Label" parent="."]
 unique_name_in_owner = true

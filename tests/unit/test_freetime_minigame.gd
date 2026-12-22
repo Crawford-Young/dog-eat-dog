@@ -137,3 +137,22 @@ func test_the_card_never_eats_a_click() -> void:
 	for control in controls:
 		assert_eq((control as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE,
 				"%s is in the click path" % control.name)
+
+
+## The card is the game taking the screen over (#19): nothing of the desktop
+## shows through or around it, the dog's cursor included.
+func test_the_card_hides_the_desktop_and_the_cursor() -> void:
+	var node := _freetime()
+	var card: Control = node.get_node("%GameCard")
+	var cursor: CanvasItem = node.get_node("%VirtualCursor")
+	assert_true(cursor.visible, "the desktop shows its cursor")
+	node._show_card()
+	assert_false(cursor.visible)
+	var style := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+	assert_not_null(style)
+	assert_eq(style.bg_color.a, 1.0, "opaque")
+	for covered in ["%GameButton", "%LogoffButton", "%Counter"]:
+		assert_true(card.get_global_rect().encloses(
+				(node.get_node(covered) as Control).get_global_rect()), covered)
+	node._end_card()
+	assert_true(cursor.visible, "and gets it back")

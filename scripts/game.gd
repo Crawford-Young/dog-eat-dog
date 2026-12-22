@@ -48,8 +48,8 @@ const EVENT_COPY := {
 	"sick_no_pay": "no pay today. the blanket understood.",
 }
 ## The league's glyphs (#19). ▲ ▼ ─ draw in neither bundled font (tofu on the
-## web), so the moves and the zone lines are plain text until a pick lands
-## here: the seats moved since the last close, and a zone's divider.
+## web), so the moves and the zone lines are plain text (ruled): the seats
+## moved since the last close, and a zone's divider.
 const SEAT_UP := "+%d"
 const SEAT_DOWN := "-%d"
 const ZONE_LINE := "—— %s ——"
