@@ -5,40 +5,30 @@ extends Minigame
 ## its verb names. The timing is diegetic (issue #11 round 5, user ruling:
 ## "stirring a pot should not be rhythm"), and the scene draws each step from
 ## its verb alone, so a new recipe needs no code here:
-##   tap: the step's art rides the beat down to the pan, one piece per press,
-##        and the pan sizzles to a peak at the beat's centre; press there.
+##   tap: the step's art falls to the pan on the beat, one piece per press;
+##        press while its line is in the landing mark.
 ##   circle: hold the click and circle the pan (issue #11 round 6: "stir should
-##        be the mouse stirring"); the spoon is the mouse; let go when the
-##        sheen is glossiest.
-##   hold: hold; the plate fills; let go at the line.
-## A step's art is its own slot (Recipe), drawn on its verb's stage. All recipe
-## economics stay in CookingSession; this script routes input to the step's
-## driver and draws the fiction from what the driver exposes. The pan is
-## lost (issue #17) on its spoil_limit-th spoiled step, or when the time limit
-## runs out; a spoil-limit MISS carries the session result, so the real score
-## still pays the cooking energy.
+##        be the mouse stirring"); the spoon is the mouse; let go while the pan
+##        shines.
+##   hold: hold; the plate fills; let go in the band.
+## Two layers: pictures below, each an art slot a PNG replaces with no code
+## change (the pan on its stove, and each step's own art), and cues on top,
+## drawn by PanCues, PlateCues and StepMarks from what the driver accepts. All
+## recipe economics stay in CookingSession; this script only routes input to
+## the step's driver. The pan is lost (issue #17) on its spoil_limit-th spoiled
+## step, or when the time limit runs out; a spoil-limit MISS carries the
+## session result, so the real score still pays the cooking energy.
 
-## The pulse the step's prop throbs at, white at rest and this at its peak, and
-## how long each half of a throb takes.
-const PULSE_COLOR := Color(1.4, 1.4, 1.0)
-const PULSE_HALF_SECONDS := PI / 4.0
-## The pan flashes on every graded gesture, fading out over FLASH_SECONDS: a
-## landed one bright, a missed one dim red.
-const FLASH_SECONDS := 0.3
-const FLASH_HIT := Color(0.8, 1.0, 0.8, 0.6)
-const FLASH_MISS := Color(0.6, 0.2, 0.2, 0.6)
-## The pan's sheen: dull fresh, glossiest at the stir's band, overworked past it.
-const SHEEN_DULL := Color.WHITE
-const SHEEN_GLOSSY := Color(1.25, 1.3, 1.4)
-const SHEEN_OVERWORKED := Color(0.8, 0.7, 0.6)
-## How high above the pan a tap's art rides at the beat's ends, as a share of
-## the scene's height, so it stays resolution-independent.
-const TAP_RISE_FRAC := 0.12
-## The art each verb's steps draw when a step has no PNG and no placeholder.
-const VERB_PLACEHOLDERS := {"tap": "🥕", "circle": "🥄", "hold": "🍽️"}
-const ART_FONT_SIZE := 32
+## The art a tap or a stir draws when its step has no PNG and no placeholder; a
+## hold draws a plate (DrawnPlate).
+const VERB_PLACEHOLDERS := {"tap": "🥕", "circle": "🥄"}
+const TAP_FONT_SIZE := 40
+const SLOT_FONT_SIZE := 64
 ## A tap row's pieces, square, px.
-const TAP_ART_SIZE := 40.0
+const TAP_ART_SIZE := 52.0
+## How far an emoji's foot is above the bottom of its label, px, so the glyph
+## itself stands on the falling line; a PNG fills its box and needs none.
+const GLYPH_FOOT := 8.0
 const FAIL_GAG := "🍳🔥"
 
 var _session: CookingSession
@@ -53,28 +43,20 @@ var _width: float = 0.3
 ## Spoiled steps that lose the pan. setup() defaults it past the recipe, so a
 ## host that passes no limit never trips it.
 var _spoil_limit: int
-var _pulse: Tween
-var _flash_fade: Tween
+var _tap_sink: float = 0.0
 
 @onready var _prompt: Label = %Prompt
-@onready var _progress: ProgressBar = %Progress
-@onready var _gesture_bar: ProgressBar = %GestureBar
 @onready var _pan: Control = %Pan
-@onready var _pan_glow: ColorRect = %PanGlow
-@onready var _pan_fill: ColorRect = %PanFill
-@onready var _flash: ColorRect = %Flash
-@onready var _stir_spot: ColorRect = %StirSpot
+@onready var _pan_art: Control = %PanArt
+@onready var _pan_cues: PanCues = %PanCues
+@onready var _stir_spot: Control = %StirSpot
 @onready var _tap_row: HBoxContainer = %TapRow
-@onready var _plate: ColorRect = %Plate
-@onready var _plate_fill: ColorRect = %PlateFill
-@onready var _fill_line: ColorRect = %FillLine
+@onready var _plate: Control = %Plate
 @onready var _hold_art: Control = %HoldArt
-## Each verb's stage: shown while one of its steps cooks, the first pulsing.
-@onready var _stages := {
-	"tap": [_tap_row, _pan_glow], "circle": [_stir_spot], "hold": [_plate, _hold_art],
-}
-## Where each verb puts its step's art.
-@onready var _art_slots := {"circle": _stir_spot, "hold": _hold_art}
+@onready var _plate_cues: PlateCues = %PlateCues
+@onready var _step_marks: StepMarks = %StepMarks
+## Each verb's stage, shown only while one of its steps cooks.
+@onready var _stages := {"tap": _tap_row, "circle": _stir_spot, "hold": _plate}
 @onready var _typer := TypewriterLabel.new()
 
 
@@ -97,6 +79,7 @@ func verb() -> CookingVerbs.Verb:
 func _ready() -> void:
 	add_child(_typer)
 	_typer.bind(_prompt)
+	_pan_art.add_child(_picture("pan", DrawnPan.new()))
 
 
 func setup(params: Dictionary) -> void:
@@ -106,6 +89,7 @@ func setup(params: Dictionary) -> void:
 	var recipe: Array = params.get("recipe", Recipe.ONE_PAN)
 	_spoil_limit = params.get("spoil_limit", recipe.size() + 1)
 	_session = CookingSession.new(recipe, params.get("tolerance", 0.3))
+	_step_marks.begin(recipe.map(func(step: Dictionary) -> String: return step.name))
 	_begin_step()
 	_start(params)
 
@@ -114,21 +98,16 @@ func setup(params: Dictionary) -> void:
 ## stage and the step's art, its instruction whole and its prompt typing after
 ## it. With the recipe done, the pan finishes.
 func _begin_step() -> void:
-	_progress.value = float(_session.index) / _session.step_count()
-	_gesture_bar.value = 0.0
-	_stop_pulse()
 	var step := _session.step()
 	_show_stage(step.get("verb", ""))
+	_verb = null if step.is_empty() else CookingVerbs.for_step(
+			step, _beat_speed, _width, _pan.get_global_rect().get_center())
+	_pan_cues.verb = _verb
+	_plate_cues.verb = _verb
 	if step.is_empty():
-		_verb = null
 		_finish_with(_session.result())
 		return
-	_verb = CookingVerbs.for_step(step, _beat_speed, _width, _pan.get_global_rect().get_center())
 	_place_art(step)
-	if step.verb == "hold":
-		_fill_line.anchor_top = 1.0 - _verb.band_center()
-		_fill_line.anchor_bottom = _fill_line.anchor_top
-	_start_pulse(_stages[step.verb][0])
 	var instruction := CookingVerbs.instruction(step) + "\n"
 	_typer.play(instruction + step.prompt, _text_speed, instruction.length())
 
@@ -137,23 +116,45 @@ func _begin_step() -> void:
 ## step happens over it.
 func _show_stage(verb_name: String) -> void:
 	for stage_verb in _stages:
-		for stage in _stages[stage_verb]:
-			(stage as CanvasItem).visible = stage_verb == verb_name
+		(_stages[stage_verb] as CanvasItem).visible = stage_verb == verb_name
 
 
 ## Puts the step's art on its verb's stage: a row of one piece per press for a
-## tap, else one piece in the verb's slot.
+## tap, the spoon for a circle, the plate for a hold.
 func _place_art(step: Dictionary) -> void:
 	for slot in [_tap_row, _stir_spot, _hold_art]:
 		_clear(slot)
-	var placeholder: String = step.get("placeholder", VERB_PLACEHOLDERS[step.verb])
-	if step.verb != "tap":
-		_art_slots[step.verb].add_child(_prop(step.name, placeholder, ART_FONT_SIZE))
-		return
-	for i in step.presses:
-		var piece := _prop(step.name, placeholder, ART_FONT_SIZE)
-		piece.custom_minimum_size = Vector2.ONE * TAP_ART_SIZE
-		_tap_row.add_child(piece)
+	match step.verb:
+		"tap":
+			for i in step.presses:
+				var piece := _step_art(step, TAP_FONT_SIZE)
+				piece.custom_minimum_size = Vector2.ONE * TAP_ART_SIZE
+				_tap_row.add_child(piece)
+				_tap_sink = GLYPH_FOOT if piece is Label else 0.0
+		"circle":
+			_stir_spot.add_child(_step_art(step, SLOT_FONT_SIZE))
+		"hold":
+			if step.has("placeholder"):
+				_hold_art.add_child(_step_art(step, SLOT_FONT_SIZE))
+			else:
+				_hold_art.add_child(_picture(step.name, DrawnPlate.new()))
+
+
+func _step_art(step: Dictionary, font_size: int) -> Control:
+	return _prop(step.name, step.get("placeholder", VERB_PLACEHOLDERS.get(step.verb, "")), font_size)
+
+
+## The `slot` picture, assets/props/cooking/<slot>.png, filling its parent, or
+## `stand_in`, drawn by code, while there is no such PNG.
+func _picture(slot: String, stand_in: Control) -> Control:
+	var texture := PropArt.texture(_art_folder(), slot, props_root)
+	var art := stand_in
+	if texture:
+		stand_in.free()
+		art = PropArt.from_texture(texture, "")
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return art
 
 
 ## Frees `parent`'s children now, so a count read this frame is current.
@@ -165,16 +166,16 @@ func _clear(parent: Node) -> void:
 
 ## Grades the done step and moves on, or loses the pan at the spoil limit.
 func _commit() -> void:
+	var spoiled_before := _session.spoiled
 	_session.act(_verb.quality())
+	_step_marks.record(_session.spoiled > spoiled_before)
 	if _session.spoiled >= _spoil_limit:
-		_stop_pulse()
 		_fail(FAIL_GAG, _session.result())
 		return
 	_begin_step()
 
 
 func _on_timeout() -> void:
-	_stop_pulse()
 	_fail(FAIL_GAG)
 
 
@@ -205,11 +206,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Every graded gesture visibly lands (issue #11 round 2): the pan flashes, and
 ## each tap drops one piece of its row.
 func _show_gesture(hit: bool) -> void:
-	if _flash_fade:
-		_flash_fade.kill()
-	_flash.color = FLASH_HIT if hit else FLASH_MISS
-	_flash_fade = create_tween()
-	_flash_fade.tween_property(_flash, "color", Color(_flash.color, 0.0), FLASH_SECONDS)
+	_pan_cues.flash(hit)
 	if _session.step().verb == "tap":
 		for piece in _tap_row.get_children():
 			if (piece as CanvasItem).visible:
@@ -221,43 +218,10 @@ func _process(delta: float) -> void:
 	if not _running:
 		return
 	_verb.tick(delta)
-	match _session.step().verb:
-		"tap":
-			var contact := _pan.position.y - _tap_row.size.y
-			var raised := contact - size.y * TAP_RISE_FRAC
-			_tap_row.position.y = lerpf(raised, contact, _beat_closeness())
-			_pan_glow.color.a = _beat_closeness()
-		"circle":
-			_pan_fill.modulate = _sheen(_verb.meter().value, _verb.band_center())
-		"hold":
-			_plate_fill.anchor_top = 1.0 - _verb.meter().value
-	_gesture_bar.value = _verb.progress()
-
-
-## 1 at the beat's centre, where a press lands, down to 0 at its ends.
-func _beat_closeness() -> float:
-	return 1.0 - absf(_verb.beat().position - 0.5) * 2.0
-
-
-## Dull -> glossy at the band -> overworked past it, so the first part of a
-## stir reads as getting there and the rest as having gone too far.
-func _sheen(value: float, band: float) -> Color:
-	if value <= band:
-		return SHEEN_DULL.lerp(SHEEN_GLOSSY, value / band)
-	return SHEEN_GLOSSY.lerp(SHEEN_OVERWORKED, (value - band) / (1.0 - band))
-
-
-## The step's prop throbs so one thing on screen says "me".
-func _start_pulse(target: CanvasItem) -> void:
-	_pulse = create_tween().set_loops()
-	_pulse.tween_property(target, "modulate", PULSE_COLOR, PULSE_HALF_SECONDS)
-	_pulse.tween_property(target, "modulate", Color.WHITE, PULSE_HALF_SECONDS)
-
-
-func _stop_pulse() -> void:
-	if _pulse:
-		_pulse.kill()
-		_pulse = null
-	for stage_verb in _stages:
-		for stage in _stages[stage_verb]:
-			(stage as CanvasItem).modulate = Color.WHITE
+	if _verb.beat():
+		var line := _pan.position.y + _pan_cues.fall_y(_verb.beat().position)
+		# A row just filled still has its old size until it is next laid out.
+		var height := maxf(_tap_row.size.y, _tap_row.get_combined_minimum_size().y)
+		_tap_row.position.y = line - height + _tap_sink
+	_pan_cues.queue_redraw()
+	_plate_cues.queue_redraw()

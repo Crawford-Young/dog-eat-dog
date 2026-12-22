@@ -425,15 +425,6 @@ func test_the_cooking_scene_completes_the_diegetic_walk() -> void:
 	assert_eq(got.size(), 1, "the pan finished exactly once")
 
 
-func test_the_cooking_progress_bar_reads_a_zero_to_one_fraction() -> void:
-	# Range nodes default to 0..100, and this scene writes a 0..1 fraction into
-	# it. The default would render 4% for a finished pan and no test would
-	# notice — the bar is display-only.
-	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
-	add_child_autofree(node)
-	assert_eq(node.get_node("%Progress").max_value, 1.0)
-
-
 func test_cooking_lets_the_mouse_reach_the_game() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
@@ -446,8 +437,8 @@ func test_cooking_lets_the_mouse_reach_the_game() -> void:
 func test_the_cooking_scene_has_visible_gesture_targets() -> void:
 	var node: Minigame = load("res://scenes/minigames/cooking.tscn").instantiate()
 	add_child_autofree(node)
-	for unique_name in ["%Pan", "%PanFill", "%PanGlow", "%Flash", "%StirSpot", "%TapRow", "%HoldArt",
-			"%Plate", "%PlateFill", "%FillLine", "%GestureBar"]:
+	for unique_name in ["%Pan", "%PanArt", "%PanCues", "%StirSpot", "%TapRow", "%Plate", "%HoldArt",
+			"%PlateCues", "%StepMarks"]:
 		assert_not_null(node.get_node(unique_name), "%s is missing" % unique_name)
 
 

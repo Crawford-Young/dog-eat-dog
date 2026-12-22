@@ -101,7 +101,6 @@ func test_a_tap_is_done_after_its_presses_and_scores_their_hit_share() -> void:
 	var verb := _tap(2)
 	verb.press(true)
 	assert_false(verb.is_done())
-	assert_almost_eq(verb.progress(), 0.5, 0.0001, "the gesture bar reads presses made")
 	_to_centre(verb)
 	verb.press(true)
 	assert_true(verb.is_done())
@@ -113,7 +112,7 @@ func test_a_tap_ignores_releases_and_motion() -> void:
 	var verb := _tap()
 	assert_eq(verb.release(true), CookingVerbs.NONE)
 	assert_eq(verb.move(CENTER), CookingVerbs.NONE)
-	assert_almost_eq(verb.progress(), 0.0, 0.0001)
+	assert_eq(verb.quality(), 0.0)
 
 
 func test_a_tap_reads_its_beat_with_the_shipped_window() -> void:
@@ -140,7 +139,6 @@ func test_a_hold_fills_at_its_share_of_the_beat_speed_only_while_held() -> void:
 	verb.press(true)
 	verb.tick(1.0)
 	assert_almost_eq(verb.meter().value, SPEED * 0.5, 0.0001)
-	assert_almost_eq(verb.progress(), verb.meter().value, 0.0001)
 
 
 func test_a_hold_let_go_in_its_band_is_clean() -> void:
@@ -243,3 +241,48 @@ func test_an_overworked_stir_is_spoiled() -> void:
 	_turn(verb, 2.95)
 	assert_eq(verb.release(false), CookingVerbs.MISS)
 	assert_eq(verb.quality(), 0.0)
+
+
+# --- the accept range (#19): what the scene draws as "now" ----------------------
+
+## The shipped widths, fresh and wrecked (BalanceConfig.cook_window_base/_min).
+const SHIPPED_WIDTHS := [0.09, 0.045]
+const EDGE := 0.001
+
+
+## A press or a release at `at` on a fresh driver of `step`: on the beat for a
+## tap, on the meter for the rest. [was it on target, did it land].
+func _judged_at(step: Dictionary, width: float, at: float) -> Array:
+	var verb := CookingVerbs.for_step(step, SPEED, width, CENTER)
+	if step.verb == "tap":
+		verb.tick(at / SPEED)
+		return [verb.is_on_target(), verb.press(false) == CookingVerbs.HIT]
+	verb.press(false)
+	verb.meter().advance(at)
+	return [verb.is_on_target(), verb.release(false) == CookingVerbs.HIT]
+
+
+## The range's two edges are the judge's own: a gesture lands just inside each
+## and misses just outside, and is_on_target() says the same.
+func test_the_accept_range_and_on_target_are_what_the_judge_accepts() -> void:
+	for width in SHIPPED_WIDTHS:
+		for step in Recipe.ONE_PAN:
+			var accepts := CookingVerbs.for_step(step, SPEED, width, CENTER).accept_range()
+			assert_almost_eq(accepts.y - accepts.x, width, 0.0001, step.name)
+			for at in [accepts.x + EDGE, accepts.y - EDGE]:
+				assert_eq(_judged_at(step, width, at), [true, true], "%s at %f" % [step.name, at])
+			for at in [accepts.x - EDGE, accepts.y + EDGE]:
+				assert_eq(_judged_at(step, width, at), [false, false], "%s at %f" % [step.name, at])
+
+
+func test_nothing_is_on_target_before_a_hold_starts_or_after_a_step_ends() -> void:
+	var hold := CookingVerbs.for_step({"verb": "hold", "fill": 0.5, "band": 0.1}, SPEED, 0.4, CENTER)
+	assert_false(hold.is_on_target(), "an empty meter inside its band, not held")
+	hold.press(true)
+	assert_true(hold.is_on_target(), "precondition: held, it counts")
+	hold.release(true)
+	assert_false(hold.is_on_target(), "let go")
+	var tap := _tap(1)
+	_to_centre(tap)
+	tap.press(true)
+	assert_false(tap.is_on_target(), "its presses are spent")
