@@ -6,7 +6,7 @@ extends RefCounted
 ## Hold on a HoldMeter, Circle on a CircleTracker that feeds a HoldMeter. A
 ## driver is one attempt at one step; the pan builds a fresh one per step.
 ## Pure logic: the pan scene routes input in and draws the props from what a
-## driver exposes (beat(), meter()).
+## driver exposes (beat(), meter(), accept_range(), is_on_target()).
 
 ## What a gesture did: nothing to grade, landed, or missed.
 const NONE := 0
@@ -73,9 +73,16 @@ class Verb:
 	func quality() -> float:
 		return 0.0
 
-	## How far through the gesture, 0..1, for the gesture bar.
-	func progress() -> float:
-		return 0.0
+	## What the judge accepts, (from, to), on the driver's own scale: the beat's
+	## position for a tap, the meter's value for a meter. The scene sizes every
+	## cue from it, so what is drawn is what is judged.
+	func accept_range() -> Vector2:
+		return Vector2.ZERO
+
+	## Whether the step's graded input would land right now: a tap's press, a
+	## meter's release.
+	func is_on_target() -> bool:
+		return false
 
 	## The live beat a tap is graded on; null for a meter.
 	func beat() -> BeatTimer:
@@ -95,12 +102,14 @@ class Tap:
 	extends Verb
 
 	var _beat: BeatTimer
+	var _window: float
 	var _presses: int
 	var _made := 0
 	var _hits := 0
 
 	func _init(speed: float, window: float, presses: int) -> void:
 		_beat = BeatTimer.new(speed, window)
+		_window = window
 		_presses = maxi(presses, 1)
 
 	func press(_by_key: bool) -> int:
@@ -121,8 +130,11 @@ class Tap:
 	func quality() -> float:
 		return float(_hits) / _presses
 
-	func progress() -> float:
-		return float(_made) / _presses
+	func accept_range() -> Vector2:
+		return Vector2(0.5 - _window / 2.0, 0.5 + _window / 2.0)
+
+	func is_on_target() -> bool:
+		return not is_done() and _beat.press()
 
 	func beat() -> BeatTimer:
 		return _beat
@@ -135,6 +147,7 @@ class MeterVerb:
 
 	var _meter: HoldMeter
 	var _band: float
+	var _width: float
 	var _holding := false
 	## Whether SPACE started the hold, rather than the click.
 	var _held_by_key := false
@@ -144,6 +157,7 @@ class MeterVerb:
 	func _init(fill_speed: float, band: float, width: float) -> void:
 		_meter = HoldMeter.new(fill_speed, band, width)
 		_band = band
+		_width = width
 
 	func press(by_key: bool) -> int:
 		if not _done and not _holding and _takes(by_key):
@@ -167,8 +181,11 @@ class MeterVerb:
 	func quality() -> float:
 		return 1.0 if _hit else 0.0
 
-	func progress() -> float:
-		return _meter.value
+	func accept_range() -> Vector2:
+		return Vector2(_band - _width / 2.0, _band + _width / 2.0)
+
+	func is_on_target() -> bool:
+		return _holding and _meter.release()
 
 	func meter() -> HoldMeter:
 		return _meter

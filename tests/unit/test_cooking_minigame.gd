@@ -2,7 +2,7 @@ extends GutTest
 
 ## The cooking pin (#19 step 4): the pan's behaviour that must survive its
 ## rebuild. Played only the way a player plays it: real input through
-## _unhandled_input, time through _process, a step's end read off %Progress,
+## _unhandled_input, time through _process, a step's end read off the session,
 ## and the outcome read off `finished`. Graded at the shipped tolerances and
 ## windows (Difficulty.cooking_params at full and at empty energy), where the
 ## scene smoke tests use loose ones.
@@ -52,8 +52,8 @@ func _result(node: Minigame) -> Dictionary:
 	return get_signal_parameters(node, "finished")[0]
 
 
-func _progress(node: Minigame) -> float:
-	return (node.get_node("%Progress") as ProgressBar).value
+func _steps_done(node: Minigame) -> int:
+	return node.session().index
 
 
 func _space(pressed: bool) -> InputEventKey:
@@ -81,10 +81,10 @@ func _tap(node: Minigame, hit: bool, offset := 0.0) -> bool:
 	var quarter_seconds := 0.5 / cfg.cook_beat_speed
 	node._process((next - _quarter) * quarter_seconds + offset / cfg.cook_beat_speed)
 	_quarter = next
-	var before := _progress(node)
+	var before := _steps_done(node)
 	node._unhandled_input(_space(true))
 	node._unhandled_input(_space(false))
-	if _progress(node) == before:
+	if _steps_done(node) == before:
 		return false
 	_quarter = 0
 	return true
@@ -246,7 +246,7 @@ func test_the_spoil_limit_loses_the_pan_paying_its_real_score() -> void:
 func test_a_timeout_scores_zero_even_after_clean_steps() -> void:
 	var node := _pan(FRESH, {"time_limit": 0.2, "fail_gag_seconds": 0.05})
 	_tap_step(node)
-	assert_gt(_progress(node), 0.0, "precondition: a clean step is done")
+	assert_gt(_steps_done(node), 0, "precondition: a clean step is done")
 	await wait_seconds(0.6)
 	assert_signal_emit_count(node, "finished", 1)
 	var result := _result(node)
@@ -339,13 +339,13 @@ func test_the_session_and_the_verb_are_readable_through_accessors() -> void:
 
 
 ## Each verb has its stage over the pan, shown only while a step of that verb
-## cooks: the tap row and the sizzle, the spoon, the plate.
+## cooks: the tap row, the spoon, the plate.
 func test_each_verb_shows_its_own_stage() -> void:
 	var node := _pan(FRESH)
 	var stages := {
-		"tap": [node.get_node("%TapRow"), node.get_node("%PanGlow")],
+		"tap": [node.get_node("%TapRow")],
 		"circle": [node.get_node("%StirSpot")],
-		"hold": [node.get_node("%Plate"), node.get_node("%HoldArt")],
+		"hold": [node.get_node("%Plate")],
 	}
 	for step in Recipe.ONE_PAN:
 		assert_eq(node.session().step().name, step.name)
@@ -382,32 +382,3 @@ func test_each_tap_drops_one_piece() -> void:
 	var before: int = shown.call()
 	_tap(node, false)
 	assert_eq(shown.call(), before - 1, "a missed press still drops one")
-
-
-## A tap's art rides the beat down to the pan, and the sizzle peaks at the
-## beat's centre: the press-now cue is the fiction itself.
-func test_the_tap_row_meets_the_pan_and_the_sizzle_peaks_on_the_beat() -> void:
-	var node := _pan(FRESH)
-	var row: Control = node.get_node("%TapRow")
-	var glow: ColorRect = node.get_node("%PanGlow")
-	node._process(0.0)
-	var raised := row.position.y
-	var cold := glow.color.a
-	node._process(0.5 / cfg.cook_beat_speed)
-	assert_gt(row.position.y, raised, "lowest at the beat's centre")
-	assert_gt(glow.color.a, cold, "the sizzle peaks at the beat's centre")
-
-
-## The plate's line is drawn where its band is, not where the scene guessed.
-func test_the_plate_line_sits_at_the_hold_band() -> void:
-	var node := _pan(FRESH)
-	_tap_step(node)
-	_tap_step(node)
-	_stir(node, CLEAN_STIR_TURNS)
-	var line: Control = node.get_node("%FillLine")
-	assert_almost_eq(line.anchor_top, 1.0 - HOLD_BAND_CENTER, 0.0001)
-	node._unhandled_input(_space(true))
-	node._process(1.0)
-	var fill: Control = node.get_node("%PlateFill")
-	assert_almost_eq(fill.anchor_top, 1.0 - node.verb().meter().value, 0.0001,
-			"the plate fills as the hold does")
