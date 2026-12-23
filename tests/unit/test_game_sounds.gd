@@ -231,13 +231,15 @@ func test_nothing_ticks_while_the_day_is_held() -> void:
 	_drain(main, 0.2)
 	assert_eq(_heard, [] as Array[String], "under a lesson")
 
-	main = _main("brush")
+	main = _main("freetime")
 	main.set_process(false)
+	_drain_clock(main, main.clock.budget, 0.3)
+	main._hosted._show_card({"kind": "book", "title": "t", "line": "l",
+			"minutes": main.clock.budget * 0.1, "ends_night": true})
+	main._hosted._end_card()
 	main._process(0.0)
-	main._hosted._advance_timers(main._hosted.time_left() + 0.01)
-	assert_true(main._hosted.is_gagging())
-	main._process(0.0)
-	assert_eq(_heard, [] as Array[String], "nor over a loss's gag")
+	assert_lt(main._timer_bar_fraction(), 0.25)
+	assert_eq(_heard, [] as Array[String], "nor over the line of a night that is already over")
 
 	_cfg.hazard_chance = 1.0
 	main = _main("work_am")

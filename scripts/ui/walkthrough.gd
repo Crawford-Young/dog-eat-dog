@@ -5,6 +5,7 @@ extends Control
 ## as a game mounts and whenever its lesson changes: the first time a key turns
 ## up it freezes the game, before any input can reach it, and shows the row.
 ## While it is up it eats every input but ESC, which it also tells the game of,
+## and the mute key, which SoundBox takes first,
 ## and it goes when the player does the shown input once, or on ENTER or a click.
 
 const SCENE := "res://scenes/ui/walkthrough.tscn"
