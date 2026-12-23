@@ -356,8 +356,12 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_energy_max: float = 14.0
 ## Per-verb gesture tolerance, 0..1 — widens with the energy deficit so a
 ## wrecked dog gets more slack per step, not fewer steps.
+## Only a half-landed drop (quality 0.5) ever sits between the two, and 0.575 is
+## what forgives it for the whole wrecked tier: energy under 20, where
+## Difficulty.clarity_tier bottoms out. At 0.55 it took energy under 14, two
+## points off a sick morning.
 @export var cook_tolerance_base: float = 0.2
-@export var cook_tolerance_max: float = 0.55
+@export var cook_tolerance_max: float = 0.575
 ## The timing axis: the rhythm window narrows when tired, while tolerance
 ## (above) widens to forgive what the narrower window costs. It is every
 ## verb's accept width, the beat window and the meter band alike. Bot-tuned
@@ -490,7 +494,9 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 			"one_pass": true, "from_start": true},
 }
 ## The first day each event can happen, and its odds: fun night per evening, the
-## others per work slot. First guesses, for the bot to tune.
+## others per work slot. The bot kept these odds (seeds 1-40 x 20 days, each
+## profile): in five work days about 0.8 fun nights, 3 hazards, 2 boss walks and
+## 1.6 watched shifts, and 57% of shifts pass with nothing dropped on them.
 @export var fun_night_first_day: int = 4
 @export var fun_night_chance: float = 0.15
 @export var hazard_first_day: int = 2
@@ -505,8 +511,17 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## Reputation (0..1) at stake. A fun night always moves it by at least the min,
 ## up or down, and by the max when every game went the same way; the other two
 ## only ever cost. For scale, lateness_debit_cap is 0.12.
-@export var fun_night_swing_min: float = 0.08
-@export var fun_night_swing_max: float = 0.16
+##
+## A fun night lands after the league has closed, so unless the next day is a
+## sick one, a whole work day rolls over it before a table reads it and 44% is
+## left (reputation_day_weight()). The max is set so that share is still a seat
+## at every role's table. The min is judged on the night itself: a near thing
+## outweighs an ordinary day (the sharp bot's moves about 0.1 net at the median)
+## and what a hazard and the boss cost together. Events do not tilt the league:
+## on against off, the average close moves by under 0.01, a single seed's by up
+## to about 0.06.
+@export var fun_night_swing_min: float = 0.12
+@export var fun_night_swing_max: float = 0.24
 @export var hazard_reputation_cost: float = 0.03
 @export var boss_reputation_cost: float = 0.06
 ## A shift with the boss watching: how much of each word's and email's window is

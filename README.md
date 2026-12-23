@@ -27,11 +27,11 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just export-web` | Export the web build to `build/web/` |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play day 1 of the web build into day 2 in headless Chrome, with real mouse and keys (needs `just export-web`, `pnpm install` and Google Chrome) |
-| `just autoplay days=N seed=S profile=sharp\|sloppy [out=C:/fwd/slashes.json]` | Headless bot plays N days and prints a per-slot report |
+| `just autoplay days=N seed=S profile=sharp\|sloppy [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
 
-`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat, savings and reputation, the microgames won and lost by name, and every season end (a count by outcome and a log). `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
+`just autoplay` prints a markdown report: per slot, `n`, median / p90 / max seconds, median score and a `misses` column (games lost, i.e. `failed`), plus late arrivals, sick days, the final role, league seat, savings and reputation, the microgames won and lost by name, and every season end (a count by outcome and a log). For tuning it also prints the mean reputation at the league close, the mean reputation move of each game and event, the watched shifts, and what each dinner gave in energy and bedtime. `tune=` overrides numeric `BalanceConfig` values for that run only, e.g. `tune=fun_night_chance:0,hazard_chance:0`; an unknown name exits 2. `out=` also writes the same tally as JSON (`misses` is a per-slot map; wall time is omitted so runs diff byte-for-byte). A missed game's seconds include its ~1.5 s gag. Give `out=` forward slashes — backslashes get eaten and the write fails with "could not write".
 
 ## Losing a Game
 
@@ -66,13 +66,13 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 | Office hazard | day 2 on, in either work shift | 30% a shift | 3 if you lose it |
 | The boss walks by | day 3 on, in either work shift | 20% a shift | 6 if you are caught |
 | The boss watches | day 5 on, a whole work shift | 15% a shift | the shift counts double |
-| Mandatory fun night | day 4 on, the evening after a work day | 15% an evening | 8 to 16, up or down |
+| Mandatory fun night | day 4 on, the evening after a work day | 15% an evening | up 16 to 24, or down 12 to 24 |
 
 **A hazard** is one microgame of two to three seconds that lands on the work game without warning: a jammed printer, a standing desk, a reply-all storm, fish in the microwave or a fire drill. **The boss walking by** is announced: a shadow crosses the desk over a line about footsteps, then he takes 1.4 to 1.9 seconds to reach the desk, and the game has to be hidden by then. The work game and its timer stop until it is over and for a moment after, so either one costs reputation when lost, never shift time. Handling one earns nothing.
 
 **The boss watching** is no microgame. He stands in the corner for the whole shift, words and emails give you three quarters of their usual time, emails come faster, and the shift moves reputation as much as two like it would, for better or worse.
 
-**A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. Each game takes 25 minutes off the evening clock on top of the time it is played, so bed is a mid night whichever way it went.
+**A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. That is the biggest swing of any office event on purpose, though a badly botched work shift can still cost more: a whole work day normally passes before the league reads it, and a clean sweep is still worth about a seat by then. Each game takes 25 minutes off the evening clock on top of the time it is played, so bed is a mid night whichever way it went.
 
 **The career obituary.** Every dumb way is remembered for the whole run, the day's own losses and the microgames alike. When the dog retires, the ending reads them out, most frequent first, with a count on the repeats, and names the first of them as the cause: "Here lies your dignity." The dog itself is fine. A new run starts with a clean record.
 
