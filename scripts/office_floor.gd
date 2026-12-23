@@ -77,13 +77,18 @@ func open_shift(slot: String, work: Minigame, params: Dictionary, state: GameSta
 		event.rng = rolls.derived("play " + event.key)
 	_tonight.clear()
 	if Slots.is_a(slot, Slots.LEAGUE_CLOSE):
-		_tonight = OfficeEvents.roll_fun_night(rolls.derived("fun_night"), cfg, state.day)
+		roll_tonight(rolls, state.day, cfg)
 	_watched = OfficeEvents.roll_watched_shift(rolls.derived("watched"), cfg, state.day, slot)
 	_watcher.visible = _watched
 	if not _watched:
 		return params
 	_typewriter.play(WATCHED_COPY, cfg.micro_text_speed)
 	return OfficeEvents.watched_params(slot, params, cfg)
+
+
+## Whether tonight is a fun night, and its games, off the afternoon shift's `rolls`.
+func roll_tonight(rolls: RngSource, day: int, cfg: BalanceConfig) -> void:
+	_tonight = OfficeEvents.roll_fun_night(rolls.derived("fun_night"), cfg, day)
 
 
 ## When each of `keys` lands in a shift of `seconds`: {at, key}, soonest first, in
