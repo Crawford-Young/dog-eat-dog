@@ -116,6 +116,17 @@
 - **Every way to lose has a line.** A microgame's shows from its gag until the outcome card is down (`%DumbWayLabel` on `microgame.tscn`), because the card's `micro_stamp_seconds` alone is too short to read it in. `Obituary.dumb_way_for` covers each losable slot and microgame (a fun night is named by its games), and `GameState.remember_loss` is the one way into the run's record. Career or social humiliation only, never slapstick (user ruling 2026-10-14).
 - **Nothing outlives its event.** `test_office_floor.gd` plays a shift and a fun night through `main.tscn` and fails on any orphan or stray child.
 
+### Sound invariants (issue #11)
+
+- **Sound only listens.** Nothing in play reads `SoundBox`, and the bot's reports stay byte-identical with it. A minigame asks for a cue through `Minigame.cue`, an office event through `OfficeFloor.cue`; `game.gd` alone plays them.
+- **Every cue repeats something on screen**, and one event sounds once. A fun night's own stamp is silent because each of its games sounded with its result card. Office news stamps are silent too.
+- **The low timer ticks only where the bar's end is a MISS** (so also on the drives and in free time, never over a fun night), at most three times a slot, and never while a lesson, stamp, card or overlay holds the day.
+- **`1` is the one mute switch.** `SoundBox` is the last child of `main.tscn`, moved there again after the walkthrough mounts, because the last child hears `_input` first: `1` works over a lesson and never reaches a game. Its label keeps the bottom-right corner; `test_game_sounds.gd` holds it clear of the ending's button.
+- **A headless run keeps no settings file**, so tests and the bot never touch the player's mute.
+- **A browser plays nothing before the first click or key** (Escape, the wheel and mouse movement do not count; checked in Chrome). `SoundBox` drops cues until then, so none bursts out late.
+- **The web build plays Godot's samples, not streams** (its default), which take no audio effects or procedural sound. Keep cues plain WAVs.
+- **A new cue** is a row in `tools/make_sfx.gd` (then `just sfx`), a name in `SoundCues`, one place that asks for it, and a test through `main.tscn` in `test_game_sounds.gd`.
+
 ## Status
 
 Wave 1 (vertical slice): DONE 2026-07-25 — one playable day (7 slots), 107 GUT tests, web export verified in-browser. Checklist archived at `~/code/docs/games/dog-eat-dog/checklists/done/dog-eat-dog-wave1.md`.
@@ -128,4 +139,5 @@ Pace and evening (issue #19): built 2026-10-15, evening ride pending — text be
 Evening activities (issue #20): built 2026-12-22, ride pending — free time offers games, a book, friends, an episode and a scroll, each with its own pull, minutes, title card and line; the free-time minigame it replaced is gone. 1163 GUT tests (56 scripts).
 Day-1 walkthrough (issue #29): built 2026-12-22, ride pending — a lesson card on each game's first turn on day 1, with the day held still behind it. 1203 GUT tests (58 scripts).
 Losing face (issue #27): built 2026-12-22, ride pending — office hazards, the boss walking by and the watched shift on `OfficeFloor`, mandatory fun night in place of the evening, a MISS that names its dumb way, the career obituary on the ending, `just face-lab`, and the bot plays and reports the microgames. 1248 GUT tests (61 scripts).
+Sound (issue #11): built 2026-12-23, ride pending — six cues, a mute key, `just sfx`. 1345 GUT tests (66 scripts).
 Carried items: more roles above associate (the league is data in `League.ROLES`), energy drink, emoji art pass. (CI workflow + dependabot config landed on main 2026-07-28 — `.github/workflows/ci.yml` runs import + GUT + a 600-frame headless launch + commitlint, with `lfs: true` on checkout so Godot gets real assets rather than pointer stubs. Since issue #13 it also exports the `Web` preset with a cached nothreads template, gates on the verbose "Storing File:" manifest (non-empty, no dev tooling), and uploads `build/web` as the `web-build` artifact. `EXPECTED_SCRIPTS` is the GUT suite-size floor; bump it with every new test script. `.github/workflows/web-day.yml` (#11) plays the scenarios of `tests/web/scenarios.mjs` in headless Chrome, by hand or on a PR that changes the check, the packages or the Justfile; the shipped build plays the ordinary days, while the fun night and the sick day each get an export of a temp copy with a few `BalanceConfig` overrides, so the game itself holds no switch for them. `tests/web/hands.mjs` finds buttons by position and the scenarios read the days from the `[probe]` lines, so a changed day order, card layout, probe line or forced tunable means updating them.)
