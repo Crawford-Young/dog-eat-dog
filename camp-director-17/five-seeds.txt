@@ -1,0 +1,187 @@
+sharp, payback, seed 1: 142 s, 34 to go
+middling, payback, seed 1: 160 s, 33 to go
+sloppy, payback, seed 1: 240 s, 32 to go
+sharp, cheapest, seed 1: 633 s, 31 to go
+middling, cheapest, seed 1: 698 s, 30 to go
+sharp, payback, seed 2: 176 s, 29 to go
+robot, seed 1: 458 s, 28 to go
+sloppy, cheapest, seed 1: 811 s, 27 to go
+middling, payback, seed 2: 207 s, 26 to go
+sloppy, payback, seed 2: 216 s, 25 to go
+sharp, cheapest, seed 2: 681 s, 24 to go
+middling, cheapest, seed 2: 689 s, 23 to go
+sharp, payback, seed 3: 181 s, 22 to go
+robot, seed 2: 433 s, 21 to go
+middling, payback, seed 3: 228 s, 20 to go
+sloppy, cheapest, seed 2: 778 s, 19 to go
+sloppy, payback, seed 3: 328 s, 18 to go
+sharp, cheapest, seed 3: 845 s, 17 to go
+middling, cheapest, seed 3: 906 s, 16 to go
+sharp, payback, seed 4: 199 s, 15 to go
+robot, seed 3: 519 s, 14 to go
+sloppy, cheapest, seed 3: 877 s, 13 to go
+middling, payback, seed 4: 232 s, 12 to go
+sloppy, payback, seed 4: 276 s, 11 to go
+sharp, cheapest, seed 4: 849 s, 10 to go
+middling, cheapest, seed 4: 938 s, 9 to go
+robot, seed 4: 648 s, 8 to go
+sharp, payback, seed 5: 234 s, 7 to go
+sloppy, cheapest, seed 4: 928 s, 6 to go
+middling, payback, seed 5: 219 s, 5 to go
+sloppy, payback, seed 5: 240 s, 4 to go
+sharp, cheapest, seed 5: 712 s, 3 to go
+middling, cheapest, seed 5: 731 s, 2 to go
+robot, seed 5: 436 s, 1 to go
+The players: every number is a guess at a person, not a measurement. sharp / middling / sloppy
+  goes: 1 / 0.75 / 0.5  chance they go for a fight, and for a missing camper each minute it is gone
+  shoesMinutes: 1 / 2 / 3  they buy Trail Shoes once the price is this many minutes of income or less
+  noticeTrouble: 3 / 14 / 25  seconds until they see the red ! or the fight in the camper list
+  first: shop / shop / shop  what a free player does when it can buy and a camper needs help too: shop, because a purchase takes seconds and a rescue a minute; or trouble
+  shopPanel: 1 / 0.5 / 0  share of purchases made in the HUD's shop, which sells from anywhere; the rest are walked to the pad
+  tap: 2 / 4 / 6  seconds to open the shop and find the row, standing still
+  idleShare: 0.02 / 0.11 / 0.2  share of the time they do nothing: looking round, chatting, out of the room
+  noticeCash: 2 / 11 / 20  seconds until they see that they can afford something: the cash is on screen, but nobody stares at it
+  detour: 1 / 1.15 / 1.3  studs they walk for each one of the way, straight or by trail: wrong turns, trees, bumping into things
+
+Every table shows medians, with (least-most) or /worst after them. "formula" is Pacing.simulate, which prices are set by.
+In the second table: a money wait is how long until the camp had the cash for a purchase, a whole wait until it was made.
+gone at once: campers missing at a time, of the beds. beds %: the share that pays. fights ended: by the player + by
+counselors. rebuy %: of the season, spent waiting for sites owned before; unbuilt %: with any of them still missing (100:
+one never came back).
+
+sharp, 5 seeds
+                                                                            best payback first                        cheapest first                         formula
+  season 1, minutes                                                         22 (21-23)                                37 (36-39)                             36
+  season 2, minutes                                                         29 (28-31)                                60 (58-63)                             50
+  season 3, minutes                                                         36 (33-38)                                75 (59-85)                             52
+  season 4, minutes                                                         65 (65-69)                                158 (152-169)                          95
+  season 5, minutes                                                         93 (92-95)                                319 (315-324)                          191
+  season 6, minutes                                                         121 (119-123)                             387 (385-390)                          233
+  all six, hours                                                            6.1 (6.1-6.1) h                           17.2 (17.2-17.4) h                     10.9 h
+  season 1 takes 30 to 45 minutes                                           BROKEN: 21.8 min                          met: 36.7 min
+  each later season is longer than the last                                 met: all are                              met: all are
+  10 to 20 hours in all                                                     BROKEN: 6.1 (6.1-6.1) h                   met: 17.2 (17.2-17.4) h
+  no purchase is more than 15 minutes of income away                        BROKEN: 23.5 min in season 6, worst 25.3  met: 13.3 min in season 1, worst 13.5
+  rebuilding under 20% of a season, as the wait for sites owned before      BROKEN: 27% in season 6, worst 29%        met: 13% in season 6, worst 13%
+  rebuilding under 20% of a season, as the time until all of them are back  BROKEN: 100% in season 3, worst 100%      BROKEN: 22% in season 5, worst 22%
+
+  sharp, best payback first:
+  season  money wait/worst      whole wait/worst      stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       15.6/16.3 season      15.7/16.9 season      4.0/0.5       0.3 of 4      86      20/20      1/1+0         0        0          23         4       0
+  2       8.0/9.0 upgrade 1     9.0/9.4 upgrade 1     3.0/0.0       1.3 of 10     84      65/61      4/3+0         6        8          50         9       0
+  3       10.7/11.1 season      11.3/11.4 season      0.0/0.0       6.0 of 28     77      256/250    42/7+0        9        100        68         16      0
+  4       13.7/14.0 season      13.8/14.2 season      0.0/0.0       14.7 of 50    69      853/839    132/3+0       10       100        61         26      0
+  5       22.9/23.3 season      23.0/23.4 season      0.0/0.0       23.2 of 68    64      1500/1474  274/0+0       8        100        55         33      0
+  6       23.5/25.3 stargazing  23.8/25.5 stargazing  0.0/0.0       26.6 of 75    62      2101/2078  409/1+0       27       66         53         38      0
+  PROBLEM seed 5, 1995.5 s: couldn't reach "Call back" at 45.256058, 29.273636, -58.57007 from 40.15322254168433, -46.828260910462106
+  errors, warnings, refusals, cash the prices don't explain: 1
+
+  sharp, cheapest first:
+  season  money wait/worst     whole wait/worst     stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       13.3/13.4 season     13.3/13.5 season     4.5/0.5       0.2 of 4      91      13/13      1/1+0         0        0          9          6       2
+  2       7.2/8.1 upgrade 1    7.3/8.2 upgrade 1    3.5/0.0       1.1 of 13     87      110/110    7/3+2         3        4          38         16      6
+  3       6.4/6.8 counselor    6.6/7.0 counselor    0.0/0.0       6.9 of 37     78      547/546    144/11+77     8        9          69         26      5
+  4       8.0/8.4 counselor    8.3/8.6 counselor    0.0/0.0       12.3 of 64    76      1746/1739  586/13+383    7        14         66         43      12
+  5       11.5/11.8 counselor  11.8/12.3 counselor  0.0/0.0       9.3 of 77     80      2580/2580  1010/9+756    9        22         57         64      28
+  6       12.7/13.5 counselor  13.2/13.6 counselor  0.0/0.0       9.1 of 82     78      3066/3066  1111/9+826    13       21         58         68      30
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+middling, 5 seeds
+                                                                            best payback first                        cheapest first                            formula
+  season 1, minutes                                                         30 (28-36)                                41 (39-42)                                36
+  season 2, minutes                                                         45 (39-49)                                80 (76-82)                                50
+  season 3, minutes                                                         48 (46-50)                                78 (74-108)                               52
+  season 4, minutes                                                         83 (82-84)                                200 (181-211)                             95
+  season 5, minutes                                                         110 (109-110)                             377 (373-382)                             191
+  season 6, minutes                                                         138 (136-141)                             458 (456-468)                             233
+  all six, hours                                                            7.6 (7.5-7.7) h                           20.8 (20.3-21.0) h                        10.9 h
+  season 1 takes 30 to 45 minutes                                           BROKEN: 29.7 min                          met: 41.0 min
+  each later season is longer than the last                                 met: all are                              BROKEN: season 3 isn't
+  10 to 20 hours in all                                                     BROKEN: 7.6 (7.5-7.7) h                   BROKEN: 20.8 (20.3-21.0) h
+  no purchase is more than 15 minutes of income away                        BROKEN: 25.0 min in season 5, worst 25.1  BROKEN: 17.1 min in season 6, worst 17.8
+  rebuilding under 20% of a season, as the wait for sites owned before      BROKEN: 27% in season 6, worst 29%        met: 12% in season 6, worst 12%
+  rebuilding under 20% of a season, as the time until all of them are back  BROKEN: 100% in season 3, worst 100%      BROKEN: 22% in season 5, worst 23%
+
+  middling, best payback first:
+  season  money wait/worst      whole wait/worst      stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       14.7/20.2 season      15.0/20.3 season      3.0/0.0       1.0 of 4      71      26/25      0/0+0         0        0          27         4       0
+  2       12.7/14.7 upgrade 1   13.3/15.0 upgrade 1   0.5/0.0       3.2 of 12     70      106/104    10/4+0        5        7          58         10      0
+  3       12.7/13.3 season      14.0/14.6 season      0.0/0.0       10.1 of 27    62      295/280    51/4+0        7        100        76         16      0
+  4       15.3/15.9 season      15.8/16.2 season      0.0/0.0       20.0 of 49    58      905/879    159/0+0       14       51         68         27      0
+  5       25.0/25.1 season      25.4/25.5 season      0.0/0.0       29.1 of 67    55      1494/1457  322/1+0       11       100        63         33      0
+  6       24.7/25.0 stargazing  25.2/25.3 stargazing  0.0/0.0       31.7 of 74    55      2081/2033  452/0+0       27       68         60         38      0
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+  middling, cheapest first:
+  season  money wait/worst     whole wait/worst     stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       13.0/13.1 season     13.3/13.5 season     4.0/0.5       0.5 of 4      84      17/17      1/0+0         0        0          14         6       2
+  2       9.6/11.6 soccer      10.1/12.0 soccer     2.0/0.0       2.3 of 13     78      134/134    4/3+0         6        7          44         16      6
+  3       7.3/7.4 counselor    8.3/8.6 counselor    0.0/0.0       11.4 of 33    65      523/507    122/3+41      10       11         72         23      2
+  4       9.9/9.9 counselor    10.5/10.9 counselor  0.0/0.0       16.5 of 64    66      1769/1768  561/3+344     7        14         72         43      12
+  5       13.5/14.8 counselor  14.2/16.4 counselor  0.0/0.0       12.5 of 77    71      2536/2536  937/2+656     9        22         58         64      28
+  6       17.1/17.8 counselor  17.9/18.6 counselor  0.0/0.0       11.9 of 82    70      2948/2948  1071/0+745    12       21         58         68      30
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+sloppy, 5 seeds
+                                                                            best payback first                        cheapest first                            formula
+  season 1, minutes                                                         40 (35-46)                                51 (46-52)                                36
+  season 2, minutes                                                         70 (70-70)                                101 (95-105)                              50
+  season 3, minutes                                                         61 (59-70)                                100 (97-123)                              52
+  season 4, minutes                                                         103 (102-107)                             235 (204-249)                             95
+  season 5, minutes                                                         130 (129-132)                             432 (379-441)                             191
+  season 6, minutes                                                         167 (164-168)                             517 (511-527)                             233
+  all six, hours                                                            9.6 (9.5-9.7) h                           24.1 (22.9-24.6) h                        10.9 h
+  season 1 takes 30 to 45 minutes                                           met: 40.0 min                             BROKEN: 50.7 min
+  each later season is longer than the last                                 BROKEN: season 3 isn't                    BROKEN: season 3 isn't
+  10 to 20 hours in all                                                     BROKEN: 9.6 (9.5-9.7) h                   BROKEN: 24.1 (22.9-24.6) h
+  no purchase is more than 15 minutes of income away                        BROKEN: 28.9 min in season 5, worst 29.6  BROKEN: 18.1 min in season 6, worst 18.8
+  rebuilding under 20% of a season, as the wait for sites owned before      BROKEN: 28% in season 6, worst 29%        met: 13% in season 6, worst 14%
+  rebuilding under 20% of a season, as the time until all of them are back  BROKEN: 100% in season 3, worst 100%      BROKEN: 24% in season 5, worst 26%
+
+  sloppy, best payback first:
+  season  money wait/worst      whole wait/worst      stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       22.9/27.2 season      24.5/27.8 season      2.5/0.0       1.4 of 4      61      25/25      1/0+0         0        0          27         4       0
+  2       20.1/20.5 upgrade 1   20.7/21.9 upgrade 1   0.0/0.0       5.8 of 12     52      148/141    14/1+0        4        5          56         10      0
+  3       15.5/16.8 season      17.2/18.0 season      0.0/0.0       13.4 of 27    50      296/275    67/2+0        6        100        78         16      0
+  4       18.7/19.3 season      20.0/20.4 season      0.0/0.0       25.2 of 49    47      875/840    191/0+0       14       51         76         27      0
+  5       28.9/29.6 season      29.9/30.8 season      0.0/0.0       34.2 of 66    47      1439/1387  369/0+0       11       100        70         33      0
+  6       28.3/28.9 stargazing  29.7/30.6 stargazing  0.0/0.0       38.1 of 73    47      2004/1943  531/0+0       28       68         68         38      0
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+  sloppy, cheapest first:
+  season  money wait/worst     whole wait/worst     stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       14.5/16.0 counselor  15.6/16.6 counselor  3.5/0.0       1.0 of 4      72      21/21      1/0+0         0        0          16         6       2
+  2       12.8/13.8 upgrade 1  14.2/14.9 soccer     0.5/0.0       3.5 of 12     68      144/144    4/1+2         5        5          42         16      6
+  3       8.4/8.9 counselor    9.7/9.8 tennis       0.0/0.0       15.5 of 33    53      548/529    130/2+35      10       11         75         23      2
+  4       10.4/10.8 season     11.6/12.6 counselor  0.0/0.0       22.0 of 63    57      1772/1760  538/0+279     8        16         74         43      12
+  5       14.5/15.0 counselor  16.1/17.6 counselor  0.0/0.0       17.1 of 76    64      2408/2408  860/0+544     10       24         59         64      28
+  6       18.1/18.8 counselor  19.8/20.7 counselor  0.0/0.0       16.1 of 81    64      2729/2729  1037/0+660    13       23         56         68      30
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+robot, 5 seeds
+                                                                            cheapest first                         formula
+  season 1, minutes                                                         35 (35-35)                             36
+  season 2, minutes                                                         49 (49-49)                             50
+  season 3, minutes                                                         52 (52-52)                             52
+  season 4, minutes                                                         96 (96-97)                             95
+  season 5, minutes                                                         193 (192-193)                          191
+  season 6, minutes                                                         235 (234-235)                          233
+  all six, hours                                                            11.0 (11.0-11.0) h                     10.9 h
+  season 1 takes 30 to 45 minutes                                           met: 34.8 min
+  each later season is longer than the last                                 met: all are
+  10 to 20 hours in all                                                     met: 11.0 (11.0-11.0) h
+  no purchase is more than 15 minutes of income away                        met: 13.4 min in season 1, worst 13.5
+  rebuilding under 20% of a season, as the wait for sites owned before      met: 9% in season 6, worst 9%
+  rebuilding under 20% of a season, as the time until all of them are back  met: 16% in season 5, worst 16%
+
+  robot, cheapest first:
+  season  money wait/worst    whole wait/worst    stars/lowest  gone at once  beds %  lost/back  fights/ended  rebuy %  unbuilt %  walking %  bought  hired
+  1       13.4/13.5 season    13.4/13.5 season    4.5/1.5       0.0 of 4      94      11/11      0/0+0         0        0          0          6       2
+  2       5.6/5.7 soccer      5.6/5.7 soccer      4.5/1.5       0.0 of 13     95      62/62      3/3+0         3        4          0          16      6
+  3       3.1/3.1 counselor   3.1/3.1 counselor   4.5/0.0       0.2 of 39     95      295/295    24/24+0       8        10         0          30      9
+  4       4.2/4.4 season      4.2/4.4 season      4.0/0.0       0.4 of 65     95      776/776    238/218+12    7        13         0          47      16
+  5       7.8/7.8 season      7.8/7.9 season      4.0/0.0       0.3 of 78     94      1173/1173  407/379+28    7        16         0          64      28
+  6       7.9/7.9 stargazing  7.9/7.9 stargazing  4.0/0.0       0.3 of 83     94      1423/1423  530/478+52    9        15         0          68      30
+  errors, warnings, refusals, cash the prices don't explain: 0
+
+sloppy, cheapest, seed 5: 728 s, 0 to go
