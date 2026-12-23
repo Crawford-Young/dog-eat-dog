@@ -29,6 +29,29 @@ func test_every_instanced_control_stores_its_layout_mode() -> void:
 	assert_eq(missing, [] as Array[String], "add layout_mode = 1 under these instances")
 
 
+## The export also writes the anchor preset it reads off each instance, and
+## loading a preset resets the offsets the instance's own scene gave it. So
+## setting the preset a Control already reports has to leave it where it was.
+func test_reloading_an_instances_anchor_preset_moves_nothing() -> void:
+	var moved: Array[String] = []
+	for path in _scenes_under(SCENES):
+		var root: Node = autofree((load(path) as PackedScene).instantiate())
+		var found: Array[String] = []
+		_check(path, found, [] as Array[String])
+		for entry in found:
+			var control: Control = root.get_node(entry.trim_prefix("%s: " % path))
+			var before := _offsets(control)
+			control.set("anchors_preset", control.get("anchors_preset"))
+			if _offsets(control) != before:
+				moved.append(entry)
+	assert_eq(moved, [] as Array[String], "add anchors_preset = -1 under these instances")
+
+
+func _offsets(control: Control) -> Array[float]:
+	return [control.offset_left, control.offset_top, control.offset_right,
+			control.offset_bottom]
+
+
 ## Sorts every instanced Control its parent leaves to its anchors into `found`,
 ## and into `missing` as well when the scene stores no layout_mode for it.
 func _check(path: String, found: Array[String], missing: Array[String]) -> void:
