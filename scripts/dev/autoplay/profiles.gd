@@ -1,9 +1,17 @@
 extends RefCounted
 
-## The two players the bot can be. Every number here is meant to be humanly
+## The three players the bot can be. Every number here is meant to be humanly
 ## achievable: sharp p90 becomes the minigame time limits (sloppy p90 the
 ## pan's, #19 step 5), so a superhuman profile would set limits no person can
 ## meet.
+##
+## middling is an ordinary player. Every skill knob is the midpoint of sharp's
+## and sloppy's (a whole-number half rounds toward sloppy), fixed before any
+## run and not tuned to a result. Its policy is a habit, not an optimum: a
+## coffee when it can pay, cooks every 2nd day, sets out to try each free-time
+## activity but the scroll, two a night, and ducks a chore now and then (skip,
+## also the midpoint). Added last: autoplay.gd seeds the bot with a profile's
+## position here.
 ##
 ## Skill knobs (seconds unless noted):
 ##   orient           time spent taking in a freshly hosted screen before
@@ -119,6 +127,40 @@ const PROFILES := {
 		"coffee": ["water"],
 		"cook_every": 3,
 		"evening": ["games", "episode", "friends", "doomscroll"],
+		"evening_plays": 2,
+	},
+	"middling": {
+		"orient": Vector2(1.0, 1.3),
+		"react": Vector2(0.325, 0.50),
+		"mash_frames": Vector2i(7, 10),
+		"travel_frames": Vector2i(16, 24),
+		"stroke_px": 55.0,
+		"stroke_frames": 10,
+		"short_stroke": 0.1,
+		"circle_rps": 2.05,
+		"circle_radius": Vector2(33.0, 48.5),
+		"beat_sd": 0.045,
+		"late_pass": 0.075,
+		"char_frames": 13.0,
+		"char_sd": 2.75,
+		"typo": 0.035,
+		"hold_sd": 0.045,
+		"gesture_px": 42.5,
+		"gesture_frames": 5,
+		"wrong_gesture": 0.05,
+		"drive_zone_out": 0.075,
+		"drive_lookahead": 120.0,
+		"flick_px": 25.0,
+		"micro_read": Vector2(0.55, 0.85),
+		"micro_slip": 0.14,
+		"aim_sd": 0.06,
+		"aim_lead": 0.15,
+		"skip": 0.075,
+		"misdrop": 0.05,
+		"shoes_first": 0.125,
+		"coffee": ["coffee", "water"],
+		"cook_every": 2,
+		"evening": ["book", "games", "episode", "friends"],
 		"evening_plays": 2,
 	},
 }

@@ -307,3 +307,46 @@ func test_the_report_names_the_tunables_a_run_changed() -> void:
 	var tally := _tally()
 	tally["tune"] = "hazard_chance:0"
 	assert_string_contains(Report.markdown(tally), "- tuned: hazard_chance:0\n")
+
+
+## autoplay.gd seeds the player's rng with a profile's position in names(), so
+## sharp's and sloppy's must not move, or their reports change for a seed.
+func test_a_new_profile_leaves_the_older_ones_in_place() -> void:
+	assert_eq(Profiles.names(), ["sharp", "sloppy", "middling"])
+
+
+func test_every_profile_has_the_same_knobs() -> void:
+	var knobs: Array = Profiles.PROFILES.sharp.keys()
+	knobs.sort()
+	for name in Profiles.names():
+		var own: Array = Profiles.PROFILES[name].keys()
+		own.sort()
+		assert_eq(own, knobs, name)
+
+
+## The ordinary player: no numeric knob outside the other two's, and none that
+## can take a value in between sits on either end.
+func test_middling_lies_between_sharp_and_sloppy_on_every_numeric_knob() -> void:
+	for knob: String in Profiles.PROFILES.sharp:
+		var sharp: Variant = Profiles.PROFILES.sharp[knob]
+		if sharp is Array:
+			continue
+		var sloppy: Variant = Profiles.PROFILES.sloppy[knob]
+		var middling: Variant = Profiles.PROFILES.middling[knob]
+		var vector: bool = sharp is Vector2 or sharp is Vector2i
+		for i in 2 if vector else 1:
+			var a: float = sharp[i] if vector else sharp
+			var b: float = sloppy[i] if vector else sloppy
+			var m: float = middling[i] if vector else middling
+			assert_between(m, minf(a, b), maxf(a, b), knob)
+			var whole: bool = typeof(sharp) in [TYPE_INT, TYPE_VECTOR2I]
+			if a != b and (not whole or absf(a - b) > 1.0):
+				assert_ne(m, a, "%s is not sharp's" % knob)
+				assert_ne(m, b, "%s is not sloppy's" % knob)
+
+
+func test_middlings_policy_is_an_ordinary_players() -> void:
+	var rows := Profiles.policy_rows(Profiles.PROFILES.middling)
+	assert_has(rows, "coffee: coffee, else water")
+	assert_has(rows, "dinner: cook every 2 days, takeout otherwise (cook when takeout is unaffordable)")
+	assert_has(rows, "free time: starts book / games / episode / friends, logs off after 2")

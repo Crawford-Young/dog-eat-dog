@@ -9,7 +9,7 @@ extends SceneTree
 ## Args (key=value after --):
 ##   days     days to play (default 3); the run also ends at retirement
 ##   seed     seeds both the game (RngSource) and the bot's own choices
-##   profile  sharp | sloppy (default sharp)
+##   profile  sharp | sloppy | middling (default sharp)
 ##   out      optional path for a JSON copy of the report (no wall time).
 ##            just passes args through sh unquoted, so on Windows write the
 ##            path with forward slashes: out=C:/tmp/run.json
@@ -27,21 +27,29 @@ extends SceneTree
 ##           error and late passes, ~40 wpm with 6% typos (and 6% of sorts
 ##           in the wrong bin), short brush strokes, fumbled drops, wrong
 ##           gestures, skips 15% of chores.
+##   middling  ordinary player: every skill knob halfway between the two
+##             (1.0-1.3 s to take in a screen, ~55 wpm with 3.5% typos, skips
+##             7.5% of chores).
 ##
 ## Policy, deterministic per profile:
-##                    sharp            sloppy
-##   orient           0.8-1.0 s        1.2-1.6 s (every hosted screen)
-##   coffee           both, else       water
-##                    coffee, else water (the first it can afford)
-##   dinner           cook every 2nd   cook every 3rd day, else takeout
-##                    day, else        (cook when takeout is unaffordable,
-##                    takeout          either profile)
-##   free time        starts a book,   starts one of the other four, a
-##                    then logs off    different one each day, logs off after 2
-##                    (the pull can start others before or after)
-##   microgames       reads for        reads for 0.7-1.1 s, the wrong
-##                    0.4-0.6 s        move a quarter of the time
-##   retire offer     take it          take it (ends the run either way)
+##                 sharp              sloppy             middling
+##   orient        0.8-1.0 s          1.2-1.6 s          1.0-1.3 s
+##   coffee        both, else         water              coffee, else water
+##                 coffee, else water                    (the first it can afford)
+##   dinner        cook every 2nd     cook every 3rd     cook every 2nd day,
+##                 day, else takeout  day, else takeout  else takeout
+##                 (any profile cooks when takeout is unaffordable)
+##   free time     starts a book,     starts one of the  starts one of book,
+##                 then logs off      other four, a      games, episode,
+##                                    different one      friends in turn,
+##                                    each day, logs     logs off after 2
+##                                    off after 2
+##                 (the pull can start others before or after)
+##   microgames    reads for          reads for          reads for
+##                 0.4-0.6 s          0.7-1.1 s, the     0.55-0.85 s
+##                                    wrong move a
+##                                    quarter of the time
+##   retire offer  take it            take it            take it (ends the run)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
 ## The office stamp gags (warning, rank news, late arrival) host no scene, so

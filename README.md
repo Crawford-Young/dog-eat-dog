@@ -28,7 +28,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just export-web` | Export the web build to `build/web/` |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
-| `just autoplay days=N seed=S profile=sharp\|sloppy [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
+| `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
 
