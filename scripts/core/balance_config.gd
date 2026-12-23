@@ -206,7 +206,9 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ##   from ~11% at 1.0 to 3% at 1.3 (a faster beat finishes sooner), so 1.3 is
 ##   a felt speed-up, not a punishment.
 ## - burst: sharp work_am misses 0% at 1.5, 4% at 1.7, 34% at 1.8, 76% at 1.9
-##   (all of them at rank 2, 1.15 s windows); 1.74 is ~11%.
+##   (all of them at rank 2, then 1.15 s windows); 1.74 was ~11%. The windows
+##   were cut after that (burst_word_windows): at rank 2's 0.77 s sharp now
+##   misses every shift (seeds 1-40).
 ## - triage: sharp misses 0% up to 3.0 and 15-22% only at 4-5 (a mail every
 ##   0.2 s), while sloppy loses its promotions above ~1.2 (its score is the
 ##   arrival rate, not the window); held at 1.1.
