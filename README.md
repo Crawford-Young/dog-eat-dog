@@ -79,7 +79,14 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 
 ## Sound
 
-Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm and a phone buzz. Each one only repeats something already on screen, so the game plays the same without them. The office's news stamps are silent. Press `1` to mute or unmute; the choice is remembered. In a browser nothing sounds before the first click or key press.
+Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm and a phone buzz. Each one only repeats something already on screen, so the game plays the same without them. The office's news stamps are silent. Press `1` to mute or unmute, anywhere in the game; the label in the bottom-right corner shows which, and the choice is remembered. In a browser nothing sounds before the first click or key press.
+
+| Sound | When |
+|---|---|
+| Hit, miss, skip stamp | With the HIT, MISS or SKIP stamp as a game ends; hit and miss also as an office interruption's or a fun night game's result card goes up |
+| Low timer | Up to three ticks as the timer bar runs low, on every bar whose end is a miss (so not over a fun night) |
+| Alarm | Once, as the wake game starts |
+| Phone buzz | Once, as a quick scroll's card comes up in free time |
 
 The sounds are made by a script, `tools/make_sfx.gd`, not recorded or downloaded. To change one, edit its row there and run `just sfx`, which rewrites `assets/sfx/`. A test fails when the files and the script disagree.
 
