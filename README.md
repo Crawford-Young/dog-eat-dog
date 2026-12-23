@@ -84,7 +84,7 @@ Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick
 | Sound | When |
 |---|---|
 | Hit, miss, skip stamp | With the HIT, MISS or SKIP stamp as a game ends; hit and miss also as an office interruption's or a fun night game's result card goes up |
-| Low timer | Up to three ticks as the timer bar along the bottom runs low, wherever running out ends or loses the slot (so not over a fun night, and never on a quick game's own bar) |
+| Low timer | Up to three ticks as the timer bar along the bottom runs low, wherever running out ends or loses the slot (so not over a fun night, and never on a microgame's own bar) |
 | Alarm | Once, as the wake game starts |
 | Phone buzz | Once, as a quick scroll's card comes up in free time |
 
