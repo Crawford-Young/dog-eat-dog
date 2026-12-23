@@ -19,7 +19,7 @@ const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
 const DAY_OVER := "DAY OVER"
 const DOWNLOAD_NAME := "dog-eat-dog-practice.jsonl"
 ## The same on a desktop, where each save is a new file: the date and the time.
-const COPY_NAME := "dog-eat-dog-practice-%04d-%02d-%02d-%02d%02d.jsonl"
+const COPY_NAME := "dog-eat-dog-practice-%04d-%02d-%02d-%02d%02d%02d.jsonl"
 ## The browser check waits for these: the table once, then each try as it opens.
 const TABLE_LINE := "[practice] entries %s"
 const OPEN_LINE := "[practice] open %s %s"
@@ -133,6 +133,12 @@ func button_for(entry_id: String, version_id: String) -> Button:
 	return _buttons.get("%s %s" % [entry_id, version_id])
 
 
+## The window's own X: the try it closes on is written down like one ESC leaves.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		back()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel") and not _list.visible:
 		get_viewport().set_input_as_handled()
@@ -210,7 +216,7 @@ func _save_tries() -> void:
 		return
 	var now := Time.get_datetime_dict_from_system()
 	var copy := tries.file_path().get_base_dir().path_join(
-			COPY_NAME % [now.year, now.month, now.day, now.hour, now.minute])
+			COPY_NAME % [now.year, now.month, now.day, now.hour, now.minute, now.second])
 	if DirAccess.copy_absolute(tries.file_path(), copy) != OK:
 		_save_note.text = "That could not be saved. Try the folder."
 		return

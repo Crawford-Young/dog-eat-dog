@@ -132,7 +132,7 @@ just serve-practice
 
 `ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice there. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; in a browser **save my tries** downloads the record. Adding `?open=pan` to its address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
 
-CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, plays each for a few seconds, looks for its line in the record and takes a picture. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
+CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, watches its time run for a few seconds, looks for its line in the record and takes a picture. It does not play them. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
 
 ## The Morning Clock
 

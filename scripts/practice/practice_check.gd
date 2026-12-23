@@ -3,8 +3,9 @@ extends Node
 ## The practice download's check of itself (issue #11):
 ## `DogEatDogPractice.exe -- --check-practice`. From the real list, with real
 ## clicks and keys, it opens every version of every entry, closes the lesson a
-## day 1 opens on, sees the game's time run, takes a picture, comes back and looks
-## for the try's line in the record. Then it presses the list's own buttons. One
+## day 1 opens on, sees the slot's time run, takes a picture, comes back and looks
+## for the try's line in the record. It watches and never plays: a game that
+## ignored its keys would still pass here. Then it presses the list's own buttons. One
 ## line per try and a total; it passes only when all of them did and nothing
 ## logged an error or a warning.
 ##
@@ -27,7 +28,7 @@ const SAMPLE_STEP := 16
 var entries: Array[Dictionary] = Table.ENTRIES.duplicate()
 var folder := "user://practice-check"
 var without_display := NO_DISPLAY in OS.get_cmdline_user_args()
-## How long a try is played, and how long any one step may take: drawing in
+## How long a try is watched, and how long any one step may take: drawing in
 ## software is slow.
 var play_seconds := 3.0
 var patience := 60.0
@@ -147,7 +148,7 @@ func _try(entry: Dictionary, version: Dictionary, problems: Array[String]) -> St
 		problems.append("did not open")
 		return "-"
 	var lesson := await _close_the_lesson(entry, day, problems)
-	var ran := await _play(problems)
+	var ran := await _watch(problems)
 	await _picture("%s_%s" % [entry.id, version.id], problems)
 
 	_press(KEY_ESCAPE)
@@ -179,9 +180,9 @@ func _close_the_lesson(entry: Dictionary, day: Control, problems: Array[String])
 	return "closed"
 
 
-## Lets the game run. Its time bar going down is the proof that it does: every
+## Lets the try run. Its time bar going down shows the day is not stuck; every
 ## game an entry opens on has one. Returns how much of the bar went.
-func _play(problems: Array[String]) -> float:
+func _watch(problems: Array[String]) -> float:
 	var until := Time.get_ticks_msec() + play_seconds * 1000.0
 	var seen := {"most": -1.0, "least": 2.0}
 	var is_running := func() -> bool:

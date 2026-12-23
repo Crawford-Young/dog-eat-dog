@@ -303,6 +303,17 @@ func test_escape_goes_back_and_writes_down_the_try_it_cut_short() -> void:
 	assert_eq(_lines().size(), 1, "on the list it does nothing")
 
 
+func test_closing_the_window_writes_down_the_try_it_cut_short() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	practice.open("free_time", "today")
+	await wait_process_frames(3)
+	practice.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(_lines().size(), 1)
+	assert_eq([_lines()[0].entry, _lines()[0].left], ["free_time", true])
+	practice.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(_lines().size(), 1, "on the list there is nothing to write")
+
+
 func test_a_try_left_early_says_how_far_it_got() -> void:
 	var practice := _practice(Log.new("run", TMP))
 	for entry: Dictionary in Table.ENTRIES:
@@ -408,7 +419,7 @@ func test_saving_waits_for_a_try_and_then_shows_a_dated_copy() -> void:
 	assert_eq(shown.size(), 1)
 	var copy: String = shown[0]
 	assert_eq(copy.get_base_dir(), ProjectSettings.globalize_path(TMP).get_base_dir())
-	var dated := RegEx.create_from_string("^dog-eat-dog-practice-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.jsonl$")
+	var dated := RegEx.create_from_string("^dog-eat-dog-practice-\\d{4}-\\d\\d-\\d\\d-\\d{6}\\.jsonl$")
 	assert_not_null(dated.search(copy.get_file()), copy)
 	assert_eq(FileAccess.get_file_as_string(copy), FileAccess.get_file_as_string(TMP))
 	assert_eq(_lines().size(), 1, "the record itself stays")

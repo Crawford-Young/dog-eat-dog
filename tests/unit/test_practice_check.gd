@@ -115,3 +115,55 @@ func test_a_run_that_keeps_no_record_fails_it() -> void:
 	assert_true(await wait_for_signal(check.finished, 30.0))
 	assert_eq(_codes, [1])
 	assert_string_contains(check.said[0], "no line")
+
+
+func test_a_try_that_goes_wrong_fails_it() -> void:
+	var cases := {
+		"did not open": func(check: Check, practice: Control) -> void:
+			var button: Button = practice.button_for("pan", "today")
+			button.pressed.disconnect(button.pressed.get_connections()[0].callable)
+			check.patience = 1.0,
+		"did not come back to the list; came back to no list; no line in the record":
+			func(check: Check, practice: Control) -> void:
+				practice.set_process_unhandled_input(false)
+				check.patience = 1.0,
+		"its time never ran": func(check: Check, _practice: Control) -> void:
+			check.play_seconds = 5.0
+			check.patience = 1.0,
+		"ended by itself": func(check: Check, practice: Control) -> void:
+			check.play_seconds = 5.0
+			get_tree().create_timer(0.5).timeout.connect(practice.back),
+	}
+	for problem: String in cases:
+		_codes.clear()
+		var check := _check(["pan"])
+		cases[problem].call(check, check.get_parent())
+		assert_true(await wait_for_signal(check.finished, 30.0), problem)
+		assert_eq(_codes, [1], problem)
+		assert_string_contains(check.said[0], problem)
+		assert_string_contains(check.said[-1], "passed=0 of 1")
+
+
+func test_a_button_that_does_nothing_fails_it() -> void:
+	var cases := {"%Save": "save and folder showed 1 files",
+			"%Folder": "save and folder showed 1 files", "%Quit": "quit did not answer"}
+	for button_name: String in cases:
+		_codes.clear()
+		var check := _check(["pan"])
+		var pressed: Signal = check.get_parent().get_node(button_name).pressed
+		pressed.disconnect(pressed.get_connections()[0].callable)
+		assert_true(await wait_for_signal(check.finished, 30.0), button_name)
+		assert_eq(_codes, [1], button_name)
+		assert_string_contains(check.said[-2], cases[button_name])
+		assert_string_contains(check.said[-1], "passed=1 of 1 buttons=FAILED")
+
+
+func test_a_warning_during_a_try_fails_it() -> void:
+	var check := _check(["pan"])
+	while check.get_parent().day() == null:
+		await wait_process_frames(1)
+	push_warning("a warning the check has to count")
+	assert_true(await wait_for_signal(check.finished, 30.0))
+	assert_eq(_codes, [1])
+	assert_string_contains(check.said[0], "1 errors or warnings")
+	assert_string_contains(check.said[-1], "errors=1")
