@@ -30,7 +30,8 @@ const TAP_ART_SIZE := 52.0
 ## How far an emoji's foot is above the bottom of its label, px, so the glyph
 ## itself stands on the falling line; a PNG fills its box and needs none.
 const GLYPH_FOOT := 8.0
-const FAIL_GAG := "🍳🔥"
+## The dinner photo, as the work channel took it (Obituary.SLOT_WAYS).
+const FAIL_GAG := "📱👎"
 
 var _session: CookingSession
 ## The current step's driver; null once the pan is done.
