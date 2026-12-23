@@ -38,6 +38,10 @@ import:
     if [ -d node_modules ]; then touch node_modules/.gdignore; fi
     "{{godot}}" --headless --path . --import
 
+# make every sound in assets/sfx (tools/make_sfx.gd), then import them
+sfx: && import
+    "{{godot}}" --headless --path . -s res://tools/make_sfx.gd
+
 # rebuild global script-class cache (after adding any class_name script)
 cache:
     "{{godot}}" --headless --editor --quit --path .

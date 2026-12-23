@@ -22,6 +22,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just evening-lab` | Open the dev lab for the evening's activities |
 | `just face-lab` | Open the dev lab for the microgames — each one alone, a fun night, a hazard, the boss, the obituary |
 | `just test` | Headless GUT unit tests |
+| `just sfx` | Remake every sound in `assets/sfx/` and import it |
 | `just import` | Headless asset/scene reimport |
 | `just cache` | Rebuild script-class cache (after new `class_name`) |
 | `just export-web` | Export the web build to `build/web/` |
@@ -75,6 +76,12 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 **A mandatory fun night** takes the whole evening: no drive home, no dinner, no free time. Three or four microgames run back to back, drawn from mini golf, bowling, a trust fall, karaoke, a potluck and an escape room. Win more than half and reputation goes up; anything less and it goes down, by the most when every game went the same way. That is the biggest swing of any office event on purpose, though a badly botched work shift can still cost more: a whole work day normally passes before the league reads it, and a clean sweep is still worth about a seat by then. Each game takes 25 minutes off the evening clock on top of the time it is played, so bed is a mid night whichever way it went.
 
 **The career obituary.** Every dumb way is remembered for the whole run, the day's own losses and the microgames alike. When the dog retires, the ending reads them out, most frequent first, with a count on the repeats, and names the first of them as the cause: "Here lies your dignity." The dog itself is fine. A new run starts with a clean record.
+
+## Sound
+
+Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm and a phone buzz. Each one only repeats something already on screen, so the game plays the same without them. The office's news stamps are silent. Press `1` to mute or unmute; the choice is remembered. In a browser nothing sounds before the first click or key press.
+
+The sounds are made by a script, `tools/make_sfx.gd`, not recorded or downloaded. To change one, edit its row there and run `just sfx`, which rewrites `assets/sfx/`. A test fails when the files and the script disagree.
 
 ## Web Export
 
