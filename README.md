@@ -45,14 +45,14 @@ Every playable slot can be lost. A game lost on its own timer or score pops a ga
 | Lunch | no hits |
 | Work (both shifts, burst and triage) | score below 0.5 |
 | Drive | arrival past 8:00 |
-| Drive home | home past 9:46 |
+| Drive home | home past 21:46 |
 | Cooking | the 3rd spoiled step, or the pan's timer |
 | Free time | bed in the late band |
 | Mandatory fun night | half or fewer of its games won |
 
-**Day 1 teaches every game.** The first time each one comes up, a card shows the input in a few words and a moving picture. The day stands still behind it, clock included, and nothing is charged. Do the input once, press ENTER or click, and the game starts. The pan teaches each of its verbs and free time each activity, as they first turn up. From day 2 there are none; starting over brings them back.
+**Day 1 teaches every game.** The first time each one comes up, a card shows the input in a few words and a moving picture. The day stands still behind it, clock included, and nothing is charged. Do the input once, press ENTER or click, and the game starts. The drive home's card leads with the time to be home by. The pan teaches each of its verbs and free time each activity, as they first turn up. From day 2 there are none; starting over brings them back.
 
-A MISS says what went wrong: under the word is the dumb way the dog just lost face ("Overslept the meeting about punctuality"), and the stamp stays up 1.8 seconds instead of 0.8 so it can be read. Only a fun night's MISS has no line, because each lost game in it already had a stamp of its own.
+A MISS says what went wrong: under the word is the dumb way the dog just lost face ("Overslept the meeting about punctuality"), and the stamp stays up 1.8 seconds instead of 0.8 so it can be read. A lost microgame shows its line under its own stamp. Only a fun night's MISS has no line, because each lost game in it already had one.
 
 The HUD stays up across slots. A **HIT / MISS / SKIP** stamp flashes mid-screen after each game, and the strip under the day label keeps a ✅ / ❌ / – per game. A bar along the bottom counts down the game's timer (for the drive, drive home, free time and a fun night it reads the clock instead). Top-right is 🦴 savings against the retire target; top-left is the dog's standing, its title, seat and the seats it moved at the last close ("mailroom · #3 of 8 +2"). The office's news (a warning, rank news, a late arrival) stamps mid-screen too, as a sentence held for its reading time. Click or `Space` moves past it, and past the sleep and sick-day lines, once half a second has gone by, so a click or mash still in flight never skips it.
 
@@ -109,7 +109,7 @@ The clock's colour is the warning: **calm → amber → red** as 8:00 closes in,
 
 ## The Evening Clock
 
-The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **9:30** on the drive home (or at the door of a mandatory fun night) and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **10:00** is an early night, before **11:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
+The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **21:30** on the drive home (or at the door of a mandatory fun night) and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **22:00** is an early night, before **23:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
 
 Everything done in free time costs its own stretch of that clock, so "one more game" is a real trade. Each activity takes the screen for a second as a title card (the cursor and the clock wait), then the clock jumps and flashes red, and one line says how it went. A good or bad evening alone shows up in how the dog wakes; an evening with friends shows up in its reputation. The book can put the dog to sleep, which ends the night. Dinner is the other trade: cooking costs clock, so bed comes later; takeout costs $12 and no clock, and fills the dog about as much as a middling cook.
 
@@ -128,7 +128,7 @@ Late nights go on a sleep ledger. A bedtime that leaves less than a full night a
 | Work (morning) | Word burst — single words, each typed before its window closes, and a wrong key loses the word; the score is words typed over words shown |
 | Work (afternoon) | Inbox triage — emails land; `A` sorts reply, `D` sorts trash, by the subject icon |
 | Lunch (listening) | A coworker talks buzzwords at you; mouse gestures — nod (vertical strokes) / shake (horizontal strokes) on cue |
-| Drive home | Same lane controls and top speed as the morning commute, over a shorter road; get home by 9:46 or it is a MISS, paid for in evening minutes and sleep |
+| Drive home | Same lane controls and top speed as the morning commute, over a shorter road; get home by 21:46 or it is a MISS, paid for in evening minutes and sleep |
 | Dinner | A breather: an untimed card. Cook opens the pan, which spends evening clock, so bed comes later; takeout ($12, +8 energy) spends none, and the clock waits while you choose. Takeout is greyed out when you cannot pay |
 | Cooking | One pan, four steps, each opening on what to press in plain words ("PRESS SPACE or CLICK in the green, 2 times") ahead of its flavour line: drop the ingredients in (two click-or-`Space` presses, each as the falling line meets the green landing mark), flip (one press, same mark), stir (hold-and-circle with the mouse; a gauge runs round the rim, let go in its green band, when the pan shines) and plate (hold click-or-`Space`, let go when the food reaches the green band). Green lights up exactly while a press or release counts, and a row of marks under the pan shows which steps are done, spoiled, now and next. The timing is tight, and tighter when the dog is tired, though a wrecked dog can fumble one of the two drops without spoiling it. Each spoiled step is a smaller energy refill; a third spoiled step, or the pan's ten-second timer running out, burns the dinner and counts as a MISS. A careful cook beats takeout; a sloppy one does not |
 | Freetime | Mouse is captured and pulled toward five activities (games, a book, friends, an episode, a scroll). Hover one long enough and it plays: a title card holds the screen, then the clock jumps. Once you have done something, the pull leans hardest back toward it, more so the more sleep debt you carry. Click **cancel** to stop the next episode and switch the TV off until you have done something else, and **Log off** to end the night. `Esc` gives the mouse back, and a click plays on |

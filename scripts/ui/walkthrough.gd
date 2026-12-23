@@ -83,8 +83,8 @@ func _show(lesson: String, game: Minigame, cfg: BalanceConfig) -> void:
 	var row: Dictionary = Lessons.ROWS[lesson]
 	_gesture = LessonGesture.new(row.close, cfg.walkthrough_swipe_pixels,
 			cfg.walkthrough_circle_turns, cfg.walkthrough_glide_pixels)
-	_words.text = row.words
-	_more.text = row.more
+	_words.text = Lessons.text(lesson, "words", cfg)
+	_more.text = Lessons.text(lesson, "more", cfg)
 	_try_hint = READ_HINT if row.demo in ["show", "press"] else TRY_HINT
 	_beat_left = cfg.walkthrough_beat_seconds
 	# The hand is already pushing the mouse about when a glide lesson lands.

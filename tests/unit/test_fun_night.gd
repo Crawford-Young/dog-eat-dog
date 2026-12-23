@@ -194,6 +194,21 @@ func test_every_stamp_and_win_line_fits_the_screen() -> void:
 		card.free()
 
 
+## The stamp's band covers the middle of the game, so the line has to clear it.
+func test_the_card_leaves_the_lost_games_dumb_way_in_sight() -> void:
+	var node := _open(["potluck"])
+	var card: OutcomeCard = node.get_node("%OutcomeCard")
+	var seen := []
+	card.visibility_changed.connect(func() -> void:
+		if card.visible:
+			var way: Label = node.current_game().get_node("%DumbWayLabel")
+			seen.append([way.is_visible_in_tree(), way.text,
+					way.get_global_rect().intersects(
+							(card.get_node("Band") as Control).get_global_rect())]))
+	await _play(node, _hand.lose)
+	assert_eq(seen, [[true, MicrogameTable.dumb_way("potluck"), false]])
+
+
 func test_the_card_closes_itself_once() -> void:
 	for failed: bool in [true, false]:
 		var card := _card("potluck", failed)

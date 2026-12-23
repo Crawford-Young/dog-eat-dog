@@ -234,3 +234,22 @@ func test_the_bot_waits_out_a_game_an_overlay_has_stopped() -> void:
 	assert_false(done[0])
 	player.ticked.emit()
 	assert_true(done[0])
+
+
+## The whole bot, on the real day 1 (#29): it exits 1 when a lesson will not
+## close or the day stalls. The sharp bot cooks that night, so the pan's lessons
+## are in it.
+func test_the_bot_plays_day_one_through_its_lessons() -> void:
+	var cfg: BalanceConfig = load("res://resources/balance_default.tres")
+	assert_gte(cfg.walkthrough_days, 1, "the lessons are on")
+	var printed := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "60",
+			"--path", ProjectSettings.globalize_path("res://"),
+			"-s", "res://scripts/dev/autoplay.gd", "--", "days=1", "seed=1"], printed, true)
+	var report: String = printed[0]
+	assert_eq(code, 0, report.right(2000))
+	for slot in ["wake", "drive_home", "cooking", "freetime", "sleep"]:
+		assert_ne(_row(report, slot), "", "%s was played" % slot)
+	var closed := report.get_slice("lessons closed: ", 1).get_slice("\n", 0).split(" ")
+	for key in ["wake", "drive", "work_pm", "drive_home", "cooking_tap"]:
+		assert_has(closed, key, "its lesson came up and was closed")

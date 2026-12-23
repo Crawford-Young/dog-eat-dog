@@ -118,6 +118,28 @@ func test_every_row_can_be_lost_and_names_its_dumb_way() -> void:
 				"dumb_way": MicrogameTable.dumb_way(key)}, key)
 
 
+## The result alone is not enough: the player reads it from the gag on, and it
+## is still there for the outcome card.
+func test_a_lost_row_shows_its_dumb_way_and_a_won_one_none() -> void:
+	for key in _keys():
+		var node := _open(key, 1, 0.8 if key in LOST_BY_WAITING else -1.0)
+		var way: Label = node.get_node("%DumbWayLabel")
+		assert_false(way.is_visible_in_tree(), "%s: nothing lost yet" % key)
+		var gagged := [false]
+		node.child_entered_tree.connect(func(_gag: Node) -> void: gagged[0] = way.visible)
+		await _play(node, _hand.lose)
+		assert_true(gagged[0], "%s: up with the gag" % key)
+		assert_true(way.is_visible_in_tree(), "%s: and after it" % key)
+		assert_eq(way.get_index(), node.get_child_count() - 1, "%s: over all else" % key)
+		assert_eq(way.text, MicrogameTable.dumb_way(key))
+		assert_gte(way.get_theme_font_size(&"font_size"), 32)
+		assert_eq(MicroHand.strays(node), [], key)
+		node.free()
+	var won := _open("potluck")
+	await _play(won, _hand.win)
+	assert_false((won.get_node("%DumbWayLabel") as Label).visible)
+
+
 func test_sitting_still_wins_the_hands_off_rows_on_time() -> void:
 	for key: String in ["trust_fall", "reply_all"]:
 		var node := _open(key, 1, 0.8)

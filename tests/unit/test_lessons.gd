@@ -183,8 +183,19 @@ func test_every_recipe_verb_and_activity_has_a_lesson():
 		assert_true(Lessons.ROWS.has("evening_" + kind), kind)
 
 
-func test_the_drive_home_is_the_drive_again():
-	assert_eq(Lessons.key_for("drive_home", ""), Lessons.key_for("drive", ""))
+## The same car, but another goal: the time to be home by.
+func test_the_drive_home_leads_with_its_own_deadline():
+	assert_eq(Lessons.key_for("drive_home", ""), "drive_home")
+	var cfg := BalanceConfig.new()
+	for minutes in [cfg.home_by_minutes, cfg.home_by_minutes + 25]:
+		cfg.home_by_minutes = minutes
+		assert_string_contains(Lessons.text("drive_home", "words", cfg),
+				DayClock.format_minutes(minutes))
+	assert_string_contains(Lessons.text("drive_home", "more", cfg), "bed")
+	for line in ["words", "more"]:
+		assert_ne(Lessons.ROWS.drive_home[line], Lessons.ROWS.drive[line], line)
+	for part in ["demo", "close", "props"]:
+		assert_eq(Lessons.ROWS.drive_home[part], Lessons.ROWS.drive[part], part)
 
 
 func test_every_row_is_complete_short_and_drawable():
