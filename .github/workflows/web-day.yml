@@ -1,6 +1,8 @@
 name: Web day
 
-# Plays one whole day of the web build in headless Chrome (tests/web/play_day.mjs).
+# Plays the web build in headless Chrome: two days and most of a third as it
+# ships, then a fun night and a sick day in exports of their own that force them
+# (tests/web/scenarios.mjs).
 # Run it by hand on any branch; a PR runs it only when it changes the check or
 # the packages and recipes it runs on.
 on:
@@ -26,7 +28,7 @@ env:
 
 jobs:
   web-day:
-    name: Play one day in Chrome
+    name: Play the days in Chrome
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -111,7 +113,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Play the day
+      - name: Play the days
         run: |
           google-chrome --version
           just web-day

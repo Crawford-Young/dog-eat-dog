@@ -26,7 +26,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just cache` | Rebuild script-class cache (after new `class_name`) |
 | `just export-web` | Export the web build to `build/web/` |
 | `just serve` | Serve the web build on `:8060` |
-| `just web-day` | Play day 1 of the web build into day 2 in headless Chrome, with real mouse and keys (needs `just export-web`, `pnpm install` and Google Chrome) |
+| `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
@@ -85,7 +85,7 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error or a slot that never ends, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the check, the packages or the Justfile.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the check, the packages or the Justfile.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
