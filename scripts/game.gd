@@ -173,12 +173,14 @@ func _ready() -> void:
 	_start_slot()
 
 
-## The HUD persists across slots; only the clock label hides, when no timed
-## (morning or evening) slot is up. The clock is the only thing that converts
-## real seconds into game-minutes.
+## The HUD persists across slots, but for the clock label, which hides when no
+## timed (morning or evening) slot is up, and the lines a microgame's card
+## reaches. The clock is the only thing that converts real seconds into
+## game-minutes.
 func _process(delta: float) -> void:
 	_update_timer_bar()
 	_clock_label.visible = _clock_running
+	_clear_the_card.call_deferred()  # after the games below have moved, before the draw
 	if _hold_for_lesson():
 		return
 	_jump_red_left = maxf(_jump_red_left - delta, 0.0)
@@ -230,6 +232,18 @@ func _refresh_clock_label() -> void:
 func _hosted_holds_clock() -> bool:
 	return is_instance_valid(_hosted) and not _hosted.is_queued_for_deletion() \
 			and _hosted.holds_clock()
+
+
+## A microgame's card reaches under the dog's state and the title, so both hide
+## while it is up; neither can change then. The boss's footsteps and a fun
+## night's own title card leave them be.
+func _clear_the_card() -> void:
+	var holder: Node = _office.overlay()
+	if holder == null and is_instance_valid(_hosted):
+		holder = _hosted as FunNight
+	var clear := holder == null or holder.current_game() == null
+	_dog_label.visible = clear
+	_rank_label.visible = clear
 
 
 ## The bottom-edge bar shows whatever _timer_bar_fraction picks, or hides.

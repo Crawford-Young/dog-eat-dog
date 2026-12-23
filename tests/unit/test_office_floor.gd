@@ -315,6 +315,58 @@ func test_each_fun_night_game_writes_its_own_probe_line() -> void:
 		assert_eq(line.slot, "fun_night")
 
 
+## The card reaches under the dog's state and the title, so both hide for it
+## from its first drawn frame, and only for it (#11).
+func test_only_a_microgames_card_hides_the_lines_it_reaches() -> void:
+	var night := _to_fun_night()
+	await wait_process_frames(2)
+	assert_null(night._hosted.current_game(), "the night opens on its title card")
+	assert_eq(_card_lines(night), [true, true])
+	var game := await _next_card(night._hosted)
+	assert_eq(_card_lines(night), [false, false], "gone by the card's first draw")
+	var edge: float = game.get_node("%Card").get_global_rect().position.x
+	for text: String in ["dog is running on fumes", "senior mailroom · #2 of 8"]:
+		assert_gt(_drawn_end(night.get_node("%DogLabel"), text), edge, "%s runs onto the card" % text)
+	game._fail("x")
+	await wait_until(func() -> bool: return not game.is_gagging(), 10.0)
+	await wait_process_frames(2)
+	assert_eq(night._hosted.current_game(), game, "its outcome card is up")
+	assert_eq(_card_lines(night), [false, false])
+
+	_cfg.hazard_chance = 1.0
+	var shift := _day("work_am")
+	await wait_process_frames(2)
+	assert_eq(_card_lines(shift), [true, true], "a quiet desk keeps them")
+	_run_shift(shift, shift._office._plan[0].at + 0.01)
+	await _next_card(shift._office.overlay())
+	await wait_process_frames(2)
+	assert_eq(_card_lines(shift), [false, false])
+	shift._office.close_shift()
+	await wait_process_frames(2)
+	assert_eq(_card_lines(shift), [true, true], "back once the desk is clear")
+
+
+## Whether the dog's state and the title show.
+func _card_lines(main: Control) -> Array[bool]:
+	return [(main.get_node("%DogLabel") as Label).is_visible_in_tree(),
+			(main.get_node("%RankLabel") as Label).is_visible_in_tree()]
+
+
+## Where a line of text ends when a HUD label draws it.
+func _drawn_end(label: Label, text: String) -> float:
+	var size := label.get_theme_font_size("font_size")
+	return label.global_position.x + label.get_theme_font("font").get_string_size(
+			text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## The holder's next microgame, read ahead of the day's next frame: what shows
+## now is what the card was first drawn with.
+func _next_card(holder: Node) -> MicrogameScene:
+	while holder.current_game() == null:
+		await get_tree().process_frame
+	return holder.current_game()
+
+
 func test_only_play_moves_the_clock_on_a_fun_night() -> void:
 	var main := _to_fun_night()
 	assert_true(main._hosted.holds_clock(), "not the title card")
