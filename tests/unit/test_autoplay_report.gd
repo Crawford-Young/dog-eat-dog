@@ -324,25 +324,23 @@ func test_every_profile_has_the_same_knobs() -> void:
 		assert_eq(own, knobs, name)
 
 
-## The ordinary player: no numeric knob outside the other two's, and none that
-## can take a value in between sits on either end.
-func test_middling_lies_between_sharp_and_sloppy_on_every_numeric_knob() -> void:
+## The ordinary player: every skill halfway between the other two, a whole
+## number's half rounded toward sloppy. The policy knobs are habits, not skills.
+func test_every_middling_skill_is_the_midpoint_of_sharp_and_sloppy() -> void:
 	for knob: String in Profiles.PROFILES.sharp:
-		var sharp: Variant = Profiles.PROFILES.sharp[knob]
-		if sharp is Array:
+		if knob in ["coffee", "cook_every", "evening", "evening_plays", "retire"]:
 			continue
+		var sharp: Variant = Profiles.PROFILES.sharp[knob]
 		var sloppy: Variant = Profiles.PROFILES.sloppy[knob]
 		var middling: Variant = Profiles.PROFILES.middling[knob]
 		var vector: bool = sharp is Vector2 or sharp is Vector2i
 		for i in 2 if vector else 1:
 			var a: float = sharp[i] if vector else sharp
 			var b: float = sloppy[i] if vector else sloppy
-			var m: float = middling[i] if vector else middling
-			assert_between(m, minf(a, b), maxf(a, b), knob)
-			var whole: bool = typeof(sharp) in [TYPE_INT, TYPE_VECTOR2I]
-			if a != b and (not whole or absf(a - b) > 1.0):
-				assert_ne(m, a, "%s is not sharp's" % knob)
-				assert_ne(m, b, "%s is not sloppy's" % knob)
+			var half := (a + b) / 2.0
+			if typeof(sharp) in [TYPE_INT, TYPE_VECTOR2I]:
+				half = ceilf(half) if b > a else floorf(half)
+			assert_almost_eq(float(middling[i] if vector else middling), half, 0.00001, knob)
 
 
 func test_middlings_policy_is_an_ordinary_players() -> void:

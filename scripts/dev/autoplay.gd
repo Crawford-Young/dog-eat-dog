@@ -46,9 +46,8 @@ extends SceneTree
 ##                                    off after 2
 ##                 (the pull can start others before or after)
 ##   microgames    reads for          reads for          reads for
-##                 0.4-0.6 s          0.7-1.1 s, the     0.55-0.85 s
-##                                    wrong move a
-##                                    quarter of the time
+##                 0.4-0.6 s, wrong   0.7-1.1 s, wrong   0.55-0.85 s, wrong
+##                 move 3%            move 25%           move 14%
 ##   retire offer  take it            take it            take it (ends the run)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
