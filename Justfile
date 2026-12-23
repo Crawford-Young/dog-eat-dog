@@ -33,8 +33,9 @@ autoplay *args:
 face-lab:
     "{{godot}}" --path . res://scenes/dev/face_lab.tscn
 
-# import assets headlessly (after adding/editing scenes or assets)
+# import assets headlessly (after adding/editing scenes or assets); node_modules is kept out of the scan
 import:
+    if [ -d node_modules ]; then touch node_modules/.gdignore; fi
     "{{godot}}" --headless --path . --import
 
 # rebuild global script-class cache (after adding any class_name script)
@@ -50,3 +51,7 @@ export-web *flags:
 # serve the web build locally
 serve:
     npx serve build/web -p 8060
+
+# play one whole day of the web build in Chrome (needs just export-web, pnpm install, Google Chrome)
+web-day:
+    node tests/web/play_day.mjs build/web build/web-day
