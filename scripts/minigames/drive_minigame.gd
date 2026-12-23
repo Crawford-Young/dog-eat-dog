@@ -41,6 +41,7 @@ func setup(params: Dictionary) -> void:
 		slot.add_child(_prop(kind[0], kind[1], CAR_FONT_SIZE))
 		_road.add_child(slot)
 		_traffic.append(slot)
+	_place_cars()
 	_show_readouts()
 	_start()
 
@@ -68,6 +69,16 @@ func _process(delta: float) -> void:
 		return
 	_sim.tick(delta)
 	_road_tile.travelled = _sim.distance * PIXELS_PER_UNIT
+	_place_cars()
+	_show_readouts()
+	_honk.visible = _sim.pinned
+	if _sim.is_done():
+		_finish(1.0)
+
+
+## Every car's picture, in its lane and as far up the screen as it is ahead. Set
+## at the start too: day 1's lesson card holds the game before its first frame.
+func _place_cars() -> void:
 	_player.position.x = _lane_x(_sim.lane) - _player.size.x / 2.0
 	var sim_cars := _sim.cars()
 	for i in _traffic.size():
@@ -77,10 +88,6 @@ func _process(delta: float) -> void:
 		slot.position.y = _player.position.y \
 				- (car.pos - _sim.distance) * PIXELS_PER_UNIT
 		slot.visible = slot.position.y > -80.0 and slot.position.y < _road.size.y + 80.0
-	_show_readouts()
-	_honk.visible = _sim.pinned
-	if _sim.is_done():
-		_finish(1.0)
 
 
 ## Progress, miles and speedo, all read off the sim — written in setup() too,

@@ -66,7 +66,8 @@ func test_a_png_takes_each_slot() -> void:
 func test_the_cars_keep_their_size_and_let_the_mouse_through() -> void:
 	var node := _drive()
 	for slot: Control in [node.get_node("%Player")] + node.traffic_slots():
-		assert_eq(slot.size, CAR_SIZE)
+		# Placing a car rewrites its offsets, which rounds its size by a hair.
+		assert_almost_eq(slot.size, CAR_SIZE, Vector2.ONE * 0.001)
 		assert_eq(slot.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 		assert_eq((slot.get_child(0) as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(node.get_node("%RoadTile").mouse_filter, Control.MOUSE_FILTER_IGNORE)
@@ -152,12 +153,24 @@ func test_every_car_is_drawn_where_the_sim_has_it() -> void:
 	node.sim().request_switch(1)
 	for frame in 40:
 		node._process(0.1)
+	assert_ne(node.sim().lane, 0, "a lane that is not where the scene parks the car")
+	_assert_cars_placed(node)
+
+
+## Day 1's lesson card holds the game before its first frame, so the start itself
+## has to put every car in its lane: nothing here ticks the game.
+func test_every_car_is_in_place_before_the_first_frame() -> void:
+	var node := _drive()
+	assert_eq(node.sim().distance, 0.0, "nothing has driven yet")
+	_assert_cars_placed(node)
+
+
+func _assert_cars_placed(node: Minigame) -> void:
 	var road: Control = node.get_node("%Road")
 	var player: Control = node.get_node("%Player")
 	var sim: LaneSim = node.sim()
 	var lane_width := road.size.x / LaneSim.LANES
-	assert_ne(sim.lane, 0, "a lane that is not where the scene parks the car")
-	assert_eq(int((player.position.x + CAR_SIZE.x / 2.0) / lane_width), sim.lane)
+	assert_almost_eq(player.position.x + CAR_SIZE.x / 2.0, lane_width * (sim.lane + 0.5), 0.01)
 	assert_gt(player.position.y, road.size.y / 2.0, "low on the road, to see ahead")
 	var seen := 0
 	for i in sim.cars().size():
@@ -170,6 +183,8 @@ func test_every_car_is_drawn_where_the_sim_has_it() -> void:
 		if on_road:
 			seen += 1
 			assert_true(slot.visible, "on the road, so on screen")
+		elif slot.position.y < -80.0 or slot.position.y > road.size.y + 80.0:
+			assert_false(slot.visible, "far off the road, so hidden")
 	assert_gt(seen, 0, "the check saw a car")
 
 
