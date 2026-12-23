@@ -16,6 +16,8 @@ extends Control
 
 ## The opening slot is over and its stamp has gone (one_slot_only).
 signal slot_played(slot: String, result: Dictionary)
+## The day was put to bed from its summary (one_day_only).
+signal day_played
 
 const SCENES := {
 	"wake": preload("res://scenes/minigames/wake.tscn"),
@@ -88,6 +90,8 @@ var start_energy: float = -1.0
 ## Stop once the opening slot is over, news and all the rest unplayed, and emit
 ## slot_played instead of going on with the day.
 var one_slot_only: bool = false
+## Stop at the first summary's button and emit day_played, with no next day.
+var one_day_only: bool = false
 ## The run's randomness. Unseeded by default; assign RngSource.seeded(n) before
 ## _ready (like start_from_slot) to reproduce a whole run.
 var rng := RngSource.new()
@@ -621,6 +625,19 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 		return
 	if not Slots.is_a(slot, Slots.COUNTED):
 		return
+	probes.record(_probe_entry(slot, result, node as Minigame))
+
+
+## The line the hosted game would write if it stopped now, or {} for one that
+## writes none or already has. A loss still on its gag counts as that loss.
+func probe_so_far() -> Dictionary:
+	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion() \
+			or not Slots.is_a(schedule.current(), Slots.COUNTED):
+		return {}
+	return _probe_entry(schedule.current(), _hosted.loss_so_far(), _hosted)
+
+
+func _probe_entry(slot: String, result: Dictionary, node: Minigame) -> Dictionary:
 	var entry := _probe_start.duplicate()
 	var mounted: int = entry["mounted_msec"]
 	entry.erase("mounted_msec")
@@ -632,9 +649,9 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 		"skipped": result.get("skipped", false),
 		"choice": result.get("choice"),
 		"clock_minute": _clock_minute(slot),
-		"detail": (node as Minigame).probe_detail(),
+		"detail": node.probe_detail(),
 	})
-	probes.record(entry)
+	return entry
 
 
 ## One line per microgame, an overlay's or a fun night's (#27).
@@ -823,6 +840,9 @@ func _show_ending() -> void:
 
 
 func _on_next_day_pressed() -> void:
+	if one_day_only:
+		day_played.emit()
+		return
 	_summary.visible = false
 	state.start_next_day(cfg)
 	_begin_day()

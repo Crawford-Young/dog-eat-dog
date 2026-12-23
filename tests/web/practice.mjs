@@ -1,6 +1,7 @@
 // Opens every entry and version of the practice build in Chrome by its page
 // address, then plays one try to its end, starts it again, leaves it with ESC
-// and saves the record. Exits non-zero on a console error, a page error, a
+// and saves the record. Then it clicks two entries on the list: a full day has
+// to ring its alarm, and ESC in free time has to hand the mouse back. Exits non-zero on a console error, a page error, a
 // crash, an entry that never opens, or a record that lacks a try.
 //
 //   node tests/web/practice.mjs [entry ...]
@@ -25,6 +26,8 @@ const PLAYED = 'typing_mailroom'
 /** Where practice.tscn puts these on the 1280x720 canvas. */
 const AGAIN = [640, 420]
 const SAVE = [164, 683]
+const FREE_TIME = [1140, 396]
+const FULL_DAY = [1140, 573]
 
 /** An address opens free time with no click behind it, so the browser refuses the
  *  mouse once and the next click gets it (evening_minigame.gd). A list click never
@@ -44,6 +47,15 @@ const started = Date.now()
 const server = await serve(BUILD)
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+// Godot plays each cue as an audio buffer of its own, so a start is a sound.
+await page.addInitScript(() => {
+  window.soundsStarted = 0
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (...when) {
+    window.soundsStarted++
+    return start.apply(this, when)
+  }
+})
 const problems = new Set()
 let lines = []
 let doing = 'the list'
@@ -115,6 +127,36 @@ async function playAndSave() {
   console.log(`saved a record of ${tries.length} tries`)
 }
 
+/** Waits until `script` is true in the page. */
+async function until(what, script, ms) {
+  for (const from = Date.now(); Date.now() - from < ms; await sleep(50)) {
+    if (await page.evaluate(script)) return
+  }
+  throw new Error(`${doing}: ${what} never happened in ${ms / 1000} s`)
+}
+
+async function clickTheList() {
+  doing = 'a full day clicked on the list'
+  await load('')
+  await line('the list', (text) => text.startsWith('[practice] entries '), BOOT_LIMIT_MS)
+  await sleep(1000)
+  await page.mouse.click(...FULL_DAY)
+  await line('its opening line', opens('full_day', 'today'), 5000)
+  // Nothing else is pressed: the click on the list is all the browser needs.
+  await until('the alarm', 'window.soundsStarted > 0', 5000)
+  await page.keyboard.press('Escape')
+  await sleep(500)
+  doing = 'free time clicked on the list'
+  await page.mouse.click(...FREE_TIME)
+  await line('its opening line', opens('free_time', 'today'), 5000)
+  await until('taking the mouse', 'document.pointerLockElement !== null', 5000)
+  await sleep(500)
+  await page.keyboard.press('Escape')
+  await until('giving the mouse back', 'document.pointerLockElement === null', 5000)
+  await page.screenshot({ path: join(OUT, 'list_after_free_time.png') })
+  console.log('a click on the list brings sound, and ESC gives the mouse back')
+}
+
 try {
   await load('')
   const table = await line('the table', (text) => text.startsWith('[practice] entries '), BOOT_LIMIT_MS)
@@ -125,6 +167,7 @@ try {
   if (unknown.length) throw new Error(`no entry called ${unknown.join(', ')}`)
   await openEach(entries.filter(({ id }) => !WANTED.length || WANTED.includes(id)))
   await playAndSave()
+  await clickTheList()
 } catch (error) {
   problems.add(error.message)
 }

@@ -12,6 +12,8 @@ extends RefCounted
 ##           left. Day 1 keeps the 65 a run starts on
 ##   clock   true opens the evening clock as late as home_by_minutes, which is
 ##           about when the sharp bot gets home (a minute earlier)
+##   coffee  true means the dog had one, as those 73 did: the words are easier
+##   savings what a first day of work leaves, so day 2 can buy a coffee
 ##   changes what a version does to a copy of the day's numbers (see config)
 ## No class_name: the normal pack leaves this folder out, and the class cache
 ## would still name it there.
@@ -31,13 +33,16 @@ const DRIVE_VERSIONS := [
 
 const ENTRIES: Array[Dictionary] = [
 	{"id": "typing_mailroom", "name": "Morning typing, mailroom", "slot": "work_am", "day": 2,
-			"energy": 73.0, "rank": 0, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 0, "coffee": true,
+			"versions": TYPING_VERSIONS,
 			"judge": "The first job. Can you read each word and get it typed?"},
 	{"id": "typing_junior", "name": "Morning typing, junior", "slot": "work_am", "day": 2,
-			"energy": 73.0, "rank": 1, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 1, "coffee": true,
+			"versions": TYPING_VERSIONS,
 			"judge": "One promotion up. Does it feel like a harder job, and a fair one?"},
 	{"id": "typing_associate", "name": "Morning typing, associate", "slot": "work_am", "day": 2,
-			"energy": 73.0, "rank": 2, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 2, "coffee": true,
+			"versions": TYPING_VERSIONS,
 			"judge": "The top job. Is it as frantic as you want it?"},
 	{"id": "drive_home", "name": "The drive home", "slot": "drive_home", "day": 2,
 			"energy": 35.0, "versions": DRIVE_VERSIONS,
@@ -47,7 +52,7 @@ const ENTRIES: Array[Dictionary] = [
 			"judge": "Drop, flip, stir, plate. Is it clear what each step wants, and when?"},
 	{"id": "free_time", "name": "Free time", "slot": "freetime", "day": 2, "energy": 44.0,
 			"clock": true, "versions": [PLAY],
-			"judge": "Try each: games, book, friends, an episode, a scroll. Do they feel different?"},
+			"judge": "Games, book, friends, an episode, a scroll: a few each go. Do they feel different?"},
 	{"id": "fun_night", "name": "A mandatory fun night", "slot": "fun_night", "day": 4,
 			"energy": 33.0, "versions": [PLAY], "changes": {"fun_night": true},
 			"judge": "Three or four quick games. Do you get what each wants in time?"},
@@ -55,7 +60,7 @@ const ENTRIES: Array[Dictionary] = [
 			"energy": 65.0, "versions": [PLAY],
 			"judge": "A normal first day. Does each card tell you enough to play?"},
 	{"id": "full_day", "name": "A full day with sound", "slot": "", "day": 2, "energy": 55.0,
-			"versions": [PLAY],
+			"savings": 15, "versions": [PLAY],
 			"judge": "No lessons. Do the sounds help, and does the day hang together?"},
 ]
 
@@ -108,6 +113,8 @@ static func new_state(entry: Dictionary, cfg: BalanceConfig) -> GameState:
 	var state := GameState.new()
 	state.day = maxi(entry.day, cfg.fun_night_first_day) if entry.slot == "fun_night" else entry.day
 	state.rank = entry.get("rank", 0)
+	state.coffee_today = entry.get("coffee", false)
+	state.wallet.credit(entry.get("savings", 0))
 	return state
 
 

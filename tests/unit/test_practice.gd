@@ -39,6 +39,10 @@ func _practice(tries: ProbeLog = null) -> Control:
 	return practice
 
 
+func _game(practice: Control) -> Minigame:
+	return practice.day().get_node("%MinigameHost").get_child(0)
+
+
 func _entry(id: String) -> Dictionary:
 	return Table.find(id)
 
@@ -108,6 +112,75 @@ func test_nothing_walks_in_on_a_typing_try() -> void:
 				[0.0, 0.0, 0.0])
 
 
+func test_a_try_opens_on_the_version_and_the_role_it_was_asked_for() -> void:
+	var practice := _practice()
+	for role in 3:
+		for i in 3:
+			practice.open(["typing_mailroom", "typing_junior", "typing_associate"][role],
+					["today", "gentler", "gentlest"][i])
+			var day: Control = practice.day()
+			assert_eq(day.state.rank, role)
+			assert_almost_eq(day.cfg.burst_word_windows[role],
+					SHIPPED.burst_word_windows[role] * [1.0, 1.3, 1.7][i], 0.001)
+	for i in 3:
+		practice.open("drive_home", ["today", "gentler", "gentlest"][i])
+		assert_eq(practice.day().cfg.home_by_minutes, SHIPPED.home_by_minutes + i)
+
+
+func test_the_evening_entries_open_as_late_as_the_drive_home_leaves_it() -> void:
+	var practice := _practice()
+	for entry: Dictionary in Table.ENTRIES:
+		practice.open(entry.id, "today")
+		assert_eq(practice.day().clock.elapsed,
+				float(SHIPPED.home_budget()) if entry.id in ["pan", "free_time"] else 0.0, entry.id)
+
+
+## The energy is what is left after a coffee, so the words are a coffee's too.
+func test_the_typing_dog_has_had_its_coffee() -> void:
+	var practice := _practice()
+	for id in ["typing_mailroom", "typing_junior", "typing_associate"]:
+		practice.open(id, "today")
+		var day: Control = practice.day()
+		assert_true(day.state.coffee_today, id)
+		var typed: Dictionary = Difficulty.burst_params(73.0, SHIPPED, SHIPPED.coffee_buff_tiers,
+				day.state.rank, day._day_progress())
+		var plain: Dictionary = Difficulty.burst_params(73.0, SHIPPED, 0,
+				day.state.rank, day._day_progress())
+		assert_ne(typed, plain, "a coffee shows at this energy")
+		assert_eq(day._params_for("work_am"), typed, id)
+
+
+func test_a_second_day_starts_with_what_the_first_one_paid() -> void:
+	var practice := _practice()
+	practice.open("full_day", "today")
+	assert_eq(practice.day().state.wallet.savings,
+			League.pay(0, 0, SHIPPED) - SHIPPED.daily_living_cost)
+	assert_eq(practice.day()._params_for("coffee").disabled_choices, [])
+
+
+func test_a_dropped_try_stops_at_once() -> void:
+	var practice := _practice()
+	practice.open("full_day", "today")
+	var day: Control = practice.day()
+	practice.back()
+	assert_eq(day.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_false(day.visible)
+	assert_true(day.is_queued_for_deletion())
+
+
+func test_a_whole_day_ends_at_its_summary() -> void:
+	var practice := _practice()
+	for id in ["lesson_cards", "full_day"]:
+		practice.open(id, "today")
+		var day: Control = practice.day()
+		var today: int = day.state.day
+		day.get_node("%Summary/NextDayButton").pressed.emit()
+		assert_null(practice.day(), id)
+		assert_eq(day.state.day, today, "no next morning")
+		assert_true(practice.get_node("%Result").visible)
+		assert_eq((practice.get_node("%Verdict") as Label).text, "DAY OVER")
+
+
 ## GUT fails a test on any engine error or push_error raised while it runs.
 func test_every_entry_and_version_opens_on_its_slot_and_runs() -> void:
 	var practice := _practice()
@@ -150,8 +223,43 @@ func test_escape_goes_back_and_writes_down_the_try_it_cut_short() -> void:
 	assert_eq(_lines().size(), 1)
 	assert_eq([_lines()[0].entry, _lines()[0].version, _lines()[0].slot, _lines()[0].left],
 			["pan", "today", "cooking", true])
+	assert_eq([_lines()[0].start_energy, _lines()[0].failed, _lines()[0].score], [34.0, false, null])
 	_escape(practice)
 	assert_eq(_lines().size(), 1, "on the list it does nothing")
+
+
+func test_a_try_left_early_says_how_far_it_got() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	for entry: Dictionary in Table.ENTRIES:
+		practice.open(entry.id, "today")
+		await wait_process_frames(3)
+		var detail: Dictionary = _game(practice).probe_detail()
+		practice.back()
+		var line: Dictionary = _lines()[-1]
+		assert_eq([line.entry, line.left, line.start_energy], [entry.id, true, entry.energy])
+		assert_eq(line.detail, JSON.parse_string(JSON.stringify(detail)), entry.id)
+	assert_eq(_lines().size(), Table.ENTRIES.size())
+
+
+func test_leaving_on_the_stamp_keeps_the_one_line_the_try_has() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	practice.open("typing_mailroom", "today")
+	_game(practice).finished.emit({"score": 0.2, "skipped": false, "failed": true})
+	assert_not_null(practice.day(), "the stamp is up")
+	practice.back()
+	assert_eq(_lines().size(), 1)
+	assert_does_not_have(_lines()[0], "left")
+	assert_eq(_lines()[0].score, 0.2)
+
+
+func test_leaving_on_the_gag_still_says_it_was_lost() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	practice.open("typing_mailroom", "today")
+	_game(practice)._fail("x", {"score": 0.3})
+	practice.back()
+	assert_eq(_lines().size(), 1)
+	assert_eq([_lines()[0].left, _lines()[0].failed, _lines()[0].score], [true, true, 0.3])
+	assert_has(_lines()[0].detail, "words")
 
 
 func test_a_finished_try_is_recorded_and_offers_again_or_the_list() -> void:
@@ -180,7 +288,7 @@ func test_a_hit_says_so_and_escape_leaves_the_result() -> void:
 	var practice := _practice()
 	practice.open("typing_mailroom", "today")
 	practice.day().cfg.stamp_hold_seconds = 0.0
-	var game: Minigame = practice.day().get_node("%MinigameHost").get_child(0)
+	var game: Minigame = _game(practice)
 	game.finished.emit({"score": 0.9, "skipped": false, "failed": false})
 	assert_eq((practice.get_node("%Verdict") as Label).text, "HIT")
 	_escape(practice)
