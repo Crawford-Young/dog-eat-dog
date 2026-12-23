@@ -36,6 +36,7 @@ var _title_left: float = 0.0
 func _ready() -> void:
 	_typewriter.bind(_subtitle)
 	_round.finished.connect(_on_round_finished)
+	_round.cue.connect(cue.emit)
 	for slot: String in DECOR:
 		var art := _prop(slot, DECOR[slot], DECOR_FONT_SIZE)
 		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL

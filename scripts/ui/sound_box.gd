@@ -17,8 +17,8 @@ const WHEEL: Array[MouseButton] = [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOW
 ## where it is slowest: 50 is sometimes too short, 80 never was).
 const MIXER_MSEC := 150
 
-## Set before the box enters the tree; tests never touch the player's file.
-var settings_path := "user://settings.cfg"
+## Set before the box enters the tree. "" keeps no settings.
+var settings_path := settings_file(DisplayServer.get_name())
 ## A browser plays nothing before the first press, and would let a cue sent
 ## earlier out late, so until then cues are dropped.
 var waits_for_input := OS.has_feature("web")
@@ -29,6 +29,12 @@ var _players := {}
 var _quiet_at := 0
 ## Mute keys whose press was taken here, so their release is too.
 var _held: Array[Key] = []
+
+
+## Where the mute is kept: nowhere on a headless run, so neither the tests nor
+## the bot read or write the player's choice (as ProbeLog.should_write).
+static func settings_file(display_name: String) -> String:
+	return "" if display_name == "headless" else "user://settings.cfg"
 
 
 func _ready() -> void:
@@ -95,6 +101,8 @@ func toggle_mute() -> void:
 	if _muted:
 		_stop_all()
 	_show_state()
+	if settings_path.is_empty():
+		return
 	var config := _settings()
 	config.set_value(SECTION, MUTED, _muted)
 	config.save(settings_path)
@@ -118,6 +126,8 @@ func _saved_mute() -> bool:
 ## error of its own, which is no news to a player: the sound is just on.
 func _settings() -> ConfigFile:
 	var config := ConfigFile.new()
+	if settings_path.is_empty():
+		return config
 	var logs := Engine.print_error_messages
 	Engine.print_error_messages = false
 	var error := config.load(settings_path)

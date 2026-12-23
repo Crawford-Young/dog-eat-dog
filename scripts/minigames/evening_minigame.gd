@@ -237,7 +237,10 @@ func _show_card(outcome: Dictionary) -> void:
 		lesson_changed.emit()
 
 
+## A scroll's card buzzes on its first frame, which a lesson can hold back.
 func _tick_card(delta: float) -> void:
+	if _card_left == _card_seconds and _card_outcome.kind == FreetimeActivities.DOOMSCROLL:
+		cue.emit(SoundCues.PHONE)
 	_card_left -= delta
 	if _card_left <= 0.0:
 		_end_card()

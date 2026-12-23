@@ -9,6 +9,7 @@ const SCENES := "res://scenes"
 ## Fewer than this and the walk is broken, not the project smaller.
 const MIN_SCENES := 25
 const KNOWN := [
+	"res://scenes/main.tscn: SoundBox",
 	"res://scenes/main.tscn: Summary",
 	"res://scenes/minigames/microgames/boss_walks_by.tscn: Games/OutcomeCard",
 	"res://scenes/minigames/microgames/fun_night.tscn: Games/OutcomeCard",

@@ -16,6 +16,7 @@ const RATTLE_ANGLE := 0.25
 
 var _logic: WakeLogic
 var _rattle_phase := 0.0
+var _has_rung := false
 
 @onready var _bar: ProgressBar = %WakeBar
 @onready var _clock_slot: Control = %ClockSlot
@@ -43,6 +44,9 @@ func setup(params: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not _running:
 		return
+	if not _has_rung:
+		_has_rung = true
+		cue.emit(SoundCues.ALARM)
 	_logic.tick(delta)
 	_bar.value = _logic.progress
 	_rattle(delta)

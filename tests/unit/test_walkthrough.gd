@@ -298,9 +298,11 @@ func test_a_probe_line_leaves_the_lesson_out_of_its_seconds():
 	assert_gte(main._probe_start["mounted_msec"] - mounted, 30)
 
 
+## Only the sound label is over it, so that a lesson never eats the mute key.
 func test_the_walkthrough_is_drawn_over_the_whole_day():
 	var main := _main()
-	assert_eq(main.walkthrough().get_index(), main.get_child_count() - 1)
+	assert_eq(main.walkthrough().get_index(), main.get_child_count() - 2)
+	assert_eq(main.get_node("%SoundBox").get_index(), main.get_child_count() - 1)
 	for child in main.walkthrough().find_children("*", "Control", true, false):
 		assert_eq(child.mouse_filter, Control.MOUSE_FILTER_IGNORE, child.name)
 

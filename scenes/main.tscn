@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/day_summary.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/office_floor.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/obituary_panel.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/sound_box.tscn" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="EndingBack"]
 bg_color = Color(0.12, 0.13, 0.19, 1)
@@ -145,10 +146,14 @@ autowrap_mode = 2
 
 [node name="RestartButton" type="Button" parent="Ending"]
 anchor_left = 0.75
-anchor_top = 0.895
+anchor_top = 0.875
 anchor_right = 0.98
-anchor_bottom = 0.975
+anchor_bottom = 0.945
 text = "again, but softer"
+
+[node name="SoundBox" parent="." instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 1
 
 [connection signal="next_day" from="Summary" to="." method="_on_next_day_pressed"]
 [connection signal="pressed" from="Ending/RestartButton" to="." method="_on_restart_pressed"]
