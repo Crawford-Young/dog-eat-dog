@@ -103,7 +103,7 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets or the practice build. It also runs `just web-practice`, which opens every practice entry and saves a record.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
@@ -121,7 +121,7 @@ gh run download <run-id> -n practice-build -D build/practice
 just serve-practice
 ```
 
-`ESC` goes back to the list; in free time the first press frees the mouse and the second goes back. Every try is recorded, and **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
+`ESC` goes back to the list, and in free time it also frees the mouse. A day played to its end stops at its summary. Every game played is recorded, and one left early as far as it got; **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
 
 ## The Morning Clock
 

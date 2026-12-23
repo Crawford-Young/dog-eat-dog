@@ -13,6 +13,8 @@ const VERSION_BUTTON_SIZE := Vector2(150.0, 44.0)
 const NAME_FONT_SIZE := 20
 const JUDGE_FONT_SIZE := 15
 const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
+## The result of a whole day, which has no hit or miss of its own.
+const DAY_OVER := "DAY OVER"
 const DOWNLOAD_NAME := "dog-eat-dog-practice.jsonl"
 ## The browser check waits for these: the table once, then each try as it opens.
 const TABLE_LINE := "[practice] entries %s"
@@ -22,7 +24,6 @@ const OPEN_LINE := "[practice] open %s %s"
 var tries: Log
 var _day: Control
 var _opened: Array = []
-var _opened_at: int = 0
 var _buttons := {}
 
 @onready var _list: Control = %List
@@ -51,18 +52,19 @@ func _ready() -> void:
 		var query: Variant = JavaScriptBridge.eval("window.location.search", true)
 		var asked := Table.asked_for(str(query))
 		if not asked.is_empty():
-			open(asked[0], asked[1])
+			open(asked[0], asked[1], false)
 
 
-## Opens a try, or returns false for an entry that is not in the table.
-func open(entry_id: String, version_id: String) -> bool:
+## Opens a try, or returns false for an entry that is not in the table. `clicked`
+## is false for one the page address opened: a browser plays no sound before the
+## first press, and the day's own sound box has not seen the click on the list.
+func open(entry_id: String, version_id: String, clicked := true) -> bool:
 	var entry := Table.find(entry_id)
 	if entry.is_empty():
 		return false
 	_drop_day()
 	var version := Table.version_of(entry, version_id)
 	_opened = [entry.id, version.id]
-	_opened_at = Time.get_ticks_msec()
 	_day = DayScreen.instantiate()
 	_day.cfg = Table.config(entry, version, SHIPPED)
 	_day.state = Table.new_state(entry, _day.cfg)
@@ -70,7 +72,12 @@ func open(entry_id: String, version_id: String) -> bool:
 	_day.start_energy = entry.energy
 	_day.start_minutes = Table.start_minutes(entry, _day.cfg)
 	_day.one_slot_only = entry.slot != ""
-	_day.slot_played.connect(_on_slot_played)
+	_day.one_day_only = entry.slot == ""
+	_day.slot_played.connect(func(slot: String, result: Dictionary) -> void:
+		_finish_try(Verdict.of(slot, result)))
+	_day.day_played.connect(_finish_try.bind(DAY_OVER))
+	if clicked:
+		(_day.get_node("%SoundBox") as SoundBox).waits_for_input = false
 	if tries:
 		tries.entry_id = entry.id
 		tries.version_id = version.id
@@ -81,15 +88,13 @@ func open(entry_id: String, version_id: String) -> bool:
 	return true
 
 
-## The list. A try still running is written down as left.
+## The list. A game still running is written down as far as it got, as left. One
+## already over has its line, so a try never gets two.
 func back() -> void:
 	if _day and tries:
-		tries.record({
-			"day": _day.state.day,
-			"slot": _day.schedule.current(),
-			"left": true,
-			"seconds": (Time.get_ticks_msec() - _opened_at) / 1000.0,
-		})
+		var line: Dictionary = _day.probe_so_far()
+		if not line.is_empty():
+			tries.record(line.merged({"left": true}))
 	_drop_day()
 	_save.disabled = tries == null or not tries.has_tries()
 	_save_note.text = "Nothing to save yet." if _save.disabled else ""
@@ -116,9 +121,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		back()
 
 
-func _on_slot_played(slot: String, result: Dictionary) -> void:
+func _finish_try(verdict: String) -> void:
 	_drop_day()
-	_verdict.text = Verdict.of(slot, result)
+	_verdict.text = verdict
 	var entry := Table.find(_opened[0])
 	var version := Table.version_of(entry, _opened[1])
 	(%Played as Label).text = entry.name if entry.versions.size() == 1 \
