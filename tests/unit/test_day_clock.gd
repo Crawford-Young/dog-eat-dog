@@ -26,6 +26,15 @@ func test_overrun_accumulates_past_budget() -> void:
 	assert_almost_eq(c.overrun(), 15.0, 0.001)
 
 
+func test_a_clock_with_a_last_minute_stops_there() -> void:
+	var c := DayClock.new(60.0)
+	c.last_minute = 90.0
+	c.spend(80.0)
+	assert_almost_eq(c.elapsed, 80.0, 0.001, "past the budget it still runs")
+	c.spend(45.0)
+	assert_almost_eq(c.elapsed, 90.0, 0.001)
+
+
 func test_zone_calm_amber_red() -> void:
 	var c := DayClock.new(100.0)
 	assert_eq(c.zone(0.4, 0.15), "calm")

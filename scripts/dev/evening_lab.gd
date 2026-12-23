@@ -69,6 +69,7 @@ func _debt_minutes() -> float:
 
 func _on_start_pressed() -> void:
 	_clock = DayClock.new(cfg.evening_budget())
+	_clock.last_minute = cfg.minutes_to_alarm()
 	_clock.set_bands(BalanceConfig.BANDS, cfg.bed_band_lines())
 	_clock.spend(cfg.home_budget())
 	_log.text = ""

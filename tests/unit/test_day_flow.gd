@@ -1002,6 +1002,20 @@ func test_a_late_band_night_stamps_free_time_a_miss() -> void:
 	assert_eq(main.state.reputation, before, "the sleep ledger is the charge, not the loss cost")
 
 
+func test_the_evening_clock_stops_at_the_alarm() -> void:
+	var main := _fresh_main()
+	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
+	main._start_slot()
+	main._charge_jump(2000.0)
+	main._charge_jump(30.0)
+	assert_eq(main.get_node("%ClockLabel").text, "7:15 · late")
+	var result := _stamped(main, "freetime")
+	assert_eq(result.bed_minute, float(main.cfg.morning_start_minutes) + 1440.0)
+	var card: Dictionary = main._params_for("sleep")
+	assert_eq(card.bed_clock, "7:15")
+	assert_eq(card.ledger, "0h00 tonight. running on fumes.")
+
+
 func test_a_mid_band_night_is_not_a_free_time_miss() -> void:
 	var main := _fresh_main()
 	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
