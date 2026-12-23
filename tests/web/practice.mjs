@@ -26,8 +26,8 @@ const PLAYED = 'typing_mailroom'
 /** Where practice.tscn puts these on the 1280x720 canvas. */
 const AGAIN = [640, 420]
 const SAVE = [164, 683]
-const FREE_TIME = [1140, 396]
-const FULL_DAY = [1140, 573]
+const FREE_TIME = [1140, 463]
+const FULL_DAY = [1140, 619]
 
 /** An address opens free time with no click behind it, so the browser refuses the
  *  mouse once and the next click gets it (evening_minigame.gd). A list click never

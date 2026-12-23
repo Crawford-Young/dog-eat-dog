@@ -9,9 +9,9 @@ const Table := preload("res://scripts/practice/practice_table.gd")
 const Log := preload("res://scripts/practice/practice_log.gd")
 const DayScreen := preload("res://scenes/main.tscn")
 const SHIPPED: BalanceConfig = preload("res://resources/balance_default.tres")
-const VERSION_BUTTON_SIZE := Vector2(150.0, 44.0)
-const NAME_FONT_SIZE := 20
-const JUDGE_FONT_SIZE := 15
+const VERSION_BUTTON_SIZE := Vector2(150.0, 40.0)
+const NAME_FONT_SIZE := 18
+const JUDGE_FONT_SIZE := 14
 const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
 ## The result of a whole day, which has no hit or miss of its own.
 const DAY_OVER := "DAY OVER"
@@ -69,6 +69,8 @@ func open(entry_id: String, version_id: String, clicked := true) -> bool:
 	_day.cfg = Table.config(entry, version, SHIPPED)
 	_day.state = Table.new_state(entry, _day.cfg)
 	_day.start_from_slot = entry.slot
+	if entry.has("road"):
+		_day.rng = RngSource.seeded(entry.road)
 	_day.start_energy = entry.energy
 	_day.start_minutes = Table.start_minutes(entry, _day.cfg)
 	_day.one_slot_only = entry.slot != ""

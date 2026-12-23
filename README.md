@@ -114,7 +114,7 @@ just serve        # http://localhost:8060
 
 ## Practice Build
 
-A second download with the same game in it, opening on a list of single things to try: morning typing in each role, the drive home, the pan, free time, a fun night, the lesson cards or a full day. CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
+A second download with the same game in it, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day. CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
 
 ```sh
 gh run download <run-id> -n practice-build -D build/practice
