@@ -92,6 +92,11 @@ func is_gagging() -> bool:
 	return _gag_left > 0.0
 
 
+## The result a lost game will report once its gag is over, or {} before a loss.
+func loss_so_far() -> Dictionary:
+	return _gag_result
+
+
 ## True while the screen shows presentation the host's DayClock waits out: a lost
 ## game's gag here. Override to add a game's own (free time's cards).
 func holds_clock() -> bool:
@@ -195,7 +200,7 @@ func _emit_result(extra: Dictionary) -> void:
 
 
 ## The game's own play detail for its probe line (#18 step 12), read by the
-## host once the game finishes. Override to report what the game already
+## host once the game finishes, or as it is left. Override to report what the game already
 ## tracks; read-only, never a gameplay input. Empty by default.
 func probe_detail() -> Dictionary:
 	return {}

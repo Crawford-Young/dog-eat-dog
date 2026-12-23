@@ -21,8 +21,8 @@ var _beat_left := 0.0
 ## Until the shown motion counts.
 var _read_left := 0.0
 var _try_hint := ""
-var _shown_msec := 0
 var _held_msec := 0
+var _counted_msec := 0  ## when _held_msec was last brought up to date
 
 @onready var _demo: LessonDemo = %Demo
 @onready var _words: Label = %Words
@@ -69,8 +69,13 @@ func hold(game: Variant) -> bool:
 
 
 ## Milliseconds lessons have held the day since the last call, for the probes,
-## which time the game and not the reading.
+## which time the game and not the reading. One still up counts so far, for a
+## game left on its lesson.
 func take_held_msec() -> int:
+	if is_up():
+		var now := Time.get_ticks_msec()
+		_held_msec += now - _counted_msec
+		_counted_msec = now
 	var held := _held_msec
 	_held_msec = 0
 	return held
@@ -94,7 +99,7 @@ func _show(lesson: String, game: Minigame, cfg: BalanceConfig) -> void:
 		_read_left = maxf(_beat_left, cfg.walkthrough_read_seconds)
 	_refresh_hint()
 	_demo.play(row, cfg.walkthrough_demo_seconds)
-	_shown_msec = Time.get_ticks_msec()
+	_counted_msec = Time.get_ticks_msec()
 	visible = true
 
 
@@ -103,7 +108,7 @@ func _close() -> void:
 		return
 	_key = ""
 	visible = false
-	_held_msec += Time.get_ticks_msec() - _shown_msec
+	_held_msec += Time.get_ticks_msec() - _counted_msec
 	if is_instance_valid(_game):
 		_game.process_mode = Node.PROCESS_MODE_INHERIT
 	_game = null

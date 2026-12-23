@@ -1002,6 +1002,20 @@ func test_a_late_band_night_stamps_free_time_a_miss() -> void:
 	assert_eq(main.state.reputation, before, "the sleep ledger is the charge, not the loss cost")
 
 
+func test_the_evening_clock_stops_at_the_alarm() -> void:
+	var main := _fresh_main()
+	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
+	main._start_slot()
+	main._charge_jump(2000.0)
+	main._charge_jump(30.0)
+	assert_eq(main.get_node("%ClockLabel").text, "7:15 · late")
+	var result := _stamped(main, "freetime")
+	assert_eq(result.bed_minute, float(main.cfg.morning_start_minutes) + 1440.0)
+	var card: Dictionary = main._params_for("sleep")
+	assert_eq(card.bed_clock, "7:15")
+	assert_eq(card.ledger, "0h00 tonight. running on fumes.")
+
+
 func test_a_mid_band_night_is_not_a_free_time_miss() -> void:
 	var main := _fresh_main()
 	main.schedule.set_slots(["freetime", "sleep"] as Array[String])
@@ -2109,3 +2123,55 @@ func test_a_dweller_at_the_ceiling_can_still_log_off() -> void:
 	_log_off(main)
 	assert_eq(main.schedule.current(), "sleep")
 	assert_eq(main._verdicts, ["MISS"] as Array[String], "the late band is the MISS")
+
+
+## A panel's button hides its own panel. A mouse button held on it is let go as
+## it goes, which presses the button again inside the first press.
+func _press_with_the_mouse_held(main: Control, button: Button) -> void:
+	var at := button.get_global_rect().get_center()
+	var hold := InputEventMouseButton.new()
+	hold.button_index = MOUSE_BUTTON_LEFT
+	hold.position = at
+	hold.global_position = at
+	hold.pressed = true
+	main.get_viewport().push_input(hold, true)
+	button.grab_focus()
+	for pressed in [true, false]:
+		var enter := InputEventKey.new()
+		enter.keycode = KEY_ENTER
+		enter.physical_keycode = KEY_ENTER
+		enter.pressed = pressed
+		main.get_viewport().push_input(enter)
+
+
+## The day's own viewport: the test runner's panel would sit over its buttons.
+func _main_on_a_screen() -> Control:
+	var main := _fresh_main()
+	var screen := SubViewport.new()
+	screen.size = Vector2i(1280, 720)
+	add_child_autofree(screen)
+	main.reparent(screen)
+	return main
+
+
+func _hosted(main: Control) -> int:
+	return main.get_node("%MinigameHost").get_children().filter(
+			func(node: Node) -> bool: return not node.is_queued_for_deletion()).size()
+
+
+func test_one_press_of_next_day_starts_one_day() -> void:
+	var main := _main_on_a_screen()
+	_walk(main)
+	await wait_process_frames(2)
+	_press_with_the_mouse_held(main, main.get_node("%Summary/NextDayButton"))
+	assert_eq(main.state.day, 2, "one press, one day")
+	assert_eq(_hosted(main), 1, "one morning")
+
+
+func test_one_press_of_the_endings_button_starts_one_dog() -> void:
+	var main := _main_on_a_screen()
+	_current_minigame(main.get_node("%MinigameHost")).free()
+	main._show_ending()
+	await wait_process_frames(2)
+	_press_with_the_mouse_held(main, main.get_node("Ending/RestartButton"))
+	assert_eq(_hosted(main), 1, "one morning")

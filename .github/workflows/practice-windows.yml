@@ -1,0 +1,169 @@
+name: Practice Windows
+
+# The practice build as one Windows program (README, "Practice Build"): exported
+# here, then started on real Windows, where it opens every entry on its list.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The same engine as ci.yml.
+  GODOT_VERSION: 4.7.1
+
+jobs:
+  export:
+    name: Practice Download (Windows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Cache Godot binary
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot
+          NAME="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${NAME}.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot
+          mv ~/godot/"${NAME}" ~/godot/godot
+          chmod +x ~/godot/godot
+
+      - name: Verify engine version
+        run: |
+          set -euo pipefail
+          echo "GODOT=$HOME/godot/godot" >> "$GITHUB_ENV"
+          "$HOME/godot/godot" --version
+
+      - name: Cache export template
+        id: template-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-template-windows-release
+
+      - name: Download export template
+        # The archive is 1.28 GB and holds every platform; the export needs two of its files.
+        if: steps.template-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          TEMPLATES=~/.local/share/godot/export_templates/"${GODOT_VERSION}.stable"
+          mkdir -p "$TEMPLATES"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" \
+            templates/version.txt templates/windows_release_x86_64.exe -d "$TEMPLATES"
+          rm "$RUNNER_TEMP/templates.tpz"
+
+      - name: Import assets
+        run: just import
+
+      - name: Export
+        # Fails on an error or a warning in the export's log, a dev file in the program or a missing file.
+        run: just export-practice-windows
+
+      - name: Upload the download
+        uses: actions/upload-artifact@v7
+        with:
+          name: practice-windows
+          path: build/dog-eat-dog-practice-windows
+          if-no-files-found: error
+
+      - name: Upload export log
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: practice-windows-export-log
+          path: build/dog-eat-dog-practice-windows.log
+          retention-days: 7
+
+  check:
+    name: Practice Check (Windows)
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The runner has a desktop but no graphics card, so Windows draws in software.
+      HOW: --rendering-driver opengl3_angle --audio-driver Dummy -- --check-practice
+    steps:
+      - name: Get the download
+        uses: actions/download-artifact@v8
+        with:
+          name: practice-windows
+          path: practice
+
+      - name: Open every entry
+        run: |
+          set -uo pipefail
+          CODE=0
+          # shellcheck disable=SC2086 # HOW is a list of arguments
+          ./practice/DogEatDogPractice.exe --log-file "$PWD/practice-check.log" $HOW \
+            > practice-check.txt 2>&1 || CODE=$?
+          cat practice-check.log || true
+
+          SAW="$(cygpath -u "$APPDATA")/Godot/app_userdata/Dog Eat Dog/practice-check"
+          mkdir -p saw
+          cp "$SAW"/* saw/ || true
+          ls -l saw
+          echo "--- gate: exit code $CODE ---"
+
+          if [ "$CODE" -ne 0 ]; then
+            echo "::error::The practice check failed (exit code $CODE)."
+            exit 1
+          fi
+          if grep -Eiq "ERROR:|WARNING:|SCRIPT ERROR|Failed to load" practice-check.txt practice-check.log; then
+            echo "::error::The program printed errors or warnings."
+            exit 1
+          fi
+          # The program counts its own list, so an entry added there needs no change here.
+          TOTAL=$(sed -nE 's/^PRACTICE passed=([0-9]+) of \1 buttons=ok errors=0\r?$/\1/p' practice-check.log)
+          OPENED=$(grep -cE '^TRY .* ok'$'\r''?$' practice-check.log || true)
+          PICTURES=$(find saw -name '*.png' | wc -l)
+          echo "total=$TOTAL opened=$OPENED pictures=$PICTURES"
+          if [ -z "$TOTAL" ] || [ "$TOTAL" -eq 0 ] || [ "$OPENED" -ne "$TOTAL" ]; then
+            echo "::error::Not every entry opened."
+            exit 1
+          fi
+          # One of the list and one of each try.
+          if [ "$PICTURES" -ne $((TOTAL + 1)) ]; then
+            echo "::error::$PICTURES pictures of $((TOTAL + 1))."
+            exit 1
+          fi
+
+      - name: Upload what it saw
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: practice-windows-check
+          path: |
+            saw
+            practice-check.txt
+            practice-check.log
+          retention-days: 14

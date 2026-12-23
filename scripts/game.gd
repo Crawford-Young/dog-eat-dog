@@ -14,6 +14,11 @@ extends Control
 ## real seconds into game-minutes in _process and charges the fixed skip costs
 ## in _on_finished. No minigame ever touches the clock.
 
+## The opening slot is over and its stamp has gone (one_slot_only).
+signal slot_played(slot: String, result: Dictionary)
+## The day was put to bed from its summary (one_day_only).
+signal day_played
+
 const SCENES := {
 	"wake": preload("res://scenes/minigames/wake.tscn"),
 	"brush": preload("res://scenes/minigames/brush.tscn"),
@@ -77,6 +82,16 @@ var _jump_red_left := 0.0
 ## full (the schedule invariant holds); this only skips INTO it, never
 ## reshapes it. "" starts from the morning as normal.
 var start_from_slot: String = ""
+## Minutes the evening clock has already run when start_from_slot opens on it.
+var start_minutes: float = 0.0
+## The dog's energy as start_from_slot opens; below 0 keeps the state's, which is
+## what the day is planned on (a tired one would be a sick day).
+var start_energy: float = -1.0
+## Stop once the opening slot is over, news and all the rest unplayed, and emit
+## slot_played instead of going on with the day.
+var one_slot_only: bool = false
+## Stop at the first summary's button and emit day_played, with no next day.
+var one_day_only: bool = false
 ## The run's randomness. Unseeded by default; assign RngSource.seeded(n) before
 ## _ready (like start_from_slot) to reproduce a whole run.
 var rng := RngSource.new()
@@ -168,9 +183,29 @@ func _ready() -> void:
 	_seat_league()
 	schedule.set_slots(DaySchedule.build(state, cfg))
 	if start_from_slot != "":
-		while schedule.current() != start_from_slot and schedule.advance():
-			pass
+		_fast_forward()
+	if start_energy >= 0.0:
+		state.energy = start_energy
 	_start_slot()
+	clock.spend(start_minutes)
+
+
+## Walks the day to start_from_slot without playing it. The pan and a fun night
+## are in no schedule at wake-up, so each is put in as the day would have: the pan
+## after dinner, a fun night (if this day rolls one) after work.
+func _fast_forward() -> void:
+	var stop: String = {"cooking": "dinner", "fun_night": "work_pm"}.get(
+			start_from_slot, start_from_slot)
+	while schedule.current() != stop and schedule.advance():
+		pass
+	if start_from_slot == "cooking":
+		schedule.insert_next("cooking")
+		schedule.advance()
+	elif start_from_slot == "fun_night":
+		_office.roll_tonight(rng, state.day, cfg)
+		if not _office.tonight().is_empty():
+			schedule.replace_rest(DaySchedule.FUN_NIGHT_EVENING)
+			schedule.advance()
 
 
 ## The HUD persists across slots, but for the clock label, which hides when no
@@ -315,6 +350,7 @@ func _enter_evening() -> void:
 		return
 	clock = DayClock.new(cfg.evening_budget())
 	clock.set_bands(BalanceConfig.BANDS, cfg.bed_band_lines())
+	clock.last_minute = cfg.minutes_to_alarm()
 	_evening = true
 
 
@@ -590,6 +626,19 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 		return
 	if not Slots.is_a(slot, Slots.COUNTED):
 		return
+	probes.record(_probe_entry(slot, result, node as Minigame))
+
+
+## The line the hosted game would write if it stopped now, or {} for one that
+## writes none or already has. A loss still on its gag counts as that loss.
+func probe_so_far() -> Dictionary:
+	if not is_instance_valid(_hosted) or _hosted.is_queued_for_deletion() \
+			or not Slots.is_a(schedule.current(), Slots.COUNTED):
+		return {}
+	return _probe_entry(schedule.current(), _hosted.loss_so_far(), _hosted)
+
+
+func _probe_entry(slot: String, result: Dictionary, node: Minigame) -> Dictionary:
 	var entry := _probe_start.duplicate()
 	var mounted: int = entry["mounted_msec"]
 	entry.erase("mounted_msec")
@@ -601,9 +650,9 @@ func _record_probe(slot: String, result: Dictionary, node: Node) -> void:
 		"skipped": result.get("skipped", false),
 		"choice": result.get("choice"),
 		"clock_minute": _clock_minute(slot),
-		"detail": (node as Minigame).probe_detail(),
+		"detail": node.probe_detail(),
 	})
-	probes.record(entry)
+	return entry
 
 
 ## One line per microgame, an overlay's or a fun night's (#27).
@@ -685,6 +734,10 @@ func _release_stamp() -> void:
 ## pan, when dinner is cooked) or the summary. Effects are already applied;
 ## this only routes.
 func _continue_day(slot: String, result: Dictionary) -> void:
+	if one_slot_only:
+		_clock_running = false
+		slot_played.emit(slot, result)
+		return
 	if slot == "drive" and clock.overrun() > 0.0:
 		_show_late_stamp()
 		return
@@ -788,9 +841,18 @@ func _show_ending() -> void:
 
 
 func _on_next_day_pressed() -> void:
+	if one_day_only:
+		day_played.emit()
+		return
 	_summary.visible = false
 	state.start_next_day(cfg)
 	_begin_day()
+
+
+## Once per ending, for the reason in DaySummary's own press.
+func _on_restart_button_pressed() -> void:
+	if _ending.is_visible_in_tree():
+		_on_restart_pressed()
 
 
 func _on_restart_pressed() -> void:

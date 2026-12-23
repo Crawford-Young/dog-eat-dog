@@ -157,4 +157,4 @@ layout_mode = 1
 anchors_preset = -1
 
 [connection signal="next_day" from="Summary" to="." method="_on_next_day_pressed"]
-[connection signal="pressed" from="Ending/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="Ending/RestartButton" to="." method="_on_restart_button_pressed"]

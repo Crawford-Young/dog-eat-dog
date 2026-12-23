@@ -5,6 +5,7 @@ config_version=5
 
 config/name="Dog Eat Dog"
 run/main_scene="res://scenes/main.tscn"
+run/main_scene.practice="res://scenes/practice/practice.tscn"
 config/features=PackedStringArray("4.7")
 
 [display]

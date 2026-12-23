@@ -606,6 +606,11 @@ func evening_budget() -> float:
 	return maxf(bed_mid_line_minutes - evening_start_minutes, 0.0)
 
 
+## Game-minutes from the evening's start to the next morning's alarm.
+func minutes_to_alarm() -> float:
+	return maxf(morning_start_minutes + 1440.0 - evening_start_minutes, 0.0)
+
+
 ## The band lines as offsets from the evening's start, which is the form
 ## DayClock.set_bands takes.
 func bed_band_lines() -> PackedFloat32Array:

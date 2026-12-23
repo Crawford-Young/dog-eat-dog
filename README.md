@@ -25,9 +25,14 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just sfx` | Remake every sound in `assets/sfx/` and import it |
 | `just import` | Headless asset/scene reimport |
 | `just cache` | Rebuild script-class cache (after new `class_name`) |
+| `just practice` | Open the practice list: one part of the game at a time, without playing up to it |
 | `just export-web` | Export the web build to `build/web/` |
+| `just export-practice` | Export the practice build to `build/practice/` |
+| `just export-practice-windows` | Export the practice build as one Windows program to `build/dog-eat-dog-practice-windows/` |
+| `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
+| `just web-practice` | Open every practice entry in headless Chrome (needs `just export-practice`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
@@ -99,7 +104,7 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the check, the packages or the Justfile.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
@@ -107,6 +112,27 @@ To export locally instead, one-time setup: install the 4.7.1 export templates (`
 just export-web   # build/web/ (gitignored)
 just serve        # http://localhost:8060
 ```
+
+## Practice Build
+
+The same game, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day.
+
+**On Windows**, it is one program with nothing to install:
+
+1. Open **Actions**, then **Practice Windows**, then the newest green run on `main`. Download `practice-windows` at the bottom of its page (you have to be signed in to GitHub; it is kept for 90 days).
+2. Unpack it and run `DogEatDogPractice.exe`. Windows warns the first time because the program is not signed: click **More info**, then **Run anyway**.
+3. When you are done, click **save my tries**. A folder opens with the saved file marked, ready to drag into a message.
+
+**In a browser**, CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
+
+```sh
+gh run download <run-id> -n practice-build -D build/practice
+just serve-practice
+```
+
+`ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice there. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; in a browser **save my tries** downloads the record. Adding `?open=pan` to its address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
+
+CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, watches its time run for a few seconds, looks for its line in the record and takes a picture. It does not play them. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
 
 ## The Morning Clock
 
@@ -126,7 +152,7 @@ The clock's colour is the warning: **calm → amber → red** as 8:00 closes in,
 
 ## The Evening Clock
 
-The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **21:30** on the drive home (or at the door of a mandatory fun night) and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **22:00** is an early night, before **23:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed.
+The evening runs against a clock too, but it counts toward a bedtime instead of a deadline. It starts at **21:30** on the drive home (or at the door of a mandatory fun night) and ticks through cooking and free time (it waits while you pick dinner); the moment the dog logs off is its bedtime. Before **22:00** is an early night, before **23:30** a mid one, after that a late one. The corner always states the best night still available and when it runs out, and its colour drains toward that line — calm, amber, red — and stays red once the last line has passed. A dog left up all night sees the clock stop at 7:15, when the alarm goes.
 
 Everything done in free time costs its own stretch of that clock, so "one more game" is a real trade. Each activity takes the screen for a second as a title card (the cursor and the clock wait), then the clock jumps and flashes red, and one line says how it went. A good or bad evening alone shows up in how the dog wakes; an evening with friends shows up in its reputation. The book can put the dog to sleep, which ends the night. Dinner is the other trade: cooking costs clock, so bed comes later; takeout costs $12 and no clock, and fills the dog about as much as a middling cook.
 

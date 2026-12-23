@@ -33,6 +33,10 @@ autoplay *args:
 face-lab:
     "{{godot}}" --path . res://scenes/dev/face_lab.tscn
 
+# the practice list, for judging one part of the game alone (scenes/practice)
+practice:
+    "{{godot}}" --path . res://scenes/practice/practice.tscn
+
 # import assets headlessly (after adding/editing scenes or assets); node_modules is kept out of the scan
 import:
     if [ -d node_modules ]; then touch node_modules/.gdignore; fi
@@ -52,10 +56,28 @@ export-web *flags:
     touch build/.gdignore
     "{{godot}}" --headless --path . {{flags}} --export-release "Web" build/web/index.html
 
+# export the practice build: the same game, opening on the practice list. Flags pass through as in export-web
+export-practice *flags:
+    mkdir -p build/practice
+    touch build/.gdignore
+    "{{godot}}" --headless --path . {{flags}} --export-release "Practice" build/practice/index.html
+
+# export the practice build as one Windows program with its texts (needs the 4.7.1 Windows template; CI installs it)
+export-practice-windows:
+    GODOT="{{godot}}" sh tools/practice/export.sh
+
 # serve the web build locally
 serve:
     npx serve build/web -p 8060
 
+# serve the practice build locally
+serve-practice:
+    npx serve build/practice -p 8060
+
 # play the web build in Chrome: ordinary days, a fun night, a sick day, or just the ones named (needs just export-web, pnpm install, Google Chrome)
 web-day *scenarios:
     GODOT="{{godot}}" node tests/web/web_day.mjs {{scenarios}}
+
+# open every entry of the practice build in Chrome (needs just export-practice, pnpm install, Google Chrome)
+web-practice *entries:
+    node tests/web/practice.mjs {{entries}}
