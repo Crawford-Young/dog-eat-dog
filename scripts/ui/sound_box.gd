@@ -62,16 +62,20 @@ func _input(event: InputEvent) -> void:
 	if waits_for_input and _lets_sound_play(event):
 		waits_for_input = false
 	var key := event as InputEventKey
-	if key == null or not key.keycode in MUTE_KEYS:
+	if key == null:
+		return
+	# The top row's 1 by its place, as every game reads its keys: an AZERTY one types "&".
+	var code := KEY_1 if key.physical_keycode == KEY_1 else key.keycode
+	if not code in MUTE_KEYS:
 		return
 	if key.pressed:
 		if key.ctrl_pressed or key.meta_pressed or key.alt_pressed:
 			return
 		if not key.echo:
-			_held.append(key.keycode)
+			_held.append(code)
 			toggle_mute()
-	elif key.keycode in _held:
-		_held.erase(key.keycode)
+	elif code in _held:
+		_held.erase(code)
 	else:
 		return
 	get_viewport().set_input_as_handled()
