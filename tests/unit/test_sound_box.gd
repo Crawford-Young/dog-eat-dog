@@ -154,6 +154,24 @@ func test_a_broken_settings_file_means_sound_on() -> void:
 		assert_true(_new_box().is_muted(), "and it can be saved over: %s" % text)
 
 
+## Every test that mounts the day, and the bot, must leave the player's choice be.
+func test_a_headless_run_keeps_no_settings() -> void:
+	assert_eq(SoundBox.settings_file("headless"), "")
+	assert_eq(SoundBox.settings_file("web"), "user://settings.cfg")
+	var plain: SoundBox = SCENE.instantiate()
+	assert_eq(plain.settings_path, "", "this run is headless")
+	var was := _settings_stamp()
+	add_child_autofree(plain)
+	plain.toggle_mute()
+	assert_true(plain.is_muted())
+	assert_eq(_settings_stamp(), was)
+
+
+func _settings_stamp() -> String:
+	return FileAccess.get_file_as_string("user://settings.cfg") \
+			if FileAccess.file_exists("user://settings.cfg") else "none"
+
+
 func test_the_mute_key_never_reaches_the_game() -> void:
 	var game := Game.new()
 	add_child_autofree(game)

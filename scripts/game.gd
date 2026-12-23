@@ -104,6 +104,8 @@ var _stamp_skip_at := -1.0
 var probes: ProbeLog
 ## The hosted game's start state for its probe line, captured at mount.
 var _probe_start := {}
+## When the hosted slot's timer bar is low enough to tick (#11).
+var _low_timer := LowTimer.new()
 
 @onready var _host: Control = %MinigameHost
 ## What the office does to a work shift, and whether tonight is mandatory (#27).
@@ -122,6 +124,9 @@ var _probe_start := {}
 @onready var _clock_label: Label = %ClockLabel
 @onready var _timer_bar: Range = %TimerBar
 @onready var _ending_typer := TypewriterLabel.new()
+## Every sound of the day. It waits for the mixer as it leaves the tree, so it is
+## never freed while the day runs.
+@onready var _sound: SoundBox = %SoundBox
 @onready var _walkthrough: Walkthrough = load(Walkthrough.SCENE).instantiate()
 
 
@@ -147,6 +152,9 @@ func bed_minute() -> float:
 func _ready() -> void:
 	add_child(_ending_typer)
 	add_child(_walkthrough)
+	# Over the lesson card, and so ahead of it: a lesson eats every key it hears.
+	_sound.move_to_front()
+	_office.cue.connect(_sound.play)
 	_ending_typer.bind(_ending_label)
 	_office.microgame_finished.connect(_record_microgame)
 	_summary.visible = false
@@ -179,6 +187,7 @@ func _process(delta: float) -> void:
 	if _after_stamp.is_valid():
 		_tick_stamp(delta)
 		return
+	_tick_low_timer()
 	if not _clock_running:
 		return
 	if not _hosted_holds_clock():
@@ -248,6 +257,16 @@ func _timer_bar_fraction() -> float:
 	if _hosted is TextBeat or not _hosted.has_countdown():
 		return -1.0
 	return _hosted.time_fraction()
+
+
+## Ticks as the bar runs low, wherever running it out ends or loses the slot. A
+## fun night's does neither, and its games have countdowns of their own. A held
+## game is not running low.
+func _tick_low_timer() -> void:
+	if _hosted_key == "fun_night" or _hosted_holds_clock() or _office.is_busy():
+		return
+	if _low_timer.update(_timer_bar_fraction()):
+		_sound.play(SoundCues.LOW_TIMER)
 
 
 ## The clock's minutes left to `span` (an offset from its start) as a 1 -> 0
@@ -339,6 +358,8 @@ func _mount(scene_key: String) -> Minigame:
 	_host.add_child(node)
 	_hosted = node
 	_hosted_key = scene_key
+	_low_timer.reset()
+	node.cue.connect(_sound.play)
 	return node
 
 
@@ -482,6 +503,7 @@ func _charge_jump(minutes: float) -> void:
 
 func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	node.queue_free()
+	_sound.hush(SoundCues.ALARM)
 	if _office.is_watched():
 		result["counts_as"] = OfficeEvents.watched_weight(cfg)
 	_office.close_shift()
@@ -525,6 +547,9 @@ func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	_verdicts.append(verdict)
 	_strip_label.text = Verdict.strip(_verdicts)
 	_show_stamp(verdict, STAMP_COLORS[verdict], VERDICT_FONT_SIZE)
+	# A fun night's games sounded as they came; its stamp only sums them up.
+	if slot != "fun_night":
+		_sound.play(SoundCues.for_verdict(verdict))
 	# A loss is named (#27). A fun night named its own as they came.
 	var line := Obituary.dumb_way_for(slot) if verdict == Verdict.MISS else ""
 	_stamp_line_label.text = line

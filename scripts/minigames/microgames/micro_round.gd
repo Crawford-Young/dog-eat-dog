@@ -7,6 +7,8 @@ extends Control
 ## The card is down. The result is the microgame's own plus seconds, how long it
 ## was played.
 signal finished(result: Dictionary)
+## The sound of the microgame's own hit or miss, as its card goes up (#11).
+signal cue(sound: String)
 
 const Screen := preload("res://scenes/minigames/microgames/microgame.tscn")
 
@@ -40,6 +42,7 @@ func _on_game_finished(result: Dictionary, spec: MicrogameSpec, cfg: BalanceConf
 	var timed := result.merged({"seconds": spec.seconds - _game.time_left()})
 	_card.done.connect(_on_card_done.bind(timed), CONNECT_ONE_SHOT)
 	_card.show_result(spec, result, cfg)
+	cue.emit(SoundCues.MISS if result.failed else SoundCues.HIT)
 
 
 func _on_card_done(result: Dictionary) -> void:

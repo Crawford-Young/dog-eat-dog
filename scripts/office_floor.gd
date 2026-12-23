@@ -13,6 +13,8 @@ extends Control
 
 ## One overlay is over and paid: its microgame's result, for the probes.
 signal microgame_finished(result: Dictionary)
+## The overlay's sound (#11).
+signal cue(sound: String)
 
 const HazardScreen := preload("res://scenes/minigames/microgames/hazard_interrupt.tscn")
 const BossScreen := preload("res://scenes/minigames/microgames/boss_walks_by.tscn")
@@ -158,6 +160,7 @@ func _drop(event: Dictionary) -> void:
 	_overlay = (BossScreen if event.key == BOSS_KEY else HazardScreen).instantiate()
 	add_child(_overlay)
 	_overlay.finished.connect(_on_overlay_finished)
+	_overlay.cue.connect(cue.emit)
 	_overlay.setup({"key": event.key, "cfg": _cfg, "rng": event.rng})
 
 

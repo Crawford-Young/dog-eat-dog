@@ -14,6 +14,8 @@ extends Control
 signal finished(result: Dictionary)
 ## lesson() may read differently now (#29). Emit it before the new input is live.
 signal lesson_changed
+## Asks the host for a sound, a SoundCues name, as what it repeats shows (#11).
+signal cue(sound: String)
 
 ## Mirrors BalanceConfig.fail_gag_seconds, for a host that passes no params.
 const DEFAULT_FAIL_GAG_SECONDS := 1.5
