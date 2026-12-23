@@ -8,6 +8,23 @@ const Table := preload("res://scripts/practice/practice_table.gd")
 const Log := preload("res://scripts/practice/practice_log.gd")
 const TMP := "user://test_practice.jsonl"
 const FRAMES := 20
+## Length, top speed, pickup, two gaps, lane change, car gap and minutes allowed,
+## then each car's lane, place and speed.
+const SEARCHED := [
+	840.0, 100.0, 40.0, 30.0, 25.0, 0.2925, 20.0, 16.0,
+	0, 47.82, 66.70,
+	2, 41.89, 65.02,
+	3, 44.74, 53.86,
+	4, 47.33, 64.02,
+	0, 194.41, 40.05,
+	1, 204.33, 37.77,
+	2, 196.16, 42.86,
+	3, 194.06, 39.58,
+	0, 174.41, 62.79,
+	2, 176.16, 64.46,
+	3, 174.06, 69.21,
+	4, 186.84, 58.49,
+]
 const SHIPPED: BalanceConfig = preload("res://resources/balance_default.tres")
 
 
@@ -203,6 +220,56 @@ func test_every_entry_and_version_opens_on_its_slot_and_runs() -> void:
 			await wait_process_frames(2)
 
 
+## The cars of the drive home `entry_id` opens on, and the numbers they came from.
+func _road(entry_id: String) -> Dictionary:
+	var practice := _practice()
+	practice.open(entry_id, "today")
+	var drive: Minigame = practice.day().get_node("%MinigameHost").get_child(0)
+	var params := Difficulty.drive_home_params(practice.day().state.energy, practice.day().cfg)
+	params["cars"] = drive.sim().cars().duplicate(true)
+	practice.back()
+	return params
+
+
+## Frames at 60 a second that `moves` (frame -> lane step) takes to get home.
+func _frames_home(road: Dictionary, moves: Dictionary) -> int:
+	var sim := LaneSim.new(road.duplicate(true))
+	var frame := 0
+	while not sim.is_done() and frame < 6000:
+		frame += 1
+		if moves.has(frame):
+			sim.request_switch(moves[frame])
+		sim.tick(1.0 / 60.0)
+	return frame
+
+
+func test_a_fixed_road_has_the_same_cars_every_try() -> void:
+	assert_eq(_road("drive_hard").cars, _road("drive_hard").cars)
+	assert_ne(_road("drive_hard").cars, _road("drive_unwinnable").cars)
+	assert_ne(_road("drive_home").cars, _road("drive_home").cars, "the ordinary one is dealt anew")
+
+
+## The line the search found: 625 frames of the 640 there are.
+func test_the_hard_road_can_be_won() -> void:
+	var limit := floori(SHIPPED.home_budget() / SHIPPED.clock_scale * 60.0)
+	assert_eq(limit, 640)
+	assert_eq(_frames_home(_road("drive_hard"), {323: 1, 351: -1, 382: -1}), 625)
+	assert_gt(_frames_home(_road("drive_hard"), {}), limit, "but not by staying put")
+
+
+## Holds the road and the numbers the search read, not its answer. A changed rule
+## in LaneSim gets past this.
+func test_the_unwinnable_road_is_the_one_that_was_searched() -> void:
+	var road := _road("drive_unwinnable")
+	var read := [road.length, road.top_speed, road.accel, road.pin_gap, road.block_margin,
+			road.switch_lag, road.car_min_gap, SHIPPED.home_budget()]
+	for car: Dictionary in road.cars:
+		read.append_array([car.lane, car.pos, car.speed])
+	assert_eq(read.size(), SEARCHED.size())
+	for i in read.size():
+		assert_almost_eq(float(read[i]), float(SEARCHED[i]), 0.006, "number %d" % i)
+
+
 func test_there_is_a_button_for_every_version() -> void:
 	var practice := _practice()
 	for entry: Dictionary in Table.ENTRIES:
@@ -212,6 +279,14 @@ func test_there_is_a_button_for_every_version() -> void:
 			button.pressed.emit()
 			assert_eq(practice.opened(), [entry.id, version.id])
 			practice.back()
+
+
+func test_the_whole_list_fits_on_the_screen() -> void:
+	var practice := _practice()
+	await wait_process_frames(3)
+	var screen := practice.get_viewport_rect()
+	assert_true(screen.encloses((practice.get_node("%Rows") as Control).get_global_rect()))
+	assert_true(screen.encloses((practice.get_node("%Save") as Control).get_global_rect()))
 
 
 func test_escape_goes_back_and_writes_down_the_try_it_cut_short() -> void:

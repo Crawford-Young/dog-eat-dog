@@ -14,6 +14,13 @@ extends RefCounted
 ##           about when the sharp bot gets home (a minute earlier)
 ##   coffee  true means the dog had one, as those 73 did: the words are easier
 ##   savings what a first day of work leaves, so day 2 can buy a coffee
+##   road    the seed of a drive home that is the same cars every time. Both came
+##           from a search over every lane change on 1,000 roads at this energy.
+##           38 of them can't be won, by half a second in the middle case, and 92
+##           is one of those. On 455 the best line is a quarter of a second early
+##           (its three moves are in test_practice).
+##           The search isn't kept. If the traffic, the car, the lane rules or the
+##           deadline change, drop both entries: their names may no longer be true
 ##   changes what a version does to a copy of the day's numbers (see config)
 ## No class_name: the normal pack leaves this folder out, and the class cache
 ## would still name it there.
@@ -47,6 +54,12 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": "drive_home", "name": "The drive home", "slot": "drive_home", "day": 2,
 			"energy": 35.0, "versions": DRIVE_VERSIONS,
 			"judge": "Does making it home by the deadline feel close but possible?"},
+	{"id": "drive_unwinnable", "name": "A drive home nobody can win", "slot": "drive_home", "day": 2,
+			"energy": 35.0, "road": 92, "versions": [PLAY],
+			"judge": "About 1 tired evening in 25 is like this. Bad luck, or unfair?"},
+	{"id": "drive_hard", "name": "A hard drive home you can win", "slot": "drive_home", "day": 2,
+			"energy": 35.0, "road": 455, "versions": [PLAY],
+			"judge": "Same cars every try. Can you find the way through?"},
 	{"id": "pan", "name": "The pan", "slot": "cooking", "day": 2, "energy": 34.0, "clock": true,
 			"versions": [PLAY],
 			"judge": "Drop, flip, stir, plate. Is it clear what each step wants, and when?"},
