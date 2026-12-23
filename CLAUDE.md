@@ -120,7 +120,7 @@
 
 - **Sound only listens.** Nothing in play reads `SoundBox`, and the bot's reports stay byte-identical with it. A minigame asks for a cue through `Minigame.cue`, an office event through `OfficeFloor.cue`; `game.gd` alone plays them.
 - **Every cue repeats something on screen**, and one event sounds once. A fun night's own stamp is silent because each of its games sounded with its result card. Office news stamps are silent too.
-- **The low timer ticks only where the bottom bar running out ends or loses the slot** (so on a work shift, which it ends and which can still be a HIT, on the drives and in free time; never over a fun night, and never on a microgame's own bar), at most three times a slot, and never while a lesson, stamp, card or overlay holds the day.
+- **The low timer ticks only where the bottom bar running out ends or loses the slot** (so also on a work shift, which it ends and which can still be a HIT, on the drives and in free time; never over a fun night, and never on a microgame's own bar), at most three times a slot, and never while a lesson, stamp, card or overlay holds the day.
 - **`1` is the one mute switch.** `SoundBox` is the last child of `main.tscn`, moved there again after the walkthrough mounts, because the last child hears `_input` first: `1` works over a lesson and never reaches a game. Its label keeps the bottom-right corner; `test_game_sounds.gd` holds it clear of the ending's button.
 - **A headless run keeps no settings file**, so tests and the bot never touch the player's mute.
 - **A browser plays nothing before the first click or key** (Escape, the wheel and mouse movement do not count; checked in Chrome). `SoundBox` drops cues until then, so none bursts out late.
