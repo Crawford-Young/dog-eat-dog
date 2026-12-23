@@ -103,6 +103,11 @@ func lesson() -> String:
 	return ""
 
 
+## Esc was pressed while a lesson holds this game, which cannot hear it (#29).
+func escape() -> void:
+	pass
+
+
 ## Called once when the countdown runs out. Override to end the game.
 func _on_timeout() -> void:
 	pass
