@@ -42,6 +42,8 @@ function exportForced(force, build) {
     override(copy, force)
     rmSync(build, { recursive: true, force: true })
     mkdirSync(build, { recursive: true })
+    // Without it a later import takes the export's icons for project art.
+    writeFileSync(join(PROJECT, 'build/.gdignore'), '')
     const { status, error, stdout, stderr } = spawnSync(
       GODOT,
       ['--headless', '--path', copy, '--export-release', 'Web', join(build, 'index.html')],

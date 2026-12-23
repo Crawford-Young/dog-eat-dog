@@ -15,17 +15,19 @@ function atWork(day, cart) {
   ]
 }
 
-/** A mailroom title won or lost overnight moves the next pay by this much. */
-const TITLE_RAISE = 5
-
+const TAKEOUT = 12
 /**
- * Money spent is savings the next morning lacks, over what a night earns. A
- * promotion that night pays far more and hides it; takeoutWasEaten still tells.
+ * What day 2 can clear after living costs: mailroom pay with 0, 1 or 2 title
+ * words (one season a day), or a new junior's (scripts/core/league.gd, pay).
+ * No two are a takeout apart, so one that took no money never passes.
  */
+const DAY_2_CLEARS = [15, 20, 25, 45]
+
+/** Dinner is bought before the day's pay lands, so the next cart tells. */
 function takeoutWasPaid(coffee, seen) {
-  const earned = seen('coffee', 2).savings - seen('coffee', 1).savings
-  const paid = seen('dinner', 2).savings + earned - coffee.savings
-  return Math.abs(paid) > TITLE_RAISE ? '' : `takeout took no money: savings went ${seen('dinner', 2).savings} to ${coffee.savings} with ${earned} earned`
+  const before = seen('dinner', 2).savings
+  const cleared = coffee.savings - before + TAKEOUT
+  return DAY_2_CLEARS.includes(cleared) ? '' : `takeout did not cost ${TAKEOUT}: savings went ${before} to ${coffee.savings}, so day 2 cleared ${cleared}, not one of ${DAY_2_CLEARS.join(', ')}`
 }
 
 /** The game feeds the dog only once the wallet has paid. */
