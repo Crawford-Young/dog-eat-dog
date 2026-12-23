@@ -45,7 +45,14 @@ func _ready() -> void:
 		typer.bind(line, true)
 		typer.completed.connect(_type_next)
 		_typers[line] = typer
-	($NextDayButton as Button).pressed.connect(next_day.emit)
+	($NextDayButton as Button).pressed.connect(_on_next_day_pressed)
+
+
+## Hiding a panel lets go of a mouse button held on it, which presses its button
+## again inside the first press. A hidden summary starts no day.
+func _on_next_day_pressed() -> void:
+	if is_visible_in_tree():
+		next_day.emit()
 
 
 func setup(params: Dictionary) -> void:

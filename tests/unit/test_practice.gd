@@ -191,6 +191,7 @@ func test_a_whole_day_ends_at_its_summary() -> void:
 		practice.open(id, "today")
 		var day: Control = practice.day()
 		var today: int = day.state.day
+		(day.get_node("%Summary") as DaySummary).show()
 		day.get_node("%Summary/NextDayButton").pressed.emit()
 		assert_null(practice.day(), id)
 		assert_eq(day.state.day, today, "no next morning")

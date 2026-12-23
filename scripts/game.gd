@@ -848,6 +848,12 @@ func _on_next_day_pressed() -> void:
 	_begin_day()
 
 
+## Once per ending, for the reason in DaySummary's own press.
+func _on_restart_button_pressed() -> void:
+	if _ending.is_visible_in_tree():
+		_on_restart_pressed()
+
+
 func _on_restart_pressed() -> void:
 	# Stop the ending mid-line — otherwise it keeps typing into a hidden label.
 	_ending_typer.skip()
