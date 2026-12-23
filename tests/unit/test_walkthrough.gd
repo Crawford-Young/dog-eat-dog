@@ -8,8 +8,9 @@ extends GutTest
 var _screen: SubViewport
 
 
-func _main(slot := "", tweaks := {}) -> Control:
+func _main(slot := "", tweaks := {}, day := 1) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
+	main.state.day = day
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = 0.0
 	main.cfg.walkthrough_beat_seconds = 0.0
@@ -89,7 +90,58 @@ func test_day_one_teaches_each_game_once_wake_to_free_time():
 		_finish(main, {"choice": "cook"} if slot == "dinner" else {"choice": "logoff"})
 	assert_eq(slots.size(), 12)
 	assert_eq(taught, ["wake", "brush", "shower", "clothes", "breakfast", "drive", "work_am",
-		"lunch", "work_pm", "cooking_tap", "freetime"])
+		"lunch", "work_pm", "drive_home", "cooking_tap", "freetime"])
+
+
+## Every lesson a whole day brings up, through each verb of the pan and each
+## activity of the evening.
+func _tour(main: Control) -> Array[String]:
+	var taught: Array[String] = []
+	var note := func() -> void:
+		var key := _lesson(main)
+		if key != "":
+			taught.append(key)
+			_enter()
+	for step in 40:
+		if main._summary.visible:
+			break
+		var slot: String = main.schedule.current()
+		note.call()
+		if slot == "cooking":
+			main._hosted._spoil_limit = 99
+			for i in Recipe.ONE_PAN.size() - 1:
+				main._hosted._commit()
+				note.call()
+		elif slot == "freetime":
+			var evening: EveningMinigame = main._hosted
+			for kind in FreetimeActivities.KINDS:
+				evening._show_card(evening.session()._play(kind))
+				note.call()
+				evening._card_outcome.ends_night = false
+				evening._end_card()
+				note.call()
+		_finish(main, {"choice": "cook" if slot == "dinner" else "logoff"})
+	assert_true(main._summary.visible, "the day was played to its end")
+	return taught
+
+
+## The table is the list, so a lesson nobody tours fails here. Day 2 is a day of
+## its own: played after day 1, it would be quiet for having seen them all.
+func test_every_lesson_shows_on_day_one_and_none_on_day_two():
+	var expected: Array = Lessons.ROWS.keys()
+	expected.sort()
+	# So much of an evening runs late, and a late one's stamp holds longer.
+	var quick := {"stamp_line_hold_seconds": 0.0}
+	var first := _tour(_main("", quick))
+	first.sort()
+	assert_eq(first, expected, "day 1, each once")
+	assert_eq(_tour(_main("", quick, 2)), [] as Array[String], "day 2")
+
+
+func test_the_drive_home_card_reads_its_time_from_the_config():
+	var main := _main("drive_home", {"home_by_minutes": 1325})
+	assert_eq(_lesson(main), "drive_home")
+	assert_string_contains(main.walkthrough()._words.text, "22:05")
 
 
 func test_day_two_has_no_walkthrough_and_a_restart_replays_it():
@@ -127,6 +179,18 @@ func test_the_game_and_the_clock_stand_still_under_a_lesson():
 	_enter()
 	await wait_process_frames(10)
 	assert_lt(game.time_left(), left)
+	assert_gt(main.clock.elapsed, 0.0)
+
+
+## The evening clock's first slot has a lesson of its own.
+func test_the_evening_clock_stands_still_under_the_drive_homes_lesson():
+	var main := _main("drive_home")
+	assert_eq(_lesson(main), "drive_home")
+	main.set_process(true)
+	await wait_process_frames(10)
+	assert_eq(main.clock.elapsed, 0.0)
+	_enter()
+	await wait_process_frames(10)
 	assert_gt(main.clock.elapsed, 0.0)
 
 
@@ -406,5 +470,6 @@ func test_every_lesson_fits_its_card():
 	for key in Lessons.ROWS:
 		for line: String in ["words", "more"]:
 			var label: Label = main.walkthrough().get("_" + line)
-			label.text = Lessons.ROWS[key][line]
+			label.text = Lessons.text(key, line, main.cfg)
+			assert_false("{" in label.text, "%s %s is filled in" % [key, line])
 			assert_lte(label.get_minimum_size().x, card.size.x - 48.0, "%s %s" % [key, line])

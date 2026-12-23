@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/minigames/microgames/microgame_scene.gd" id="1"]
 
@@ -30,6 +30,9 @@ corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="Backing"]
 bg_color = Color(0.96, 0.93, 0.85, 1)
+
+[sub_resource type="StyleBoxFlat" id="DumbWay"]
+bg_color = Color(0.09, 0.1, 0.14, 0.95)
 
 [node name="Microgame" type="Control"]
 anchor_right = 1.0
@@ -92,3 +95,15 @@ max_value = 1.0
 step = 0.0
 value = 1.0
 show_percentage = false
+
+[node name="DumbWayLabel" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_top = 0.63
+anchor_right = 1.0
+anchor_bottom = 0.72
+mouse_filter = 2
+theme_override_styles/normal = SubResource("DumbWay")
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 1
+vertical_alignment = 1

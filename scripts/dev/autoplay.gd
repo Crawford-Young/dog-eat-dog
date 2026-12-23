@@ -71,6 +71,8 @@ var _scene_slots := {}
 var _frame := 0
 var _idle_frames := 0
 var _lesson_frames := 0
+## The lessons closed, in order. Printed after the report, never in it.
+var _lessons: Array[String] = []
 var _owes_frame := false
 var _summary_frames := 0
 var _summary_pending := false
@@ -192,14 +194,16 @@ func _process(_delta: float) -> bool:
 func _close_lesson() -> bool:
 	if not _game.is_teaching():
 		return false
+	var key: String = _game.walkthrough().key()
 	_hands.key(KEY_ENTER, true)
 	_hands.key(KEY_ENTER, false)
 	if not _game.is_teaching():
+		_lessons.append(key)
 		_lesson_frames = 0
 		return _owes_frame
 	_lesson_frames += 1
 	if _lesson_frames > IDLE_STALL_SECONDS * FPS:
-		_stall("lesson '%s' would not close" % _game.walkthrough().key())
+		_stall("lesson '%s' would not close" % key)
 	return true
 
 
@@ -372,6 +376,7 @@ func _finish() -> void:
 		_close_current()
 	var tally := _final_tally()
 	print(Report.markdown(tally))
+	print("lessons closed: %s" % " ".join(_lessons))
 	if _args.out != "":
 		var file := FileAccess.open(_args.out, FileAccess.WRITE)
 		if file == null:

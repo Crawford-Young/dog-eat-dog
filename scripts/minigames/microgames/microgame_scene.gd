@@ -50,6 +50,7 @@ var _input_grace: float = 0.0
 
 @onready var _prompt: Label = %PromptLabel
 @onready var _hint: Label = %HintLabel
+@onready var _dumb_way: Label = %DumbWayLabel
 @onready var _stage: Control = %Stage
 @onready var _bar: ProgressBar = %TimeBar
 
@@ -136,7 +137,13 @@ func _settle() -> void:
 		_finish_with(extra)
 	else:
 		extra["dumb_way"] = _spec.dumb_way
+		# Up from here until the outcome card is down: the card alone is too
+		# short to read it in.
+		_dumb_way.text = _spec.dumb_way
+		_dumb_way.visible = true
 		_fail(_spec.gag, extra)
+		# Over the gag, which a picture can fill the screen with.
+		move_child(_dumb_way, -1)
 
 
 func _show_state() -> void:

@@ -6,7 +6,7 @@ class_name Lessons
 ## the game's art folder when the slot is a game's own, so the card shows the
 ## picture the game does), and `close` the LessonGesture that ends it. Words
 ## name only inputs the scene takes: check the scene's input handler before
-## editing one.
+## editing one. "{home_by}" is a time text() reads from the config.
 
 const ROWS := {
 	"wake": {
@@ -37,6 +37,11 @@ const ROWS := {
 	"drive": {
 		"words": "change lanes with A and D",
 		"more": "or the arrows. traffic only slows you down",
+		"demo": "steer", "close": "steer", "props": [["player", "🚗", "drive"]],
+	},
+	"drive_home": {
+		"words": "be home by {home_by}",
+		"more": "steer with A or D. a slow drive means a later bedtime",
 		"demo": "steer", "close": "steer", "props": [["player", "🚗", "drive"]],
 	},
 	"work_am": {
@@ -108,12 +113,15 @@ const ROWS := {
 	},
 }
 
-## Slots that play another slot's game, so it is taught once.
-const SAME_AS := {"drive_home": "drive"}
-
 
 ## The row a slot's game is teaching: its own `lesson` when it names one, else
 ## the slot itself. "" when there is nothing to teach.
 static func key_for(slot: String, lesson: String) -> String:
-	var key: String = lesson if lesson != "" else SAME_AS.get(slot, slot)
+	var key := lesson if lesson != "" else slot
 	return key if ROWS.has(key) else ""
+
+
+## A row's `words` or `more` as the card shows it, its times filled in.
+static func text(key: String, line: String, cfg: BalanceConfig) -> String:
+	return (ROWS[key][line] as String).format(
+			{"home_by": DayClock.format_minutes(cfg.home_by_minutes)})
