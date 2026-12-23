@@ -62,6 +62,10 @@ export-practice *flags:
     touch build/.gdignore
     "{{godot}}" --headless --path . {{flags}} --export-release "Practice" build/practice/index.html
 
+# export the practice build as one Windows program with its texts (needs the 4.7.1 Windows template; CI installs it)
+export-practice-windows:
+    GODOT="{{godot}}" sh tools/practice/export.sh
+
 # serve the web build locally
 serve:
     npx serve build/web -p 8060

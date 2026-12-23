@@ -3,10 +3,12 @@ extends Control
 ## The practice build's screen (issue #11): a list of single things to try, so
 ## one part of the game can be judged without playing up to it. A try is the real
 ## game, main.tscn, opened where the entry says; ESC comes back here at any time.
-## In a browser ?open=<entry id>&version=<version id> opens a try directly.
+## In a browser ?open=<entry id>&version=<version id> opens a try directly. On a
+## desktop the list also has a way to the record's folder and a way out.
 
 const Table := preload("res://scripts/practice/practice_table.gd")
 const Log := preload("res://scripts/practice/practice_log.gd")
+const Check := preload("res://scripts/practice/practice_check.gd")
 const DayScreen := preload("res://scenes/main.tscn")
 const SHIPPED: BalanceConfig = preload("res://resources/balance_default.tres")
 const VERSION_BUTTON_SIZE := Vector2(150.0, 40.0)
@@ -16,12 +18,18 @@ const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
 ## The result of a whole day, which has no hit or miss of its own.
 const DAY_OVER := "DAY OVER"
 const DOWNLOAD_NAME := "dog-eat-dog-practice.jsonl"
+## The same on a desktop, where each save is a new file: the date and the time.
+const COPY_NAME := "dog-eat-dog-practice-%04d-%02d-%02d-%02d%02d.jsonl"
 ## The browser check waits for these: the table once, then each try as it opens.
 const TABLE_LINE := "[practice] entries %s"
 const OPEN_LINE := "[practice] open %s %s"
 
 ## The recorder. Tests set their own; a headless run gets none.
 var tries: Log
+var in_browser := OS.has_feature("web")
+## What the desktop buttons do outside the game. The check and the tests set their own.
+var show_in_folder: Callable = OS.shell_show_in_file_manager
+var quit := func() -> void: get_tree().quit()
 var _day: Control
 var _opened: Array = []
 var _buttons := {}
@@ -37,11 +45,19 @@ var _buttons := {}
 
 
 func _ready() -> void:
+	if Check.is_asked_for():
+		var check := Check.new()
+		check.finished.connect(func(code: int) -> void: get_tree().quit(code))
+		add_child(check)
 	if tries == null and ProbeLog.should_write(true, DisplayServer.get_name()):
 		tries = Log.new(ProbeLog.new_run_id())
 	for entry in Table.ENTRIES:
 		_rows.add_child(_row(entry))
 	_save.pressed.connect(_save_tries)
+	for button: Button in [%Folder, %Quit]:
+		button.visible = not in_browser
+	(%Folder as Button).pressed.connect(func() -> void: show_in_folder.call(_record_or_folder()))
+	(%Quit as Button).pressed.connect(func() -> void: quit.call())
 	(%Again as Button).pressed.connect(func() -> void: open(_opened[0], _opened[1]))
 	(%Back as Button).pressed.connect(back)
 	back()
@@ -184,11 +200,26 @@ func _label(text: String, font_size: int) -> Label:
 	return label
 
 
-## A browser hands the file over as a download; anywhere else it is on disk.
+## A browser hands the record over as a download. A desktop puts a dated copy next
+## to it and shows that marked in its folder, ready to drag into a message.
 func _save_tries() -> void:
-	if OS.has_feature("web"):
+	if in_browser:
 		JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(tries.file_path()),
 				DOWNLOAD_NAME, "application/x-ndjson")
 		_save_note.text = "Saved as %s in your downloads." % DOWNLOAD_NAME
-	else:
-		_save_note.text = "Your tries are in %s" % ProjectSettings.globalize_path(tries.file_path())
+		return
+	var now := Time.get_datetime_dict_from_system()
+	var copy := tries.file_path().get_base_dir().path_join(
+			COPY_NAME % [now.year, now.month, now.day, now.hour, now.minute])
+	if DirAccess.copy_absolute(tries.file_path(), copy) != OK:
+		_save_note.text = "That could not be saved. Try the folder."
+		return
+	_save_note.text = "Saved as %s" % copy.get_file()
+	show_in_folder.call(ProjectSettings.globalize_path(copy))
+
+
+## The record, or before the first try the folder it will be in.
+func _record_or_folder() -> String:
+	var path := tries.file_path() if tries else Log.FILE
+	return ProjectSettings.globalize_path(
+			path if FileAccess.file_exists(path) else path.get_base_dir()).trim_suffix("/")

@@ -19,8 +19,8 @@ extends RefCounted
 ##           38 of them can't be won, by half a second in the middle case, and 92
 ##           is one of those. On 455 the best line is a quarter of a second early
 ##           (its three moves are in test_practice).
-##           The search isn't kept. If the traffic, the car, the lane rules or the
-##           deadline change, drop both entries: their names may no longer be true
+##           The search isn't kept. If the traffic, the car, the lane rules, the
+##           deadline or clock_scale change, drop both entries: their names may no longer be true
 ##   changes what a version does to a copy of the day's numbers (see config)
 ## No class_name: the normal pack leaves this folder out, and the class cache
 ## would still name it there.

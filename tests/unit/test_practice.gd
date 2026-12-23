@@ -395,16 +395,92 @@ func test_an_entry_nobody_has_heard_of_leaves_the_list_up() -> void:
 	assert_true(practice.get_node("%List").visible)
 
 
-func test_saving_waits_for_a_try_and_then_says_where_the_file_is() -> void:
+func test_saving_waits_for_a_try_and_then_shows_a_dated_copy() -> void:
 	var practice := _practice(Log.new("run", TMP))
+	var shown := []
+	practice.show_in_folder = func(path: String) -> void: shown.append(path)
 	var save: Button = practice.get_node("%Save")
 	assert_true(save.disabled)
 	practice.open("pan", "today")
 	practice.back()
 	assert_false(save.disabled)
 	save.pressed.emit()
-	assert_string_contains((practice.get_node("%SaveNote") as Label).text,
-			ProjectSettings.globalize_path(TMP))
+	assert_eq(shown.size(), 1)
+	var copy: String = shown[0]
+	assert_eq(copy.get_base_dir(), ProjectSettings.globalize_path(TMP).get_base_dir())
+	var dated := RegEx.create_from_string("^dog-eat-dog-practice-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.jsonl$")
+	assert_not_null(dated.search(copy.get_file()), copy)
+	assert_eq(FileAccess.get_file_as_string(copy), FileAccess.get_file_as_string(TMP))
+	assert_eq(_lines().size(), 1, "the record itself stays")
+	assert_string_contains((practice.get_node("%SaveNote") as Label).text, copy.get_file())
+	await wait_process_frames(2)
+	assert_true(practice.get_viewport_rect().encloses(
+			(practice.get_node("%Quit") as Control).get_global_rect()), "the note pushes nothing off")
+	DirAccess.remove_absolute(copy)
+
+
+func test_a_copy_that_cannot_be_made_says_so() -> void:
+	var practice := _practice(Log.new("run", "user://no_such_folder/tries.jsonl"))
+	var shown := []
+	practice.show_in_folder = func(path: String) -> void: shown.append(path)
+	(practice.get_node("%Save") as Button).pressed.emit()
+	assert_engine_error("err != OK")
+	assert_eq(shown, [])
+	assert_string_contains((practice.get_node("%SaveNote") as Label).text, "could not")
+
+
+func test_the_folder_button_shows_the_tries_or_the_folder_they_will_be_in() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	var shown := []
+	practice.show_in_folder = func(path: String) -> void: shown.append(path)
+	var folder: Button = practice.get_node("%Folder")
+	assert_false(folder.disabled)
+	folder.pressed.emit()
+	practice.open("pan", "today")
+	practice.back()
+	folder.pressed.emit()
+	var tries := ProjectSettings.globalize_path(TMP)
+	assert_eq(shown, [tries.get_base_dir(), tries])
+	assert_true(DirAccess.dir_exists_absolute(shown[0]))
+
+
+func test_quit_leaves_the_program() -> void:
+	var practice := _practice()
+	var left := [0]
+	practice.quit = func() -> void: left[0] += 1
+	_escape(practice)
+	assert_eq(left, [0], "ESC on the list stays")
+	(practice.get_node("%Quit") as Button).pressed.emit()
+	assert_eq(left, [1])
+
+
+## tests/web/practice.mjs clicks by position, so nothing may move there.
+func test_a_browser_sees_neither_new_button_and_nothing_moved() -> void:
+	var here := _practice()
+	var there: Control = Practice.instantiate()
+	there.in_browser = true
+	add_child_autofree(there)
+	await wait_process_frames(3)
+	for unique_name in ["%Folder", "%Quit"]:
+		assert_true((here.get_node(unique_name) as Control).is_visible_in_tree(), unique_name)
+		assert_false((there.get_node(unique_name) as Control).is_visible_in_tree(), unique_name)
+	var save := (there.get_node("%Save") as Control).get_global_rect()
+	assert_true(save.has_point(Vector2(164, 683)), str(save))
+	assert_true((there.button_for("free_time", "today") as Control).get_global_rect().has_point(
+			Vector2(1140, 463)))
+	assert_true((there.button_for("full_day", "today") as Control).get_global_rect().has_point(
+			Vector2(1140, 619)))
+	var note := (there.get_node("%SaveNote") as Control).get_global_rect()
+	assert_eq([note.position.x, note.end.x], [save.end.x + 16.0, 1216.0], "the note has the whole row")
+
+
+## The download's own words (tools/practice).
+func test_the_read_me_names_the_folder_and_the_buttons_there_are() -> void:
+	var practice := _practice()
+	var words := FileAccess.get_file_as_string("res://tools/practice/read_me.txt")
+	assert_string_contains(words, "%%APPDATA%%\\Godot\\app_userdata\\%s" % ProjectSettings.get_setting("application/config/name"))
+	for unique_name in ["%Save", "%Folder", "%Quit"]:
+		assert_string_contains(words, (practice.get_node(unique_name) as Button).text)
 
 
 func test_headless_leaves_no_record() -> void:

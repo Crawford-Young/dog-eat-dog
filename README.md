@@ -28,6 +28,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just practice` | Open the practice list: one part of the game at a time, without playing up to it |
 | `just export-web` | Export the web build to `build/web/` |
 | `just export-practice` | Export the practice build to `build/practice/` |
+| `just export-practice-windows` | Export the practice build as one Windows program to `build/dog-eat-dog-practice-windows/` |
 | `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
@@ -114,14 +115,24 @@ just serve        # http://localhost:8060
 
 ## Practice Build
 
-A second download with the same game in it, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day. CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
+The same game, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day.
+
+**On Windows**, it is one program with nothing to install:
+
+1. Open **Actions**, then **Practice Windows**, then the newest green run on `main`. Download `practice-windows` at the bottom of its page (you have to be signed in to GitHub; it is kept for 90 days).
+2. Unpack it and run `DogEatDogPractice.exe`. Windows warns the first time because the program is not signed: click **More info**, then **Run anyway**.
+3. When you are done, click **save my tries**. A folder opens with the saved file marked, ready to drag into a message.
+
+**In a browser**, CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
 
 ```sh
 gh run download <run-id> -n practice-build -D build/practice
 just serve-practice
 ```
 
-`ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
+`ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice there. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; in a browser **save my tries** downloads the record. Adding `?open=pan` to its address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
+
+CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, plays each for a few seconds, looks for its line in the record and takes a picture. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
 
 ## The Morning Clock
 
