@@ -127,6 +127,13 @@
 - **The web build plays Godot's samples, not streams** (its default), which take no audio effects or procedural sound. Keep cues plain WAVs.
 - **A new cue** is a row in `tools/make_sfx.gd` (then `just sfx`), a name in `SoundCues`, one place that asks for it, and a test through `main.tscn` in `test_game_sounds.gd`.
 
+### Practice build invariants (issue #11)
+
+- **A try is the real game, not a copy.** `scripts/practice` only picks what `main.tscn` opens on; `ENTRIES` in `practice_table.gd` is the one list of entries, and the tests and the Chrome check walk it. A version changes a duplicate of the config, never `balance_default.tres`. "today's" is the ruled game: no copy may suggest it is the wrong one.
+- **No `class_name` under `scripts/practice`.** The Web preset leaves the folder out, and the class cache would still name it in the normal pack. Only the Practice preset's `practice` feature starts the list (`run/main_scene.practice`).
+- **A slot opened alone gets its energy from `start_energy`, never from `state.energy`.** The day is planned on the state's, and one under the sick line plans a sick day with no such slot in it.
+- **In a page opened by `?open=free_time` the browser refuses the mouse until a click.** `tests/web/practice.mjs` lets that one error pass.
+
 ## Status
 
 Wave 1 (vertical slice): DONE 2026-07-25 — one playable day (7 slots), 107 GUT tests, web export verified in-browser. Checklist archived at `~/code/docs/games/dog-eat-dog/checklists/done/dog-eat-dog-wave1.md`.
@@ -140,4 +147,5 @@ Evening activities (issue #20): built 2026-12-22, ride pending — free time off
 Day-1 walkthrough (issue #29): built 2026-12-22, ride pending — a lesson card on each game's first turn on day 1, with the day held still behind it. 1203 GUT tests (58 scripts).
 Losing face (issue #27): built 2026-12-22, ride pending — office hazards, the boss walking by and the watched shift on `OfficeFloor`, mandatory fun night in place of the evening, a MISS that names its dumb way, the career obituary on the ending, `just face-lab`, and the bot plays and reports the microgames. 1248 GUT tests (61 scripts).
 Sound (issue #11): built 2026-12-23, ride pending — six cues, a mute key, `just sfx`. 1347 GUT tests (66 scripts).
+Practice build (issue #11): built 2026-12-23, first use by the owner pending. A second export preset and CI artifact (`practice-build`) that opens on a list of single things to try and records each. 1375 GUT tests (68 scripts).
 Carried items: more roles above associate (the league is data in `League.ROLES`), energy drink, emoji art pass. (CI workflow + dependabot config landed on main 2026-07-28 — `.github/workflows/ci.yml` runs import + GUT + a 600-frame headless launch + commitlint, with `lfs: true` on checkout so Godot gets real assets rather than pointer stubs. Since issue #13 it also exports the `Web` preset with a cached nothreads template, gates on the verbose "Storing File:" manifest (non-empty, no dev tooling), and uploads `build/web` as the `web-build` artifact. `EXPECTED_SCRIPTS` is the GUT suite-size floor; bump it with every new test script. `.github/workflows/web-day.yml` (#11) plays the scenarios of `tests/web/scenarios.mjs` in headless Chrome, by hand or on a PR that changes the check, the packages or the Justfile; the shipped build plays the ordinary days, while the fun night and the sick day each get an export of a temp copy with a few `BalanceConfig` overrides, so the game itself holds no switch for them. `tests/web/hands.mjs` finds buttons by position and the scenarios read the days from the `[probe]` lines, so a changed day order, card layout, probe line or forced tunable means updating them.)

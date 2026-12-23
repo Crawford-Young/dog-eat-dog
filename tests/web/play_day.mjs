@@ -8,12 +8,12 @@
 //
 // It follows the day by the `[probe] {json}` line the build prints as each game
 // and choice card ends (scripts/core/probe_log.gd), and never calls into it.
-import { appendFileSync, createReadStream, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { makeHands } from './hands.mjs'
 import { SCENARIOS } from './scenarios.mjs'
+import { serve } from './serve.mjs'
 
 const BUILD = process.argv[2] ?? 'build/web'
 const OUT = process.argv[3] ?? 'build/web-day'
@@ -26,24 +26,9 @@ const SHOT_AFTER_MS = 1400
 /** Watched after the last probe line, for errors as the next slot opens. */
 const SETTLE_MS = 2000
 const PROBLEMS_SHOWN = 20
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const seconds = (from) => (Date.now() - from) / 1000
-
-function serve(dir) {
-  const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://localhost')
-    const file = join(dir, normalize(pathname === '/' ? '/index.html' : decodeURIComponent(pathname)))
-    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) {
-      response.writeHead(404).end()
-      return
-    }
-    response.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' })
-    createReadStream(file).pipe(response)
-  })
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)))
-}
 
 if (!SCENARIOS[NAME]) {
   console.log(`FAIL: no scenario called ${NAME}, only ${Object.keys(SCENARIOS).join(', ')}`)

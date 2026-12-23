@@ -1,0 +1,114 @@
+extends RefCounted
+
+## Everything the practice build offers, as data. A row here is all a new entry
+## needs: the list, the ?open= address, the tests and the browser check read it.
+##   slot    where the day opens; "" plays whole days from the wake game
+##   day     1 brings the lesson cards; any other day has none
+##   energy  what the dog has left by then. Medians over nine bot runs of 20 days
+##           (seeds 1 to 3, sharp, middling and sloppy together): 28 at morning
+##           work, 0 at the drive home, 7 at the pan, 10 at free time, 0 at a fun
+##           night, 38 on waking from day 2 on. Day 1 keeps the 65 a run starts on
+##   clock   true opens the evening clock as late as home_by_minutes, which is
+##           about when the sharp bot gets home (a minute earlier)
+##   changes what a version does to a copy of the day's numbers (see config)
+## No class_name: the normal pack leaves this folder out, and the class cache
+## would still name it there.
+
+const TODAY := {"id": "today", "name": "today's"}
+const PLAY := {"id": "today", "name": "play"}
+const TYPING_VERSIONS := [
+	TODAY,
+	{"id": "gentler", "name": "a bit gentler", "changes": {"windows": 1.3}},
+	{"id": "gentlest", "name": "gentler still", "changes": {"windows": 1.7}},
+]
+const DRIVE_VERSIONS := [
+	TODAY,
+	{"id": "gentler", "name": "a bit gentler", "changes": {"home_later": 1}},
+	{"id": "gentlest", "name": "gentler still", "changes": {"home_later": 2}},
+]
+
+const ENTRIES: Array[Dictionary] = [
+	{"id": "typing_mailroom", "name": "Morning typing, mailroom", "slot": "work_am", "day": 2,
+			"energy": 28.0, "rank": 0, "versions": TYPING_VERSIONS,
+			"judge": "The first job. Can you read each word and get it typed?"},
+	{"id": "typing_junior", "name": "Morning typing, junior", "slot": "work_am", "day": 2,
+			"energy": 28.0, "rank": 1, "versions": TYPING_VERSIONS,
+			"judge": "One promotion up. Does it feel like a harder job, and a fair one?"},
+	{"id": "typing_associate", "name": "Morning typing, associate", "slot": "work_am", "day": 2,
+			"energy": 28.0, "rank": 2, "versions": TYPING_VERSIONS,
+			"judge": "The top job. Is it as frantic as you want it?"},
+	{"id": "drive_home", "name": "The drive home", "slot": "drive_home", "day": 2,
+			"energy": 0.0, "versions": DRIVE_VERSIONS,
+			"judge": "Does making it home by the deadline feel close but possible?"},
+	{"id": "pan", "name": "The pan", "slot": "cooking", "day": 2, "energy": 7.0, "clock": true,
+			"versions": [PLAY],
+			"judge": "Drop, flip, stir, plate. Is it clear what each step wants, and when?"},
+	{"id": "free_time", "name": "Free time", "slot": "freetime", "day": 2, "energy": 10.0,
+			"clock": true, "versions": [PLAY],
+			"judge": "Try each: games, book, friends, an episode, a scroll. Do they feel different?"},
+	{"id": "fun_night", "name": "A mandatory fun night", "slot": "fun_night", "day": 4,
+			"energy": 0.0, "versions": [PLAY], "changes": {"fun_night": true},
+			"judge": "Three or four quick games. Do you get what each wants in time?"},
+	{"id": "lesson_cards", "name": "The day 1 lesson cards", "slot": "", "day": 1,
+			"energy": 65.0, "versions": [PLAY],
+			"judge": "A normal first day. Does each card tell you enough to play?"},
+	{"id": "full_day", "name": "A full day with sound", "slot": "", "day": 2, "energy": 38.0,
+			"versions": [PLAY],
+			"judge": "No lessons. Do the sounds help, and does the day hang together?"},
+]
+
+
+## The entry called `id`, or {} when there is none.
+static func find(id: String) -> Dictionary:
+	for entry in ENTRIES:
+		if entry.id == id:
+			return entry
+	return {}
+
+
+## The version of `entry` called `id`, or its first one.
+static func version_of(entry: Dictionary, id: String) -> Dictionary:
+	for version: Dictionary in entry.versions:
+		if version.id == id:
+			return version
+	return entry.versions[0]
+
+
+## [entry id, version id] a page address asks for, or [] for the list.
+static func asked_for(query: String) -> Array:
+	var asked := {}
+	for pair in query.trim_prefix("?").split("&", false):
+		asked[pair.get_slice("=", 0)] = pair.get_slice("=", 1).uri_decode()
+	var entry := find(asked.get("open", ""))
+	return [] if entry.is_empty() else [entry.id, version_of(entry, asked.get("version", "")).id]
+
+
+## A copy of `shipped` with the entry's and the version's changes made to it.
+static func config(entry: Dictionary, version: Dictionary, shipped: BalanceConfig) -> BalanceConfig:
+	var cfg := shipped.duplicate() as BalanceConfig
+	var changes: Dictionary = entry.get("changes", {}).merged(version.get("changes", {}))
+	var windows: Array[float] = []
+	for seconds in shipped.burst_word_windows:
+		windows.append(seconds * changes.get("windows", 1.0))
+	cfg.burst_word_windows = windows
+	cfg.home_by_minutes += changes.get("home_later", 0)
+	if changes.has("fun_night"):
+		cfg.fun_night_chance = 1.0
+	if entry.slot == "work_am":
+		# A try is about the words, so the office stays quiet through it.
+		cfg.hazard_chance = 0.0
+		cfg.boss_walk_chance = 0.0
+		cfg.watched_shift_chance = 0.0
+	return cfg
+
+
+static func new_state(entry: Dictionary, cfg: BalanceConfig) -> GameState:
+	var state := GameState.new()
+	state.day = maxi(entry.day, cfg.fun_night_first_day) if entry.slot == "fun_night" else entry.day
+	state.rank = entry.get("rank", 0)
+	return state
+
+
+## Minutes the evening clock has run by the time the entry opens.
+static func start_minutes(entry: Dictionary, cfg: BalanceConfig) -> float:
+	return float(cfg.home_budget()) if entry.get("clock", false) else 0.0

@@ -15,7 +15,7 @@ env:
   # A CI run on a different patch release is not the gate the local runs were.
   GODOT_VERSION: 4.7.1
   # Floor for the GUT suite-size guard below. BUMP THIS when adding a test script.
-  EXPECTED_SCRIPTS: 66
+  EXPECTED_SCRIPTS: 68
 
 jobs:
   test:
@@ -163,8 +163,8 @@ jobs:
             exit 1
           fi
 
-          if grep "Storing File:" export.txt | grep -E "Storing File: *(res://)?(addons/gut/|tests/|node_modules/|scenes/dev/|scripts/dev/|tools/|package\.json|\.gutconfig\.json)"; then
-            echo "::error::Dev tooling shipped in the web pck (lines above)."
+          if grep "Storing File:" export.txt | grep -E "Storing File: *(res://)?(addons/gut/|tests/|node_modules/|scenes/dev/|scripts/dev/|scenes/practice/|scripts/practice/|tools/|package\.json|\.gutconfig\.json)"; then
+            echo "::error::Dev or practice files shipped in the web pck (lines above)."
             exit 1
           fi
 
@@ -184,6 +184,42 @@ jobs:
           path: build/web
           retention-days: 14
 
+      - name: Practice export
+        # The same gates on the second build, which has to hold the practice
+        # list and still no dev or test file. A warning fails it too.
+        run: |
+          set -euo pipefail
+          just export-practice --verbose 2>&1 | tee export-practice.txt
+
+          for f in index.html index.js index.wasm index.pck; do
+            if [ ! -s "build/practice/$f" ]; then
+              echo "::error::Practice export is missing build/practice/$f."
+              exit 1
+            fi
+          done
+
+          if ! grep -q "Storing File:.*scenes/practice/practice\.tscn" export-practice.txt; then
+            echo "::error::The practice list is not in the practice pack."
+            exit 1
+          fi
+
+          if grep "Storing File:" export-practice.txt | grep -E "Storing File: *(res://)?(addons/gut/|tests/|node_modules/|scenes/dev/|scripts/dev/|tools/|package\.json|\.gutconfig\.json)"; then
+            echo "::error::Dev tooling shipped in the practice pack (lines above)."
+            exit 1
+          fi
+
+          if grep -E "ERROR:|WARNING:" export-practice.txt; then
+            echo "::error::Practice export emitted errors or warnings (lines above)."
+            exit 1
+          fi
+
+      - name: Upload practice build
+        uses: actions/upload-artifact@v7
+        with:
+          name: practice-build
+          path: build/practice
+          retention-days: 14
+
       - name: Upload run output
         uses: actions/upload-artifact@v7
         if: failure()
@@ -193,6 +229,7 @@ jobs:
             gut-output.txt
             launch.txt
             export.txt
+            export-practice.txt
           retention-days: 7
 
   commitlint:

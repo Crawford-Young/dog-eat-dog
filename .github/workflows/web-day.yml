@@ -2,15 +2,18 @@ name: Web day
 
 # Plays the web build in headless Chrome: two days and most of a third as it
 # ships, then a fun night and a sick day in exports of their own that force them
-# (tests/web/scenarios.mjs).
-# Run it by hand on any branch; a PR runs it only when it changes the check or
-# the packages and recipes it runs on.
+# (tests/web/scenarios.mjs). Then opens every entry of the practice build.
+# Run it by hand on any branch; a PR runs it only when it changes the checks, the
+# packages and recipes they run on, or the practice build itself.
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/web-day.yml
       - tests/web/**
+      - scenes/practice/**
+      - scripts/practice/**
+      - export_presets.cfg
       - package.json
       - pnpm-lock.yaml
       - Justfile
@@ -30,7 +33,7 @@ jobs:
   web-day:
     name: Play the days in Chrome
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -88,14 +91,15 @@ jobs:
           rm /tmp/templates.tpz
           ls -la "$DEST"
 
-      - name: Web export
-        # The same preset ci.yml ships. ci.yml is what gates the pack's contents.
+      - name: Web and practice exports
+        # The same presets ci.yml ships. ci.yml is what gates the packs' contents.
         run: |
           set -euo pipefail
           just import
           just export-web --verbose 2>&1 | tee export.txt
+          just export-practice --verbose 2>&1 | tee -a export.txt
           if grep -Eq "ERROR:|SCRIPT ERROR" export.txt; then
-            echo "::error::Web export emitted errors."
+            echo "::error::An export emitted errors."
             grep -E "ERROR:|SCRIPT ERROR" export.txt
             exit 1
           fi
@@ -118,11 +122,16 @@ jobs:
           google-chrome --version
           just web-day
 
+      - name: Open every practice entry
+        run: just web-practice
+
       - name: Upload the console log and screenshots
         uses: actions/upload-artifact@v7
         if: always()
         with:
           name: web-day
-          path: build/web-day
+          path: |
+            build/web-day
+            build/web-practice
           if-no-files-found: ignore
           retention-days: 14
