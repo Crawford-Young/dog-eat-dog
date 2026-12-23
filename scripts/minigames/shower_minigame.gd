@@ -6,7 +6,8 @@ extends Minigame
 ## the showerhead on the cursor and each spot's shrinking stink cloud are
 ## presentation only: the spot's own square stays the hit area.
 
-const FAIL_GAG := "🤢🚿"
+## The scented candle from HR (Obituary.SLOT_WAYS).
+const FAIL_GAG := "🎁🕯"
 ## shower/<name>.png draws each prop; until it exists, these emoji.
 const DOG_PLACEHOLDER := "🐕"
 const SHOWERHEAD_PLACEHOLDER := "🚿"

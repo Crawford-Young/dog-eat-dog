@@ -30,6 +30,9 @@ const TIMED := [
 	[BREAKFAST, {"window": 0.3, "speed": 1.6, "beats": 3}],
 	[COOKING, {"tolerance": 0.3, "text_speed": 300.0}],
 ]
+## What a physical joke would be told with. Losing face is career or social
+## humiliation, never slapstick (user ruling 2026-10-14).
+const SLAPSTICK := ["🔥", "💥", "🤢", "🤮", "🤕", "🩹", "💫"]
 const SKIPPABLE_CHORES := [
 	[BRUSH, {"strokes_required": 6, "amplitude": 40.0}],
 	[SHOWER, {"spots": 2, "revolutions": 2.0, "min_radius": 12.0}],
@@ -100,6 +103,17 @@ func test_every_game_has_a_short_gag(p = use_parameters(TIMED)) -> void:
 	var node := _host(p[0], p[1], LONG)
 	var gag: String = node.FAIL_GAG
 	assert_between(gag.length(), 1, 4, "one or two emoji, not copy")
+
+
+func test_no_gag_is_slapstick() -> void:
+	var gags := {}
+	for path in [WAKE, BRUSH, SHOWER, CLOTHES, BREAKFAST, COOKING, TRIAGE, BURST, LISTENING]:
+		gags[path] = autofree(load(path).instantiate()).FAIL_GAG
+	for key: String in MicrogameTable.ROWS:
+		gags[key] = MicrogameTable.ROWS[key].gag
+	for key: String in gags:
+		for emoji: String in SLAPSTICK:
+			assert_false(emoji in gags[key], "%s loses face, not a fight: %s" % [key, gags[key]])
 
 
 func test_no_time_limit_means_no_countdown(p = use_parameters(TIMED)) -> void:
