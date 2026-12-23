@@ -291,3 +291,33 @@ func test_the_email_gap_is_what_makes_the_afternoon_harder() -> void:
 	var pm := _params_of("work_pm", cfg)
 	assert_eq(_triage_score(OfficeEvents.watched_params("work_pm", pm, cfg), SORT_SECONDS),
 			_triage_score(pm, SORT_SECONDS))
+
+
+# --- how big the swings are (#27, tuned by the bot) ---
+
+## The gap between two neighbours at `role`'s table, its coworkers evenly spread.
+func _seat_gap(role: int, cfg: BalanceConfig) -> float:
+	return 2.0 * cfg.league_skill_spread / (League.ROLES[role].seats - 1)
+
+
+## "Big" has to survive the work day between a fun night and the league close that
+## reads it, or it is big only on a number the player never sees.
+func test_a_clean_sweep_is_still_worth_a_seat_at_the_next_close() -> void:
+	var cfg := BalanceConfig.new()
+	var kept := cfg.fun_night_swing_max * (1.0 - cfg.reputation_day_weight())
+	for role in League.ROLES.size():
+		assert_gte(kept, _seat_gap(role, cfg), League.role_name(role))
+
+
+func test_the_dearer_the_moment_the_more_face_it_costs() -> void:
+	var cfg := BalanceConfig.new()
+	assert_gt(cfg.hazard_reputation_cost, cfg.fail_reputation_cost, "worse than a lost chore")
+	assert_gt(cfg.boss_reputation_cost, cfg.hazard_reputation_cost)
+	assert_lt(cfg.boss_reputation_cost, cfg.lateness_debit_cap, "never worse than a wrecked morning")
+	assert_gt(cfg.fun_night_swing_min, cfg.hazard_reputation_cost + cfg.boss_reputation_cost,
+			"a fun night outweighs a hazard and the boss together")
+
+
+func test_most_shifts_pass_uninterrupted() -> void:
+	var cfg := BalanceConfig.new()
+	assert_gt((1.0 - cfg.hazard_chance) * (1.0 - cfg.boss_walk_chance), 0.5)

@@ -57,6 +57,7 @@ script = ExtResource("9")
 
 [node name="OutcomeCard" parent="Games" instance=ExtResource("2")]
 unique_name_in_owner = true
+layout_mode = 1
 
 [node name="Typewriter" type="Node" parent="."]
 unique_name_in_owner = true

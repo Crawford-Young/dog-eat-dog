@@ -11,6 +11,8 @@ extends Control
 ## the swing for the host to apply.
 
 signal finished(result: Dictionary)
+## The microgame's sound (#11).
+signal cue(sound: String)
 
 var _key: String
 var _cfg: BalanceConfig
@@ -22,6 +24,7 @@ var _live: bool = false
 
 func _ready() -> void:
 	_round.finished.connect(_report)
+	_round.cue.connect(cue.emit)
 
 
 func setup(params: Dictionary) -> void:

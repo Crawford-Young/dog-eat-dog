@@ -545,3 +545,17 @@ func test_day_progress_only_counts_counted_slots() -> void:
 func test_day_progress_of_a_day_with_no_games_is_zero() -> void:
 	var sick_day: Array[String] = ["retire_offer", "sick"]
 	assert_eq(Difficulty.day_progress(sick_day, 1), 0.0)
+
+
+## The pan's slack is for the wrecked (#19): a half-landed drop is forgiven all
+## through the lowest clarity tier, and never from energy 40 up. The tier between
+## is left alone: the slack fades out just past 20.
+func test_the_pan_forgives_a_half_landed_step_only_for_a_wrecked_dog() -> void:
+	var cfg := BalanceConfig.new()
+	for energy in range(0, 101):
+		var tier := Difficulty.clarity_tier(energy)
+		var forgiven: bool = Difficulty.cooking_params(energy, cfg).tolerance >= 0.5
+		if tier == 0:
+			assert_true(forgiven, "energy %d" % energy)
+		elif tier >= 2:
+			assert_false(forgiven, "energy %d" % energy)

@@ -1,7 +1,7 @@
 extends Control
 
-## Dev-only lab for the lose-face games (issue #27), none of which the day hosts
-## yet: any microgame alone, a fun night, a hazard or the boss over a live inbox,
+## Dev-only lab for the lose-face games (issue #27), so none has to be waited for:
+## any microgame alone, a fun night, a hazard or the boss over a live inbox,
 ## and the obituary of everything lost since the lab opened. `just face-lab`.
 ## Results are shown raw: like the playtest lab, this is no player-facing screen.
 
@@ -65,7 +65,11 @@ func _add_button(label: String, on_pressed: Callable) -> void:
 
 
 func _play_microgame(key: String) -> void:
-	_open(MicrogameScreen, {"spec": MicrogameTable.spec(key, cfg), "fail_gag_seconds": cfg.micro_gag_seconds})
+	_open(MicrogameScreen, {
+		"spec": MicrogameTable.spec(key, cfg),
+		"fail_gag_seconds": cfg.micro_gag_seconds,
+		"input_grace": cfg.micro_input_grace_seconds,
+	})
 
 
 ## A fun night on the first day it can happen, however unlikely tonight was.

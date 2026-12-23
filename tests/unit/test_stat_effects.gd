@@ -597,3 +597,22 @@ func test_an_evening_with_no_swings_carries_none() -> void:
 			state, cfg)
 	assert_eq(state.evening_swing, 0.0)
 	assert_eq(state.reputation, 0.5)
+
+
+## Recency, as the league needs it (#19: "a season mostly remembers its last
+## days"): one work day outweighs all before it, and no one slot decides a day.
+func test_a_work_day_outweighs_the_past_and_no_slot_outweighs_the_day() -> void:
+	assert_between(cfg.reputation_day_weight(), 0.5, 0.65)
+	for weight: float in [cfg.reputation_weight_work_am, cfg.reputation_weight_lunch,
+			cfg.reputation_weight_work_pm]:
+		assert_lt(weight, 0.5)
+	assert_lt(cfg.reputation_weight_lunch, cfg.reputation_weight_work_am, "lunch counts a little")
+
+
+## Dinner's skill (#19): by morning a perfect pan beats a ruined one by more than
+## a lost game costs, and by less than a bed band, so bedtime stays the bigger call.
+func test_a_good_cook_beats_a_bad_one_by_less_than_a_bed_band() -> void:
+	var carried := cfg.energy_carry_weight * (cfg.cook_energy_max - cfg.cook_energy_min)
+	var band: float = (1.0 - cfg.energy_carry_weight) \
+			* (cfg.sleep_energy["mid"] - cfg.sleep_energy["late"])
+	assert_between(carried, cfg.fail_energy_cost, band)

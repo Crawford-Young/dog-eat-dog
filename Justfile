@@ -33,9 +33,14 @@ autoplay *args:
 face-lab:
     "{{godot}}" --path . res://scenes/dev/face_lab.tscn
 
-# import assets headlessly (after adding/editing scenes or assets)
+# import assets headlessly (after adding/editing scenes or assets); node_modules is kept out of the scan
 import:
+    if [ -d node_modules ]; then touch node_modules/.gdignore; fi
     "{{godot}}" --headless --path . --import
+
+# make every sound in assets/sfx (tools/make_sfx.gd), then import them
+sfx: && import
+    "{{godot}}" --headless --path . -s res://tools/make_sfx.gd
 
 # rebuild global script-class cache (after adding any class_name script)
 cache:
@@ -50,3 +55,7 @@ export-web *flags:
 # serve the web build locally
 serve:
     npx serve build/web -p 8060
+
+# play the web build in Chrome: ordinary days, a fun night, a sick day, or just the ones named (needs just export-web, pnpm install, Google Chrome)
+web-day *scenarios:
+    GODOT="{{godot}}" node tests/web/web_day.mjs {{scenarios}}

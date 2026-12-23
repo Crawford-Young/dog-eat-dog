@@ -24,6 +24,8 @@ var warning: bool = false
 ## The dog's standing among its coworkers. game.gd starts it on the run's own
 ## league stream, so it is unseated until then.
 var league := League.new()
+## Every way this dog has lost face, for the ending (#27).
+var obituary := Obituary.new()
 var coffee_today: bool = false
 var snack_today: bool = false
 var sick_today: bool = false
@@ -43,6 +45,17 @@ func record_score(score: float, weight: float) -> void:
 ## A flat change to reputation (a bump or a debit), kept within 0..1.
 func bump_reputation(delta: float) -> void:
 	reputation = clampf(reputation + delta, 0.0, 1.0)
+
+
+## Enters `result` in the obituary if it was a loss with a name: a microgame's own
+## key and line, or the slot's.
+func remember_loss(slot: String, result: Dictionary) -> void:
+	if not result.get("failed", false):
+		return
+	var key: String = result.get("key", slot)
+	var dumb_way := Obituary.dumb_way_for(key)
+	if dumb_way != "":
+		obituary.record(key, dumb_way, day, slot)
 
 
 ## Recomputes the ceiling and pulls current energy down under it. Called

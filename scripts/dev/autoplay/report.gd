@@ -8,8 +8,8 @@ const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
 ## Report order: the day's slots as they run.
 const SLOT_ORDER: Array[String] = [
 	"wake", "retire_offer", "sick", "brush", "shower", "clothes", "breakfast",
-	"drive", "coffee", "work_am", "lunch", "work_pm", "drive_home", "dinner", "cooking",
-	"freetime", "sleep",
+	"drive", "coffee", "work_am", "lunch", "work_pm", "fun_night", "drive_home", "dinner",
+	"cooking", "freetime", "sleep",
 ]
 
 
@@ -41,6 +41,9 @@ static func markdown(t: Dictionary) -> String:
 	var lines: Array[String] = []
 	lines.append("## autoplay: profile %s, seed %d, days %d" % [t.profile, t.seed, t.days])
 	lines.append("")
+	if t.get("tune", "") != "":
+		lines.append("- tuned: %s" % t.tune)
+		lines.append("")
 	lines.append("Policy:")
 	for row in Profiles.policy_rows(Profiles.PROFILES[t.profile]):
 		lines.append("- %s" % row)
@@ -77,6 +80,13 @@ static func markdown(t: Dictionary) -> String:
 		t.final_day, t.final_rank, "" if standing == "" else " " + standing,
 		t.final_savings, t.retirement_target,
 	])
+	lines.append("- reputation: %.2f" % t.get("final_reputation", 0.0))
+	lines.append("- microgames: %s" % _microgames_text(t.get("microgames", {})))
+	lines.append("- reputation at the close: %s" % _closes_text(t.get("closes", [])))
+	lines.append("- reputation moves (mean x times): %s" % _moves_text(t.get("moves", [])))
+	lines.append("- watched shifts: %d" % t.get("moves", []).filter(
+			func(move: Dictionary) -> bool: return move.watched).size())
+	lines.append("- dinners: %s" % _dinners_text(t.get("evenings", [])))
 	lines.append("- season ends: %s" % _season_counts(t.get("seasons", [])))
 	lines.append("- season log: %s" % _season_log(t.get("seasons", [])))
 	lines.append("- chores skipped: %s" % _skips_text(t.skips))
@@ -93,6 +103,60 @@ static func _activities_text(activities: Dictionary) -> String:
 		if activities[kind] > 0:
 			parts.append("%s %d" % [kind, activities[kind]])
 	return "none" if parts.is_empty() else ", ".join(parts)
+
+
+## "won 2, lost 1 (printer 2-1)": the total, then each key's won-lost.
+static func _microgames_text(microgames: Dictionary) -> String:
+	var won := 0
+	var lost := 0
+	var parts := PackedStringArray()
+	for key in microgames:
+		won += microgames[key].won
+		lost += microgames[key].lost
+		parts.append("%s %d-%d" % [key, microgames[key].won, microgames[key].lost])
+	var total := "won %d, lost %d" % [won, lost]
+	return total if parts.is_empty() else "%s (%s)" % [total, ", ".join(parts)]
+
+
+static func _closes_text(closes: Array) -> String:
+	if closes.is_empty():
+		return "none"
+	return "mean %.2f over %d days" % [_mean(closes, "reputation"), closes.size()]
+
+
+## Reputation by what moved it, in the order each first did. A source that never
+## moved it is left out.
+static func _moves_text(moves: Array) -> String:
+	var parts := PackedStringArray()
+	var by_source := _grouped(moves, "source")
+	for source: String in by_source:
+		var rows: Array = by_source[source]
+		if rows.any(func(move: Dictionary) -> bool: return move.reputation != 0.0):
+			parts.append("%s %+.3f x%d" % [source, _mean(rows, "reputation"), rows.size()])
+	return "none" if parts.is_empty() else ", ".join(parts)
+
+
+static func _dinners_text(evenings: Array) -> String:
+	var parts := PackedStringArray()
+	var by_dinner := _grouped(evenings, "dinner")
+	for dinner: String in ["cook", "takeout"]:
+		if by_dinner.has(dinner):
+			var rows: Array = by_dinner[dinner]
+			parts.append("%s %d (%+.1f energy, bed %s)" % [dinner, rows.size(),
+					_mean(rows, "energy"), DayClock.format_minutes(roundi(_mean(rows, "bed_minute")))])
+	return "none" if parts.is_empty() else ", ".join(parts)
+
+
+## `rows` in groups by their `key`, in the order each value first turns up.
+static func _grouped(rows: Array, key: String) -> Dictionary:
+	var out := {}
+	for row: Dictionary in rows:
+		out.get_or_add(row[key], []).append(row)
+	return out
+
+
+static func _mean(rows: Array, key: String) -> float:
+	return _sum(rows.map(func(row: Dictionary) -> float: return row[key])) / rows.size()
 
 
 static func json(t: Dictionary) -> String:

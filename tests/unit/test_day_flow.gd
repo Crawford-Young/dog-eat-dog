@@ -46,6 +46,12 @@ func _fresh_main(stamp_hold := 0.0) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = main.cfg.duplicate()
 	main.cfg.stamp_hold_seconds = stamp_hold
+	# Day 1 without its lessons: test_walkthrough covers them.
+	main.cfg.walkthrough_days = 0
+	main.cfg.stamp_line_hold_seconds = stamp_hold
+	# A walk past day 4 on a rolled seed is a plain one; test_office_floor has these.
+	main.cfg.fun_night_chance = 0.0
+	main.cfg.watched_shift_chance = 0.0
 	if stamp_hold <= 0.0:
 		main.cfg.read_base_seconds = 0.0
 		main.cfg.read_seconds_per_word = 0.0
@@ -507,6 +513,23 @@ func test_the_clock_draws_on_top_of_whatever_minigame_is_up() -> void:
 		main.get_node("%MinigameHost").get_index(),
 		"the minigame host draws after the clock, so it paints over it"
 	)
+
+
+## The road art scrolls white lane dashes under the clock, so its white, amber
+## and red need a dark edge. The zone colour tints the glyphs only.
+func test_the_clock_wears_a_dark_outline_in_every_zone() -> void:
+	var main := _fresh_main()
+	var clock_label: Label = main.get_node("%ClockLabel")
+	for spent in [0.0, main.cfg.morning_budget()]:
+		main.clock.spend(spent)
+		main._process(0.0)
+		assert_gte(clock_label.get_theme_constant("outline_size"), 4, "thick enough to read")
+		var outline := clock_label.get_theme_color("font_outline_color")
+		assert_lt(outline.get_luminance(), 0.1, "dark")
+		assert_eq(outline.a, 1.0, "solid")
+	assert_eq(clock_label.modulate, Color.WHITE, "a tint here would colour the outline too")
+	assert_eq(clock_label.self_modulate, Color.WHITE)
+	assert_eq(clock_label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
 func test_the_clock_runs_through_the_morning_and_stops_at_the_office() -> void:
@@ -1939,6 +1962,7 @@ func _evening_day(tune: Callable = Callable()) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = BalanceConfig.new()
 	main.cfg.stamp_hold_seconds = 0.0
+	main.cfg.stamp_line_hold_seconds = 0.0
 	main.cfg.temptation_pull_ceiling = 0.0
 	main.cfg.evening_book_asleep_chance = 0.0
 	if tune.is_valid():

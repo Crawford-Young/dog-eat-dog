@@ -15,7 +15,7 @@ env:
   # A CI run on a different patch release is not the gate the local runs were.
   GODOT_VERSION: 4.7.1
   # Floor for the GUT suite-size guard below. BUMP THIS when adding a test script.
-  EXPECTED_SCRIPTS: 56
+  EXPECTED_SCRIPTS: 66
 
 jobs:
   test:
@@ -163,7 +163,7 @@ jobs:
             exit 1
           fi
 
-          if grep "Storing File:" export.txt | grep -E "Storing File: *(res://)?(addons/gut/|tests/|node_modules/|scenes/dev/|scripts/dev/|package\.json|\.gutconfig\.json)"; then
+          if grep "Storing File:" export.txt | grep -E "Storing File: *(res://)?(addons/gut/|tests/|node_modules/|scenes/dev/|scripts/dev/|tools/|package\.json|\.gutconfig\.json)"; then
             echo "::error::Dev tooling shipped in the web pck (lines above)."
             exit 1
           fi

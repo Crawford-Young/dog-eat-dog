@@ -76,6 +76,8 @@ func play(slot: String, node: Node, day: int) -> void:
 			_cook(node)
 		"freetime":
 			_freetime(node, day)
+		"fun_night":
+			play_microgames(node)
 		_:
 			pass  # a text beat (sleep) is read out in full, never clicked past
 
@@ -96,9 +98,13 @@ static func _alive(node) -> bool:
 			and not node.is_queued_for_deletion()
 
 
+## `frames` of the node's own time: one an overlay has stopped is not being
+## played, so the count waits with it.
 func _wait(node: Node, frames: int) -> bool:
 	for i in maxi(frames, 1):
 		await ticked
+		while _alive(node) and not node.can_process():
+			await ticked
 	return _alive(node)
 
 
@@ -581,3 +587,141 @@ func _freetime(node: Node, day: int) -> void:
 
 func _push_toward(evening: EveningMinigame, to: Vector2) -> void:
 	hands.move_by((to - evening.cursor_position()).limit_length(profile.flick_px))
+
+
+# --- microgames (#27) ---------------------------------------------------------
+
+
+## Every microgame `holder` puts up, an office overlay's one or a fun night's
+## several: read each prompt, then play it by its verb. Reads the holder's
+## current_game() and the game's verb() and screen_at() only.
+func play_microgames(holder: Node) -> void:
+	var seen: MicrogameScene = null
+	for i in LOOP_CAP_FRAMES:
+		var game: MicrogameScene = holder.current_game()
+		if game != null and game != seen and game.is_running():
+			seen = game
+			await _micro(game)
+		if not await _wait(holder, 1):
+			return
+
+
+func _micro(game: MicrogameScene) -> void:
+	var read: Vector2 = profile.micro_read
+	if not await _wait(game, roundi(_rng.randf_range(read.x, read.y) * 60.0)):
+		return
+	var slip := _chance(profile.micro_slip)
+	var verb := game.verb()
+	if verb is HandsOffVerb:
+		if slip:
+			await _micro_click(game)
+	elif verb is PickVerb:
+		await _micro_pick(game, verb, slip)
+	elif verb is AimVerb:
+		await _micro_aim(game, verb)
+	elif await _travel(game, game.screen_at(MicroVerb.STAGE_CENTER)):
+		if verb is TapVerb:
+			await _micro_tap(game, verb)
+		elif verb is HoldVerb:
+			await _micro_hold(game, verb)
+		elif verb is MashVerb:
+			await _micro_mash(game)
+
+
+## Press where the pointer is, release a frame later. The release always goes
+## out, even when the press already ended the game.
+func _micro_click(game: MicrogameScene) -> bool:
+	hands.button(true)
+	var alive := await _wait(game, 1)
+	hands.button(false)
+	return alive and game.is_running()
+
+
+## Presses as the cursor comes to the middle of its window, or at once in a
+## window already half gone. A beat after the first is anticipated, not reacted to.
+func _micro_tap(game: MicrogameScene, verb: TapVerb) -> void:
+	var middle := (verb.window_from() + verb.window_to()) / 2.0
+	for beat in LOOP_CAP_FRAMES:
+		var error := roundi(_rng.randfn(0.0, profile.beat_sd) * 60.0)
+		var before := verb.cursor()
+		if not await _wait(game, 1) or not game.is_running():
+			return
+		var speed := verb.cursor() - before
+		# Off the middle and leaving: the next chance is the way back, unless the
+		# window opened with the game and this is its only pass.
+		while (middle - verb.cursor()) * speed < 0.0 and verb.window_from() > 0.0:
+			before = verb.cursor()
+			if not await _wait(game, 1) or not game.is_running():
+				return
+			speed = verb.cursor() - before
+		var frames := roundi((middle - verb.cursor()) / speed) if speed != 0.0 else 0
+		if frames + error > 0:
+			if not await _wait(game, frames + error):
+				return
+		if not await _micro_click(game):
+			return
+
+
+## Hold to the band's middle and let go. A meter that sags is held again.
+func _micro_hold(game: MicrogameScene, verb: HoldVerb) -> void:
+	for attempt in LOOP_CAP_FRAMES:
+		if not game.is_running():
+			return
+		var target := (verb.band_from() + verb.band_to()) / 2.0 \
+				+ _rng.randfn(0.0, profile.hold_sd)
+		hands.button(true)
+		var alive := await _wait(game, 1)
+		while alive and game.is_running() and verb.progress() < target:
+			alive = await _wait(game, 1)
+		hands.button(false)
+		if not alive or not await _think(game):
+			return
+
+
+func _micro_mash(game: MicrogameScene) -> void:
+	var span: Vector2i = profile.mash_frames
+	for i in LOOP_CAP_FRAMES:
+		if not await _micro_click(game):
+			return
+		if not await _wait(game, _rng.randi_range(span.x, span.y) - 1):
+			return
+
+
+## Over to the right one, or with a slip its neighbour. When they change places
+## on the way over, it takes a reaction and another go.
+func _micro_pick(game: MicrogameScene, verb: PickVerb, slip: bool) -> void:
+	for i in LOOP_CAP_FRAMES:
+		if not game.is_running():
+			return
+		var seen := verb.options()
+		var column := seen.find(PickVerb.RIGHT)
+		if slip:
+			column = (column + 1) % seen.size()
+		if not await _travel(game, game.screen_at(verb.column_center(column))):
+			return
+		if verb.options() == seen:
+			await _micro_click(game)
+			return
+		if not await _think(game):
+			return
+
+
+## Under the target and along with it for a reaction, then the shot, off by
+## the profile's aim error.
+func _micro_aim(game: MicrogameScene, verb: AimVerb) -> void:
+	if not await _travel(game, game.screen_at(Vector2(verb.target_x(), 0.8))):
+		return
+	var x := verb.target_x()
+	var drift := 0.0
+	for i in _react_frames():
+		if not await _wait(game, 1) or not game.is_running():
+			return
+		drift = verb.target_x() - x
+		x = verb.target_x()
+		hands.move_to(game.screen_at(Vector2(x, 0.8)))
+	# Ahead of the target by as far as it drifts while the ball rolls.
+	var lead: float = drift * 60.0 * profile.aim_lead
+	var at := clampf(x + lead + _rng.randfn(0.0, profile.aim_sd), 0.0, 1.0)
+	hands.move_to(game.screen_at(Vector2(at, 0.8)))
+	if await _wait(game, 1):
+		await _micro_click(game)

@@ -4,15 +4,18 @@ extends SceneTree
 ## reports how long every slot takes, which is what sets the minigame time
 ## limits (issue #17). Dev tooling only; scripts/dev is excluded from export.
 ##
-##   just autoplay days=30 seed=1 profile=sharp [out=path.json]
+##   just autoplay days=30 seed=1 profile=sharp [out=path.json] [tune=key:value,...]
 ##
 ## Args (key=value after --):
 ##   days     days to play (default 3); the run also ends at retirement
 ##   seed     seeds both the game (RngSource) and the bot's own choices
-##   profile  sharp | sloppy (default sharp)
+##   profile  sharp | sloppy | middling (default sharp)
 ##   out      optional path for a JSON copy of the report (no wall time).
 ##            just passes args through sh unquoted, so on Windows write the
 ##            path with forward slashes: out=C:/tmp/run.json
+##   tune     numeric BalanceConfig tunables to change for this run only, so a
+##            value can be tried, or an event switched off, against the same
+##            seed: tune=hazard_chance:0,boss_walk_chance:0
 ##
 ## Profiles (full knobs in autoplay/profiles.gd):
 ##   sharp   skilled player: 0.8-1.0 s to take in each new screen, then
@@ -24,19 +27,28 @@ extends SceneTree
 ##           error and late passes, ~40 wpm with 6% typos (and 6% of sorts
 ##           in the wrong bin), short brush strokes, fumbled drops, wrong
 ##           gestures, skips 15% of chores.
+##   middling  ordinary player: every skill knob halfway between the two
+##             (1.0-1.3 s to take in a screen, ~55 wpm with 3.5% typos, skips
+##             7.5% of chores).
 ##
 ## Policy, deterministic per profile:
-##                    sharp            sloppy
-##   orient           0.8-1.0 s        1.2-1.6 s (every hosted screen)
-##   coffee           both, else       water
-##                    coffee, else water (the first it can afford)
-##   dinner           cook every 2nd   cook every 3rd day, else takeout
-##                    day, else        (cook when takeout is unaffordable,
-##                    takeout          either profile)
-##   free time        starts a book,   starts one of the other four, a
-##                    then logs off    different one each day, logs off after 2
-##                    (the pull can start others before or after)
-##   retire offer     take it          take it (ends the run either way)
+##                 sharp              sloppy             middling
+##   orient        0.8-1.0 s          1.2-1.6 s          1.0-1.3 s
+##   coffee        both, else         water              coffee, else water
+##                 coffee, else water                    (the first it can afford)
+##   dinner        cook every 2nd     cook every 3rd     cook every 2nd day,
+##                 day, else takeout  day, else takeout  else takeout
+##                 (any profile cooks when takeout is unaffordable)
+##   free time     starts a book,     starts one of the  starts one of book,
+##                 then logs off      other four, a      games, episode,
+##                                    different one      friends in turn,
+##                                    each day, logs     logs off after 2
+##                                    off after 2
+##                 (the pull can start others before or after)
+##   microgames    reads for          reads for          reads for
+##                 0.4-0.6 s, wrong   0.7-1.1 s, wrong   0.55-0.85 s, wrong
+##                 move 3%            move 25%           move 14%
+##   retire offer  take it            take it            take it (ends the run)
 ##
 ## Measurement: a slot's seconds are frames/60 while its node is hosted.
 ## The office stamp gags (warning, rank news, late arrival) host no scene, so
@@ -57,16 +69,21 @@ const IDLE_STALL_SECONDS := 30
 ## Generous: a sloppy day runs a few simulated minutes.
 const BUDGET_SECONDS_PER_DAY := 1200
 
-var _args := {"days": 3, "seed": 1, "profile": "sharp", "out": ""}
+var _args := {"days": 3, "seed": 1, "profile": "sharp", "out": "", "tune": ""}
 var _game: Control
 var _host: Control
 var _summary: Control
 var _ending: Control
+var _office: OfficeFloor
 var _hands: Hands
 var _player: Player
 var _scene_slots := {}
 var _frame := 0
 var _idle_frames := 0
+var _lesson_frames := 0
+## The lessons closed, in order. Printed after the report, never in it.
+var _lessons: Array[String] = []
+var _owes_frame := false
 var _summary_frames := 0
 var _summary_pending := false
 var _done := false
@@ -77,6 +94,11 @@ var _current_id := 0
 var _current_slot := ""
 var _current_start := 0
 var _woken_day := 0
+## The office overlay last handed to the bot (#27); it plays over the hosted game.
+var _overlay_id := 0
+## Reputation as of the last move noted, and as the last league close read it.
+var _noted_reputation := 0.0
+var _closed_reputation := 0.0
 
 ## Everything the report reads.
 var _tally := {
@@ -108,6 +130,16 @@ var _tally := {
 	## Every league season that ended (#19): run day, role, seat of seats, and
 	## what it settled to, read off the league once per day at the summary.
 	"seasons": [],
+	## Microgames by key, {won, lost}: the overlays' and the fun nights' (#27).
+	"microgames": {},
+	## Every slot and overlay that finished, in order: {day, source, watched,
+	## reputation, energy}, the last two what it changed (#19, #27).
+	"moves": [],
+	## What the league read at each day's close: {day, role, seat, of, reputation}.
+	"closes": [],
+	## Each dinner: {day, dinner, energy, bed_minute}. Energy is the whole net, a
+	## lost pan's loss cost and all. A fun night has none.
+	"evenings": [],
 }
 
 
@@ -116,7 +148,7 @@ func _initialize() -> void:
 	var error := _parse_args(OS.get_cmdline_user_args())
 	if error != "":
 		print("autoplay: %s" % error)
-		print("usage: just autoplay days=N seed=S profile=%s [out=path.json]" % "|".join(Profiles.names()))
+		print("usage: just autoplay days=N seed=S profile=%s [out=path.json] [tune=key:value,...]" % "|".join(Profiles.names()))
 		_done = true
 		quit(2)
 		return
@@ -124,6 +156,7 @@ func _initialize() -> void:
 	# off makes sure no two are ever merged into one relative.
 	Input.use_accumulated_input = false
 	_game = MAIN.instantiate()
+	_game.cfg = _tuned(_game.cfg)
 	_game.rng = RngSource.seeded(_args.seed)
 	for slot in _game.SCENES:
 		var path: String = _game.SCENES[slot].resource_path
@@ -132,6 +165,11 @@ func _initialize() -> void:
 	_host = _game.get_node("%MinigameHost")
 	_summary = _game.get_node("%Summary")
 	_ending = _game.get_node("%Ending")
+	_office = _game.get_node("%OfficeFloor")
+	_office.microgame_finished.connect(_record_microgame)
+	_office.microgame_finished.connect(
+			func(result: Dictionary) -> void: _note_move(result.key, false, 0.0))
+	_noted_reputation = _game.state.reputation
 	_hands = Hands.new(root)
 	var profile: Dictionary = Profiles.PROFILES[_args.profile]
 	_player = Player.new(_hands, profile, _args.seed * 7919 + Profiles.names().find(_args.profile))
@@ -153,13 +191,41 @@ func _parse_args(user_args: PackedStringArray) -> String:
 				_args.profile = parts[1]
 			"out":
 				_args.out = parts[1]
+			"tune":
+				var error := _check_tune(parts[1])
+				if error != "":
+					return error
+				_args.tune = parts[1]
 	if _args.days < 1:
 		return "days must be at least 1"
 	return ""
 
 
+func _check_tune(tune: String) -> String:
+	var cfg := BalanceConfig.new()
+	for pair in tune.split(",", false):
+		var parts := pair.split(":")
+		if parts.size() != 2 or not parts[1].is_valid_float():
+			return "tune wants key:number, got '%s'" % pair
+		if typeof(cfg.get(parts[0])) not in [TYPE_INT, TYPE_FLOAT]:
+			return "no numeric tunable '%s'" % parts[0]
+	return ""
+
+
+## The game's own config with this run's tunables on top. A copy: the shipped one
+## is a shared resource.
+func _tuned(shipped: BalanceConfig) -> BalanceConfig:
+	var cfg: BalanceConfig = shipped.duplicate()
+	for pair in (_args.tune as String).split(",", false):
+		var parts := pair.split(":")
+		cfg.set(parts[0], parts[1].to_float())
+	return cfg
+
+
 func _process(_delta: float) -> bool:
 	if _done:
+		return false
+	if _close_lesson():
 		return false
 	_frame += 1
 	_hands.tick()
@@ -167,8 +233,29 @@ func _process(_delta: float) -> bool:
 	if _done:
 		return false
 	_player.ticked.emit()
+	_owes_frame = _game.is_teaching()
 	_check_stalls()
 	return false
+
+
+## Day 1's walkthrough holds the day. Its frames are neither counted nor played,
+## so the run goes on exactly as one without (#29). A lesson the bot's own input
+## brought up held back the rest of that frame, which the bot has played, so the
+## frame it closes on only makes that good. Any other cost the day nothing.
+func _close_lesson() -> bool:
+	if not _game.is_teaching():
+		return false
+	var key: String = _game.walkthrough().key()
+	_hands.key(KEY_ENTER, true)
+	_hands.key(KEY_ENTER, false)
+	if not _game.is_teaching():
+		_lessons.append(key)
+		_lesson_frames = 0
+		return _owes_frame
+	_lesson_frames += 1
+	if _lesson_frames > IDLE_STALL_SECONDS * FPS:
+		_stall("lesson '%s' would not close" % key)
+	return true
 
 
 # --- hosting ----------------------------------------------------------------
@@ -190,6 +277,10 @@ func _observe() -> void:
 			_close_current()
 		if hosted != null:
 			_open(hosted)
+	var overlay := _office.overlay()
+	if overlay != null and overlay.get_instance_id() != _overlay_id:
+		_overlay_id = overlay.get_instance_id()
+		_player.play_microgames(overlay)
 	if _ending.visible:
 		_tally.retired_day = _game.state.day
 		_finish()
@@ -198,6 +289,7 @@ func _observe() -> void:
 		_summary_frames += 1
 		if not _summary_pending:
 			_summary_pending = true
+			_record_close()
 			_record_season()
 			if _game.state.day >= _args.days:
 				_finish()
@@ -207,6 +299,21 @@ func _observe() -> void:
 		_summary_frames = 0
 		_summary_pending = false
 	_idle_frames = _idle_frames + 1 if hosted == null and not _summary.visible else 0
+
+
+## What the league read at the day's close. An evening moves reputation after it,
+## so this is not what the summary opens on.
+func _record_close() -> void:
+	var close: Dictionary = _game.state.league.last_close
+	if close.is_empty() or close.run_day != _game.state.day:
+		return
+	_tally.closes.append({
+		"day": close.run_day,
+		"role": League.role_name(close.role),
+		"seat": close.seat,
+		"of": close.rows.size(),
+		"reputation": _closed_reputation,
+	})
 
 
 ## The day's league close, if it ended a season. The summary is up once per
@@ -251,9 +358,12 @@ func _open(node: Node) -> void:
 	# Connected after game.gd's handler, so its stamps are visible here.
 	var slot := _current_slot
 	var rank: int = _game.state.rank
-	(node as Minigame).finished.connect(
-		func(result: Dictionary) -> void: _record_score(slot, result, rank)
-	)
+	var watched := _office.is_watched()
+	var energy: float = _game.state.energy
+	(node as Minigame).finished.connect(func(result: Dictionary) -> void:
+		_record_score(slot, result, rank)
+		_note_move(slot, watched, _game.state.energy - energy)
+		_record_evening(slot, result, _game.state.energy - energy))
 	if slot == "drive":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
 			_tally.margins.append(_game.clock.remaining() - _game.clock.overrun())
@@ -262,7 +372,44 @@ func _open(node: Node) -> void:
 	if slot == "drive_home":
 		(node as Minigame).finished.connect(func(_result: Dictionary) -> void:
 			_tally.home_margins.append(_game.cfg.home_budget() - _game.clock.elapsed))
+	if slot == "fun_night":
+		(node as FunNight).game_played.connect(_record_microgame)
 	_player.play(_current_slot, node, _game.state.day)
+
+
+## One finished slot or overlay and what it changed. Reputation is measured from
+## the last move, because an overlay moves it in the middle of a slot.
+func _note_move(source: String, watched: bool, energy: float) -> void:
+	_tally.moves.append({
+		"day": _game.state.day,
+		"source": source,
+		"watched": watched,
+		"reputation": _game.state.reputation - _noted_reputation,
+		"energy": energy,
+	})
+	_noted_reputation = _game.state.reputation
+	if Slots.is_a(source, Slots.LEAGUE_CLOSE):
+		_closed_reputation = _noted_reputation
+
+
+## Tonight's dinner, and the bed minute it led to.
+func _record_evening(slot: String, result: Dictionary, energy: float) -> void:
+	var evenings: Array = _tally.evenings
+	match slot:
+		"dinner":
+			evenings.append({
+				"day": _game.state.day, "dinner": result.choice, "energy": energy,
+				"bed_minute": 0.0,
+			})
+		"cooking":
+			evenings[-1].energy = energy
+		"freetime":
+			evenings[-1].bed_minute = result.bed_minute
+
+
+func _record_microgame(result: Dictionary) -> void:
+	var tally: Dictionary = _tally.microgames.get_or_add(result.key, {"won": 0, "lost": 0})
+	tally["lost" if result.failed else "won"] += 1
 
 
 func _record_score(slot: String, result: Dictionary, rank: int) -> void:
@@ -329,6 +476,7 @@ func _finish() -> void:
 		_close_current()
 	var tally := _final_tally()
 	print(Report.markdown(tally))
+	print("lessons closed: %s" % " ".join(_lessons))
 	if _args.out != "":
 		var file := FileAccess.open(_args.out, FileAccess.WRITE)
 		if file == null:
@@ -347,10 +495,12 @@ func _final_tally() -> Dictionary:
 		"profile": _args.profile,
 		"seed": _args.seed,
 		"days": _args.days,
+		"tune": _args.tune,
 		"skips": _player.skips.duplicate(),
 		"final_day": _game.state.day,
 		"final_rank": League.role_name(_game.state.rank),
 		"final_standing": "#%d of %d" % [_game.state.league.seat, _game.state.league.seats()],
+		"final_reputation": _game.state.reputation,
 		"final_savings": _game.state.wallet.savings,
 		"retirement_target": _game.cfg.retirement_target,
 		"frames": _frame,

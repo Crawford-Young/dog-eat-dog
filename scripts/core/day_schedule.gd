@@ -14,6 +14,9 @@ const DEFAULT_SLOTS: Array[String] = ["wake", "brush", "shower", "clothes",
 ## Wave-1 name kept as an alias — test_day_flow.gd's scene smoke walk still
 ## reads DaySchedule.SLOTS to drive main.tscn through a default day.
 const SLOTS := DEFAULT_SLOTS
+## A mandatory fun night takes the whole evening: the drive home, dinner and free
+## time with it (#27).
+const FUN_NIGHT_EVENING: Array[String] = ["fun_night", "sleep"]
 
 var _slots: Array[String] = DEFAULT_SLOTS
 var _index: int = 0
@@ -50,6 +53,11 @@ func set_slots(slots: Array[String]) -> void:
 func insert_next(slot: String) -> void:
 	_slots = _slots.duplicate()
 	_slots.insert(_index + 1, slot)
+
+
+## Swaps everything after the current slot for `slots`, for today only.
+func replace_rest(slots: Array[String]) -> void:
+	_slots = _slots.slice(0, _index + 1) + slots
 
 
 func current() -> String:

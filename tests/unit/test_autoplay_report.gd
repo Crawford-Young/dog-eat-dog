@@ -5,6 +5,7 @@ extends GutTest
 
 const Report := preload("res://scripts/dev/autoplay/report.gd")
 const Profiles := preload("res://scripts/dev/autoplay/profiles.gd")
+const Player := preload("res://scripts/dev/autoplay/player.gd")
 
 
 func _tally() -> Dictionary:
@@ -186,3 +187,164 @@ func test_the_season_count_includes_the_strips() -> void:
 	assert_string_contains(markdown,
 			"- season ends: 2 (promoted 0, relegated 0, title 1, stripped 1, none 0)")
 	assert_string_contains(markdown, "d2 mailroom #7/8 title_stripped")
+
+
+## Lose face (#27): what a run cost the dog's name, and every microgame by key.
+func test_the_report_prints_the_reputation_and_the_microgames() -> void:
+	var tally := _tally()
+	tally["final_reputation"] = 0.4567
+	tally["microgames"] = {
+		"printer": {"won": 2, "lost": 1}, "bowling": {"won": 0, "lost": 3},
+	}
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown, "- reputation: 0.46\n")
+	assert_string_contains(markdown, "- microgames: won 2, lost 4 (printer 2-1, bowling 0-3)\n")
+	assert_eq(JSON.parse_string(Report.json(tally)).microgames.printer.lost, 1.0)
+
+
+func test_a_tally_without_microgames_still_prints() -> void:
+	assert_string_contains(Report.markdown(_tally()), "- microgames: won 0, lost 0\n")
+
+
+func test_fun_night_sits_with_the_evening_in_the_table() -> void:
+	var tally := _tally()
+	tally["seconds"] = {"sleep": [4.0], "fun_night": [30.0], "work_pm": [25.0]}
+	var markdown := Report.markdown(tally)
+	assert_lt(markdown.find("| work_pm |"), markdown.find("| fun_night |"))
+	assert_lt(markdown.find("| fun_night |"), markdown.find("| sleep |"))
+
+
+## A stopped game is not being played, so none of the bot's time on it passes.
+func test_the_bot_waits_out_a_game_an_overlay_has_stopped() -> void:
+	var player := Player.new(null, Profiles.PROFILES.sharp, 1)
+	var node := Node.new()
+	add_child_autofree(node)
+	var done := [false]
+	var wait := func() -> void:
+		await player._wait(node, 3)
+		done[0] = true
+	wait.call()
+	player.ticked.emit()
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in 10:
+		player.ticked.emit()
+	assert_false(done[0], "ten frames under an overlay count for nothing")
+	node.process_mode = Node.PROCESS_MODE_INHERIT
+	player.ticked.emit()
+	assert_false(done[0])
+	player.ticked.emit()
+	assert_true(done[0])
+
+
+## The whole bot, on the real day 1 (#29): it exits 1 when a lesson will not
+## close or the day stalls. The sharp bot cooks that night, so the pan's lessons
+## are in it.
+func test_the_bot_plays_day_one_through_its_lessons() -> void:
+	var cfg: BalanceConfig = load("res://resources/balance_default.tres")
+	assert_gte(cfg.walkthrough_days, 1, "the lessons are on")
+	var printed := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "60",
+			"--path", ProjectSettings.globalize_path("res://"),
+			"-s", "res://scripts/dev/autoplay.gd", "--", "days=1", "seed=1"], printed, true)
+	var report: String = printed[0]
+	assert_eq(code, 0, report.right(2000))
+	for slot in ["wake", "drive_home", "cooking", "freetime", "sleep"]:
+		assert_ne(_row(report, slot), "", "%s was played" % slot)
+	var closed := report.get_slice("lessons closed: ", 1).get_slice("\n", 0).split(" ")
+	for key in ["wake", "drive", "work_pm", "drive_home", "cooking_tap"]:
+		assert_has(closed, key, "its lesson came up and was closed")
+
+
+## What moved the standing (#19, #27): every change to reputation and energy by
+## its source, the reputation each league close read, and what dinner paid.
+func _moves() -> Array:
+	return [
+		{"day": 1, "source": "work_am", "watched": false, "reputation": 0.1, "energy": -12.0},
+		{"day": 2, "source": "work_am", "watched": true, "reputation": -0.2, "energy": -12.0},
+		{"day": 2, "source": "printer", "watched": false, "reputation": -0.03, "energy": 0.0},
+		{"day": 2, "source": "cooking", "watched": false, "reputation": 0.0, "energy": 11.0},
+	]
+
+
+func test_the_report_prints_what_moved_reputation() -> void:
+	var tally := _tally()
+	tally["moves"] = _moves()
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown,
+			"- reputation moves (mean x times): work_am -0.050 x2, printer -0.030 x1\n",
+			"a source that never moved it is left out")
+	assert_string_contains(markdown, "- watched shifts: 1\n")
+	assert_eq(JSON.parse_string(Report.json(tally)).moves.size(), 4)
+
+
+func test_the_report_prints_the_reputation_the_league_read() -> void:
+	var tally := _tally()
+	tally["closes"] = [{"day": 1, "reputation": 0.4}, {"day": 2, "reputation": 0.7}]
+	assert_string_contains(Report.markdown(tally), "- reputation at the close: mean 0.55 over 2 days\n")
+
+
+func test_the_report_prints_what_each_dinner_paid_and_the_bed_it_led_to() -> void:
+	var tally := _tally()
+	tally["evenings"] = [
+		{"day": 1, "dinner": "takeout", "energy": 8.0, "bed_minute": 1340.0},
+		{"day": 2, "dinner": "cook", "energy": 11.0, "bed_minute": 1350.0},
+		{"day": 3, "dinner": "cook", "energy": 2.0, "bed_minute": 1360.0},
+	]
+	assert_string_contains(Report.markdown(tally),
+			"- dinners: cook 2 (+6.5 energy, bed 22:35), takeout 1 (+8.0 energy, bed 22:20)\n")
+
+
+func test_a_tally_without_moves_closes_or_dinners_still_prints() -> void:
+	var markdown := Report.markdown(_tally())
+	assert_string_contains(markdown, "- reputation moves (mean x times): none\n")
+	assert_string_contains(markdown, "- reputation at the close: none\n")
+	assert_string_contains(markdown, "- dinners: none\n")
+
+
+## A run under other tunables says so, so it can't pass for the shipped game.
+func test_the_report_names_the_tunables_a_run_changed() -> void:
+	assert_false(Report.markdown(_tally()).contains("- tuned:"))
+	var tally := _tally()
+	tally["tune"] = "hazard_chance:0"
+	assert_string_contains(Report.markdown(tally), "- tuned: hazard_chance:0\n")
+
+
+## autoplay.gd seeds the player's rng with a profile's position in names(), so
+## sharp's and sloppy's must not move, or their reports change for a seed.
+func test_a_new_profile_leaves_the_older_ones_in_place() -> void:
+	assert_eq(Profiles.names(), ["sharp", "sloppy", "middling"])
+
+
+func test_every_profile_has_the_same_knobs() -> void:
+	var knobs: Array = Profiles.PROFILES.sharp.keys()
+	knobs.sort()
+	for name in Profiles.names():
+		var own: Array = Profiles.PROFILES[name].keys()
+		own.sort()
+		assert_eq(own, knobs, name)
+
+
+## The ordinary player: every skill halfway between the other two, a whole
+## number's half rounded toward sloppy. The policy knobs are habits, not skills.
+func test_every_middling_skill_is_the_midpoint_of_sharp_and_sloppy() -> void:
+	for knob: String in Profiles.PROFILES.sharp:
+		if knob in ["coffee", "cook_every", "evening", "evening_plays", "retire"]:
+			continue
+		var sharp: Variant = Profiles.PROFILES.sharp[knob]
+		var sloppy: Variant = Profiles.PROFILES.sloppy[knob]
+		var middling: Variant = Profiles.PROFILES.middling[knob]
+		var vector: bool = sharp is Vector2 or sharp is Vector2i
+		for i in 2 if vector else 1:
+			var a: float = sharp[i] if vector else sharp
+			var b: float = sloppy[i] if vector else sloppy
+			var half := (a + b) / 2.0
+			if typeof(sharp) in [TYPE_INT, TYPE_VECTOR2I]:
+				half = ceilf(half) if b > a else floorf(half)
+			assert_almost_eq(float(middling[i] if vector else middling), half, 0.00001, knob)
+
+
+func test_middlings_policy_is_an_ordinary_players() -> void:
+	var rows := Profiles.policy_rows(Profiles.PROFILES.middling)
+	assert_has(rows, "coffee: coffee, else water")
+	assert_has(rows, "dinner: cook every 2 days, takeout otherwise (cook when takeout is unaffordable)")
+	assert_has(rows, "free time: starts book / games / episode / friends, logs off after 2")

@@ -140,7 +140,7 @@ func test_escape_backs_out_and_hands_the_cursor_back() -> void:
 	var node: Minigame = lab.ride()
 	await wait_process_frames(2)
 	assert_true(node.has_cursor())
-	lab._unhandled_input(event)
+	get_viewport().push_input(event)
 	assert_null(lab.ride())
 	assert_false(node.can_process(), "nor can it finish on its way out")
 	assert_true((lab.get_node("%Setup") as Control).visible)

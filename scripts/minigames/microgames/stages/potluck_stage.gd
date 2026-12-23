@@ -30,7 +30,7 @@ func show_state(verb: MicroVerb, pointer: Vector2) -> void:
 	for i in options.size():
 		var middle := pick.column_center(i).x
 		var is_up := i == picked or (picked < 0 and _is_over(pointer, i, options.size()))
-		_cover(_plates[options[i]], Rect2(middle - 0.11, DISH_Y + 0.1, 0.22, 0.12))
+		_cover(_plates[options[i]], Rect2(middle - 0.11, DISH_Y + 0.08, 0.22, 0.12))
 		_put(_dishes[options[i]], Vector2(middle, DISH_Y - (0.06 if is_up else 0.0)))
 		_dishes[options[i]].scale = Vector2.ONE * (1.15 if is_up else 1.0)
 	_bubble.visible = picked >= 0

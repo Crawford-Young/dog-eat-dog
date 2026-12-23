@@ -12,6 +12,10 @@ extends Control
 ## game, and every result carries score, skipped and failed.
 
 signal finished(result: Dictionary)
+## lesson() may read differently now (#29). Emit it before the new input is live.
+signal lesson_changed
+## Asks the host for a sound, a SoundCues name, as what it repeats shows (#11).
+signal cue(sound: String)
 
 ## Mirrors BalanceConfig.fail_gag_seconds, for a host that passes no params.
 const DEFAULT_FAIL_GAG_SECONDS := 1.5
@@ -92,6 +96,18 @@ func is_gagging() -> bool:
 ## game's gag here. Override to add a game's own (free time's cards).
 func holds_clock() -> bool:
 	return is_gagging()
+
+
+## The Lessons key for what this game wants from the player now (#29); "" means
+## the slot's own. Override in a game whose input changes as it goes,
+## and emit lesson_changed when it does.
+func lesson() -> String:
+	return ""
+
+
+## Esc was pressed while a lesson holds this game, which cannot hear it (#29).
+func escape() -> void:
+	pass
 
 
 ## Called once when the countdown runs out. Override to end the game.
@@ -186,7 +202,7 @@ func probe_detail() -> Dictionary:
 
 
 ## The game's art folder under assets/props (`props/<folder>/gag.png` draws
-## the loss gag). Each losable game overrides it; "" draws only the emoji.
+## the loss gag). A game with art overrides it; "" draws only the emoji.
 func _art_folder() -> String:
 	return ""
 

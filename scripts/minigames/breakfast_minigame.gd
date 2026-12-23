@@ -10,7 +10,8 @@ extends Minigame
 ## press: bright white-green for a hit, dim red for a miss.
 
 const BEAT_NAMES := ["toast!", "egg!", "cakes!"]
-const FAIL_GAG := "🍞🔥"
+## The stomach that out-growled the keynote (Obituary.SLOT_WAYS).
+const FAIL_GAG := "🎤😳"
 ## The pulse the active prop throbs at — white at rest, this at the peak.
 const PULSE_COLOR := Color(1.4, 1.4, 1.0)
 ## How long a press's hit/miss flash lasts before fading back to plain white.

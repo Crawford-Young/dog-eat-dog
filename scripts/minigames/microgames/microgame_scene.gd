@@ -6,7 +6,8 @@ extends Minigame
 ## mouse and shows what it says. A loss goes through _fail(), so it is a gag and
 ## one report like any other.
 ##
-## setup(): spec (MicrogameTable.spec()), rng, and optionally fail_gag_seconds.
+## setup(): spec (MicrogameTable.spec()), rng, and optionally fail_gag_seconds and
+## input_grace, the seconds the button is ignored at the start.
 ## The result adds key and group, and dumb_way on a loss.
 
 ## How each verb is played, or a row under its own key when the verb's line would
@@ -15,8 +16,11 @@ const HINTS := {
 	"karaoke": "click each note as it crosses the light",
 	"microwave_fish": "click while the fish is in the green",
 	"boss_walks_by": "click before the boss gets to the desk",
+	"standing_desk": "hold the mouse button, let go at the green line",
+	"potluck": "click the pie",
+	"fire_drill": "click the door under the exit sign",
 	"tap": "click at the right moment",
-	"hold": "hold the button, then let go",
+	"hold": "hold the mouse button, then let go",
 	"mash": "click as fast as you can",
 	"pick": "click the right one",
 	"aim": "aim with the mouse, then click",
@@ -42,9 +46,11 @@ var _verb: MicroVerb
 var _picture: MicroStage
 ## Where the pointer is, in the verb's units.
 var _pointer: Vector2 = MicroVerb.STAGE_CENTER
+var _input_grace: float = 0.0
 
 @onready var _prompt: Label = %PromptLabel
 @onready var _hint: Label = %HintLabel
+@onready var _dumb_way: Label = %DumbWayLabel
 @onready var _stage: Control = %Stage
 @onready var _bar: ProgressBar = %TimeBar
 
@@ -58,6 +64,7 @@ func setup(params: Dictionary) -> void:
 	_stage.add_child(_picture)
 	_picture.build(_spec, _prop)
 	_pointer = _on_stage(_stage.get_local_mouse_position() / _stage.size)
+	_input_grace = params.get("input_grace", 0.0)
 	_start(params.merged({"time_limit": _spec.seconds}))
 	_show_state()
 
@@ -105,10 +112,14 @@ func feed(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			_verb.release(_pointer)
-		# A pick needs a press on an option; the rest take one from anywhere.
-		elif not _verb is PickVerb or Rect2(0.0, 0.0, 1.0, 1.0).has_point(at):
+		# A press off the stage was not meant for the game, nor was one this early.
+		elif not _in_grace() and Rect2(0.0, 0.0, 1.0, 1.0).has_point(at):
 			_verb.press(_pointer)
 	_settle()
+
+
+func _in_grace() -> bool:
+	return _spec.seconds - time_left() < _input_grace
 
 
 ## A point of the stage as the verb counts it, held to 0..1.
@@ -126,7 +137,13 @@ func _settle() -> void:
 		_finish_with(extra)
 	else:
 		extra["dumb_way"] = _spec.dumb_way
+		# Up from here until the outcome card is down: the card alone is too
+		# short to read it in.
+		_dumb_way.text = _spec.dumb_way
+		_dumb_way.visible = true
 		_fail(_spec.gag, extra)
+		# Over the gag, which a picture can fill the screen with.
+		move_child(_dumb_way, -1)
 
 
 func _show_state() -> void:

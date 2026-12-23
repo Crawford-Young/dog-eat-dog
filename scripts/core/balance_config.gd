@@ -39,9 +39,11 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## seconds, so the jump reads as the cost it is.
 @export var freetime_jump_red_seconds: float = 0.75
 # Hard ceiling on the drift, in px/sec. Log off is the one way out the player picks, so an
-# uncapped pull eventually outruns any mouse and softlocks the night. 600 sits
-# just above the worst uncapped start (pull_max 420 + habit_bonus 120) and well
-# under a deliberate flick, which clears a few thousand px/sec.
+# uncapped pull eventually outruns any mouse and softlocks the night. 600 is
+# under the worst uncapped pull after a single play (pull_max 420 + habit_bonus
+# 120 + pull_growth 90 + up to 45 of lean: 657 with the shipped leans, 675 at the
+# widest), so the cap can bite from the first play, and it is well under a
+# deliberate flick, which clears a few thousand px/sec.
 @export var temptation_pull_ceiling: float = 600.0
 
 ## Losing a minigame (issue #17): the gag beat before the result reports (keep
@@ -51,6 +53,8 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## How long a game's HIT/MISS/SKIP stamp holds before the next slot mounts, in
 ## real seconds. The DayClock holds still through it, as it does for the gag.
 @export var stamp_hold_seconds: float = 0.8
+## The same for a stamp with a line under it: a MISS that names its dumb way.
+@export var stamp_line_hold_seconds: float = 1.8
 @export var fail_reputation_cost: float = 0.01
 @export var fail_energy_cost: float = 3.0
 ## Per-game time limits in real seconds, and the score floors that make a game
@@ -202,7 +206,9 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ##   from ~11% at 1.0 to 3% at 1.3 (a faster beat finishes sooner), so 1.3 is
 ##   a felt speed-up, not a punishment.
 ## - burst: sharp work_am misses 0% at 1.5, 4% at 1.7, 34% at 1.8, 76% at 1.9
-##   (all of them at rank 2, 1.15 s windows); 1.74 is ~11%.
+##   (all of them at rank 2, then a 1.15 s base window); 1.74 was ~11%. The
+##   windows were cut after that (burst_word_windows): on rank 2's 0.77 s
+##   base, 0.55 s once ramped, sharp now misses every shift (seeds 1-40).
 ## - triage: sharp misses 0% up to 3.0 and 15-22% only at 4-5 (a mail every
 ##   0.2 s), while sloppy loses its promotions above ~1.2 (its score is the
 ##   arrival rate, not the window); held at 1.1.
@@ -352,8 +358,12 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var cook_energy_max: float = 14.0
 ## Per-verb gesture tolerance, 0..1 — widens with the energy deficit so a
 ## wrecked dog gets more slack per step, not fewer steps.
+## Only a half-landed drop (quality 0.5) ever sits between the two, and 0.575 is
+## what forgives it for the whole wrecked tier: energy under 20, where
+## Difficulty.clarity_tier bottoms out. At 0.55 it took energy under 14, two
+## points off a sick morning.
 @export var cook_tolerance_base: float = 0.2
-@export var cook_tolerance_max: float = 0.55
+@export var cook_tolerance_max: float = 0.575
 ## The timing axis: the rhythm window narrows when tired, while tolerance
 ## (above) widens to forgive what the narrower window costs. It is every
 ## verb's accept width, the beat window and the meter band alike. Bot-tuned
@@ -387,6 +397,17 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## user://probes.jsonl and printed with a [probe] prefix (ProbeLog). Never
 ## written under a headless display, whatever this says.
 @export var probes_enabled: bool = true
+## Day 1's walkthrough (#29): the days that teach (0 turns it off), the beat
+## before a lesson can close, one turn of its demo, and how far a swipe or a
+## circle has to go to count as done. Free time's push is a glide: it counts only
+## after the read seconds, and only for ground gained, not for a wiggle.
+@export var walkthrough_days: int = 1
+@export var walkthrough_beat_seconds: float = 0.8
+@export var walkthrough_demo_seconds: float = 2.0
+@export var walkthrough_swipe_pixels: float = 100.0
+@export var walkthrough_circle_turns: float = 1.0
+@export var walkthrough_read_seconds: float = 2.5
+@export var walkthrough_glide_pixels: float = 300.0
 
 ## The evening's activities (#20): one couch, five gambles, one way out. Solo
 ## ones swing tomorrow's bedtime refill (energy points), friends swings the
@@ -475,7 +496,9 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 			"one_pass": true, "from_start": true},
 }
 ## The first day each event can happen, and its odds: fun night per evening, the
-## others per work slot. First guesses, for the bot to tune.
+## others per work slot. The bot kept these odds (seeds 1-40 x 20 days, each
+## profile): in five work days about 0.8 fun nights, 3 hazards, 2 boss walks and
+## 1.6 watched shifts, and 57% of shifts pass with nothing dropped on them.
 @export var fun_night_first_day: int = 4
 @export var fun_night_chance: float = 0.15
 @export var hazard_first_day: int = 2
@@ -490,8 +513,17 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## Reputation (0..1) at stake. A fun night always moves it by at least the min,
 ## up or down, and by the max when every game went the same way; the other two
 ## only ever cost. For scale, lateness_debit_cap is 0.12.
-@export var fun_night_swing_min: float = 0.08
-@export var fun_night_swing_max: float = 0.16
+##
+## A fun night lands after the league has closed, so unless the next day is a
+## sick one, a whole work day rolls over it before a table reads it and 44% is
+## left (reputation_day_weight()). The max is set so that share is still a seat
+## at every role's table. The min is judged on the night itself: a near thing
+## outweighs an ordinary day (the sharp bot's moves about 0.1 net at the median)
+## and what a hazard and the boss cost together. Events do not tilt the league:
+## on against off, the average close moves by under 0.01, a single seed's by up
+## to about 0.06.
+@export var fun_night_swing_min: float = 0.12
+@export var fun_night_swing_max: float = 0.24
 @export var hazard_reputation_cost: float = 0.03
 @export var boss_reputation_cost: float = 0.06
 ## A shift with the boss watching: how much of each word's and email's window is
@@ -502,10 +534,27 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 @export var watched_window_scale: float = 0.75
 @export var watched_gap_scale: float = 0.75
 @export var watched_shift_weight: float = 2.0
+## When a hazard or the boss may land in a shift, in real seconds of work: not
+## before the lead (the hand has found the keys), not in the tail (a last word is
+## never cut off), and two in one shift at least the gap apart. Resume is how long
+## the work stays stopped after one, for the hand to get back to the keys.
+@export var office_event_lead_seconds: float = 4.0
+@export var office_event_tail_seconds: float = 4.0
+@export var office_event_gap_seconds: float = 5.0
+@export var office_resume_seconds: float = 0.6
+## Game-minutes each fun night game takes off the evening, charged by game.gd as
+## its card ends. From 21:30 the cards alone put bed at 22:45 (three games) or
+## 23:10 (four), and the clock also runs while each game is played, so bed is
+## later than that: four slow games have ended at 23:27, three minutes short of
+## the 23:30 late line. Raising this can push a slow night into the late band.
+@export var fun_night_game_minutes: float = 25.0
 ## The beats around a microgame, in real seconds, and the typing pace of their
 ## lines (chars per second). Short on purpose: a fun night plays four of them.
 ## Gag is the pop on a loss, stamp the named one after it, line how long a typed
 ## win line stays up once it is all there.
+## Input grace is how long a microgame ignores the button at its start, so a click
+## meant for what was on screen before cannot lose it.
+@export var micro_input_grace_seconds: float = 0.3
 @export var micro_gag_seconds: float = 0.7
 @export var micro_stamp_seconds: float = 1.1
 @export var micro_line_hold_seconds: float = 0.8

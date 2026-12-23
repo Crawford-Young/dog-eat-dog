@@ -1,0 +1,128 @@
+name: Web day
+
+# Plays the web build in headless Chrome: two days and most of a third as it
+# ships, then a fun night and a sick day in exports of their own that force them
+# (tests/web/scenarios.mjs).
+# Run it by hand on any branch; a PR runs it only when it changes the check or
+# the packages and recipes it runs on.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/web-day.yml
+      - tests/web/**
+      - package.json
+      - pnpm-lock.yaml
+      - Justfile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in step with ci.yml, whose caches this reads.
+  GODOT_VERSION: 4.7.1
+
+jobs:
+  web-day:
+    name: Play the days in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Cache Godot binary
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot
+          NAME="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${NAME}.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/"${NAME}" ~/godot/godot
+          chmod +x ~/godot/godot
+
+      - name: Verify engine version
+        run: |
+          set -euo pipefail
+          echo "GODOT=$HOME/godot/godot" >> "$GITHUB_ENV"
+          "$HOME/godot/godot" --version
+
+      - name: Cache web export template
+        id: template-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-${{ env.GODOT_VERSION }}-web-nothreads
+
+      - name: Install web nothreads template
+        if: steps.template-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          DEST="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$DEST"
+          curl -fsSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -j -o /tmp/templates.tpz \
+            templates/version.txt \
+            templates/web_nothreads_release.zip \
+            templates/web_nothreads_debug.zip \
+            -d "$DEST"
+          rm /tmp/templates.tpz
+          ls -la "$DEST"
+
+      - name: Web export
+        # The same preset ci.yml ships. ci.yml is what gates the pack's contents.
+        run: |
+          set -euo pipefail
+          just import
+          just export-web --verbose 2>&1 | tee export.txt
+          if grep -Eq "ERROR:|SCRIPT ERROR" export.txt; then
+            echo "::error::Web export emitted errors."
+            grep -E "ERROR:|SCRIPT ERROR" export.txt
+            exit 1
+          fi
+
+      # After the export, so Godot never scans node_modules.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Play the days
+        run: |
+          google-chrome --version
+          just web-day
+
+      - name: Upload the console log and screenshots
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: web-day
+          path: build/web-day
+          if-no-files-found: ignore
+          retention-days: 14
