@@ -52,6 +52,6 @@ export-web *flags:
 serve:
     npx serve build/web -p 8060
 
-# play one whole day of the web build in Chrome (needs just export-web, pnpm install, Google Chrome)
-web-day:
-    node tests/web/play_day.mjs build/web build/web-day
+# play the web build in Chrome: ordinary days, a fun night, a sick day, or just the ones named (needs just export-web, pnpm install, Google Chrome)
+web-day *scenarios:
+    GODOT="{{godot}}" node tests/web/web_day.mjs {{scenarios}}

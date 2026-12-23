@@ -1,0 +1,94 @@
+// What the web check plays: a scenario is the slots that have to end, in order.
+// A slot missing from the list, or one too many, fails the run.
+//
+// `force` is for days too rare to wait for: BalanceConfig overrides that go into
+// a second export (web_day.mjs), never into the game. A scenario without it
+// plays the build as it ships.
+
+/** A work day up to the evening, in play order (scripts/core/day_schedule.gd). */
+function atWork(day, cart) {
+  return [
+    { slot: 'wake', day, hand: day === 1 ? 'wake' : 'night' },
+    ...['brush', 'shower', 'clothes', 'breakfast', 'drive'].map((slot) => ({ slot, day })),
+    { slot: 'coffee', day, choice: cart },
+    ...['work_am', 'lunch', 'work_pm'].map((slot) => ({ slot, day })),
+  ]
+}
+
+/** A mailroom title won or lost overnight moves the next pay by this much. */
+const TITLE_RAISE = 5
+
+/**
+ * Money spent is savings the next morning lacks, over what a night earns. A
+ * promotion that night pays far more and hides it; takeoutWasEaten still tells.
+ */
+function takeoutWasPaid(coffee, seen) {
+  const earned = seen('coffee', 2).savings - seen('coffee', 1).savings
+  const paid = seen('dinner', 2).savings + earned - coffee.savings
+  return Math.abs(paid) > TITLE_RAISE ? '' : `takeout took no money: savings went ${seen('dinner', 2).savings} to ${coffee.savings} with ${earned} earned`
+}
+
+/** The game feeds the dog only once the wallet has paid. */
+function takeoutWasEaten(freetime, seen) {
+  const before = seen('dinner', 2).start_energy
+  return freetime.start_energy > before ? '' : `takeout fed nobody: energy ${before} before it, ${freetime.start_energy} after`
+}
+
+function coffeeWasPaid(dinner, seen) {
+  const before = seen('coffee', 3).savings
+  return dinner.savings < before ? '' : `the coffee took no money: savings ${before} before it, ${dinner.savings} at dinner`
+}
+
+function gamesWerePlayed(night, seen) {
+  const games = seen.microgames(night.day, 'fun_night')
+  if (games.length < 3) return `the fun night played ${games.length} microgames, not 3 or more`
+  const won = games.filter((game) => !game.failed).length / games.length
+  return Math.abs(won - night.score) < 0.001 ? '' : `the fun night scored ${night.score}, but its microgames say ${won}`
+}
+
+const SICK_RECOVERY = 80
+
+export const SCENARIOS = {
+  // A first day earns too little for both, so takeout is day 2's and coffee day 3's.
+  days: {
+    plays: 'day 1 with the pan, takeout on day 2, a coffee on day 3 up to dinner',
+    steps: [
+      ...atWork(1, 'water'),
+      { slot: 'drive_home', day: 1 },
+      { slot: 'dinner', day: 1, choice: 'cook' },
+      { slot: 'cooking', day: 1 },
+      { slot: 'freetime', day: 1 },
+      ...atWork(2, 'water'),
+      { slot: 'drive_home', day: 2 },
+      { slot: 'dinner', day: 2, choice: 'takeout' },
+      { slot: 'freetime', day: 2, check: takeoutWasEaten },
+      ...atWork(3, 'coffee').map((step) => (step.slot === 'coffee' ? { ...step, check: takeoutWasPaid } : step)),
+      { slot: 'drive_home', day: 3 },
+      { slot: 'dinner', day: 3, choice: 'cook', check: coffeeWasPaid },
+    ],
+  },
+  fun_night: {
+    plays: "a mandatory fun night straight after day 1's work, then day 2's wake",
+    force: {
+      fun_night_first_day: 1, // the game waits until day 4
+      fun_night_chance: 1.0, // and then rolls 15% an evening
+    },
+    steps: [
+      ...atWork(1, 'water'),
+      { slot: 'fun_night', day: 1, check: gamesWerePlayed },
+      { slot: 'wake', day: 2, hand: 'night' },
+    ],
+  },
+  // A sick day prints no line of its own, so any line from day 1 is a failure.
+  sick: {
+    plays: "a sick day 1 with no work in it, then day 2's wake",
+    force: {
+      sick_energy_threshold: 66.0, // a new dog has 65, so it wakes up sick
+      sick_reset_min: SICK_RECOVERY, // the best recovery, however the mash goes: day 2 is well
+    },
+    steps: [{
+      slot: 'wake', day: 2, hand: 'sick',
+      check: (wake) => (wake.start_energy === SICK_RECOVERY ? '' : `day 2 woke with ${wake.start_energy} energy, not a sick day's ${SICK_RECOVERY}`),
+    }],
+  },
+}
