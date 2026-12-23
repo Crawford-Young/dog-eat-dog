@@ -121,7 +121,7 @@ gh run download <run-id> -n practice-build -D build/practice
 just serve-practice
 ```
 
-`ESC` goes back to the list, and in free time it also frees the mouse. A day played to its end stops at its summary. Every game played is recorded, and one left early as far as it got; **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
+`ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
 
 ## The Morning Clock
 

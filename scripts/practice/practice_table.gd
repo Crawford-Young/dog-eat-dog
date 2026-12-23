@@ -65,7 +65,7 @@ const ENTRIES: Array[Dictionary] = [
 			"judge": "Drop, flip, stir, plate. Is it clear what each step wants, and when?"},
 	{"id": "free_time", "name": "Free time", "slot": "freetime", "day": 2, "energy": 44.0,
 			"clock": true, "versions": [PLAY],
-			"judge": "Games, book, friends, an episode, a scroll: a few each go. Do they feel different?"},
+			"judge": "Games, a book, friends, an episode or a scroll. Do they feel different?"},
 	{"id": "fun_night", "name": "A mandatory fun night", "slot": "fun_night", "day": 4,
 			"energy": 33.0, "versions": [PLAY], "changes": {"fun_night": true},
 			"judge": "Three or four quick games. Do you get what each wants in time?"},

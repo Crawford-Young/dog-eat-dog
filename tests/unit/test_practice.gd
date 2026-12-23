@@ -316,6 +316,15 @@ func test_a_try_left_early_says_how_far_it_got() -> void:
 	assert_eq(_lines().size(), Table.ENTRIES.size())
 
 
+func test_a_day_left_on_its_lesson_counts_no_reading_as_play() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	practice.open("lesson_cards", "today")
+	await wait_seconds(1.0)
+	practice.back()
+	assert_true(_lines()[0].left)
+	assert_lt(_lines()[0].seconds, 0.3, "the card was up all along")
+
+
 func test_leaving_on_the_stamp_keeps_the_one_line_the_try_has() -> void:
 	var practice := _practice(Log.new("run", TMP))
 	practice.open("typing_mailroom", "today")
