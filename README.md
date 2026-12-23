@@ -25,9 +25,13 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just sfx` | Remake every sound in `assets/sfx/` and import it |
 | `just import` | Headless asset/scene reimport |
 | `just cache` | Rebuild script-class cache (after new `class_name`) |
+| `just practice` | Open the practice list: one part of the game at a time, without playing up to it |
 | `just export-web` | Export the web build to `build/web/` |
+| `just export-practice` | Export the practice build to `build/practice/` |
+| `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
+| `just web-practice` | Open every practice entry in headless Chrome (needs `just export-practice`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
@@ -99,7 +103,7 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the check, the packages or the Justfile.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets or the practice build. It also runs `just web-practice`, which opens every practice entry and saves a record.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
@@ -107,6 +111,17 @@ To export locally instead, one-time setup: install the 4.7.1 export templates (`
 just export-web   # build/web/ (gitignored)
 just serve        # http://localhost:8060
 ```
+
+## Practice Build
+
+A second download with the same game in it, opening on a list of single things to try: morning typing in each role, the drive home, the pan, free time, a fun night, the lesson cards or a full day. CI uploads it on every PR and push to main as the `practice-build` artifact. Download it into `build/practice/`, run `just serve-practice` and open http://localhost:8060 (from source, `just practice` needs no download):
+
+```sh
+gh run download <run-id> -n practice-build -D build/practice
+just serve-practice
+```
+
+`ESC` goes back to the list; in free time the first press frees the mouse and the second goes back. Every try is recorded, and **save my tries** downloads the record. Adding `?open=pan` to the address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
 
 ## The Morning Clock
 

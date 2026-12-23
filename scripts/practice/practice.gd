@@ -1,0 +1,187 @@
+extends Control
+
+## The practice build's screen (issue #11): a list of single things to try, so
+## one part of the game can be judged without playing up to it. A try is the real
+## game, main.tscn, opened where the entry says; ESC comes back here at any time.
+## In a browser ?open=<entry id>&version=<version id> opens a try directly.
+
+const Table := preload("res://scripts/practice/practice_table.gd")
+const Log := preload("res://scripts/practice/practice_log.gd")
+const DayScreen := preload("res://scenes/main.tscn")
+const SHIPPED: BalanceConfig = preload("res://resources/balance_default.tres")
+const VERSION_BUTTON_SIZE := Vector2(150.0, 44.0)
+const NAME_FONT_SIZE := 20
+const JUDGE_FONT_SIZE := 15
+const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
+const DOWNLOAD_NAME := "dog-eat-dog-practice.jsonl"
+## The browser check waits for these: the table once, then each try as it opens.
+const TABLE_LINE := "[practice] entries %s"
+const OPEN_LINE := "[practice] open %s %s"
+
+## The recorder. Tests set their own; a headless run gets none.
+var tries: Log
+var _day: Control
+var _opened: Array = []
+var _opened_at: int = 0
+var _buttons := {}
+
+@onready var _list: Control = %List
+@onready var _rows: Control = %Rows
+@onready var _host: Control = %Host
+@onready var _hint: Control = %Hint
+@onready var _result: Control = %Result
+@onready var _verdict: Label = %Verdict
+@onready var _save: Button = %Save
+@onready var _save_note: Label = %SaveNote
+
+
+func _ready() -> void:
+	if tries == null and ProbeLog.should_write(true, DisplayServer.get_name()):
+		tries = Log.new(ProbeLog.new_run_id())
+	for entry in Table.ENTRIES:
+		_rows.add_child(_row(entry))
+	_save.pressed.connect(_save_tries)
+	(%Again as Button).pressed.connect(func() -> void: open(_opened[0], _opened[1]))
+	(%Back as Button).pressed.connect(back)
+	back()
+	print(TABLE_LINE % JSON.stringify(Table.ENTRIES.map(func(entry: Dictionary) -> Dictionary:
+		return {"id": entry.id, "slot": entry.slot,
+				"versions": entry.versions.map(func(it: Dictionary) -> String: return it.id)})))
+	if OS.has_feature("web"):
+		var query: Variant = JavaScriptBridge.eval("window.location.search", true)
+		var asked := Table.asked_for(str(query))
+		if not asked.is_empty():
+			open(asked[0], asked[1])
+
+
+## Opens a try, or returns false for an entry that is not in the table.
+func open(entry_id: String, version_id: String) -> bool:
+	var entry := Table.find(entry_id)
+	if entry.is_empty():
+		return false
+	_drop_day()
+	var version := Table.version_of(entry, version_id)
+	_opened = [entry.id, version.id]
+	_opened_at = Time.get_ticks_msec()
+	_day = DayScreen.instantiate()
+	_day.cfg = Table.config(entry, version, SHIPPED)
+	_day.state = Table.new_state(entry, _day.cfg)
+	_day.start_from_slot = entry.slot
+	_day.start_energy = entry.energy
+	_day.start_minutes = Table.start_minutes(entry, _day.cfg)
+	_day.one_slot_only = entry.slot != ""
+	_day.slot_played.connect(_on_slot_played)
+	if tries:
+		tries.entry_id = entry.id
+		tries.version_id = version.id
+		_day.probes = tries
+	_show(_host)
+	_host.add_child(_day)
+	print(OPEN_LINE % _opened)
+	return true
+
+
+## The list. A try still running is written down as left.
+func back() -> void:
+	if _day and tries:
+		tries.record({
+			"day": _day.state.day,
+			"slot": _day.schedule.current(),
+			"left": true,
+			"seconds": (Time.get_ticks_msec() - _opened_at) / 1000.0,
+		})
+	_drop_day()
+	_save.disabled = tries == null or not tries.has_tries()
+	_save_note.text = "Nothing to save yet." if _save.disabled else ""
+	_show(_list)
+
+
+## The running day, or null on the list and the result.
+func day() -> Control:
+	return _day
+
+
+## [entry id, version id] of the last try opened.
+func opened() -> Array:
+	return _opened
+
+
+func button_for(entry_id: String, version_id: String) -> Button:
+	return _buttons.get("%s %s" % [entry_id, version_id])
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel") and not _list.visible:
+		get_viewport().set_input_as_handled()
+		back()
+
+
+func _on_slot_played(slot: String, result: Dictionary) -> void:
+	_drop_day()
+	_verdict.text = Verdict.of(slot, result)
+	var entry := Table.find(_opened[0])
+	var version := Table.version_of(entry, _opened[1])
+	(%Played as Label).text = entry.name if entry.versions.size() == 1 \
+			else "%s, %s" % [entry.name, version.name]
+	_show(_result)
+
+
+func _drop_day() -> void:
+	if _day == null:
+		return
+	# Stopped now, freed at the frame's end: neither may play on under the list.
+	_day.process_mode = Node.PROCESS_MODE_DISABLED
+	_day.visible = false
+	_day.queue_free()
+	_day = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _show(screen: Control) -> void:
+	for one: Control in [_list, _host, _result]:
+		one.visible = one == screen
+	_hint.visible = screen == _host
+
+
+func _row(entry: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 10)
+	var words := VBoxContainer.new()
+	words.mouse_filter = MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.add_theme_constant_override(&"separation", 0)
+	words.add_child(_label(entry.name, NAME_FONT_SIZE))
+	var judge := _label(entry.judge, JUDGE_FONT_SIZE)
+	judge.modulate = JUDGE_TINT
+	words.add_child(judge)
+	row.add_child(words)
+	for version: Dictionary in entry.versions:
+		var button := Button.new()
+		button.text = version.name
+		button.custom_minimum_size = VERSION_BUTTON_SIZE
+		button.size_flags_vertical = SIZE_SHRINK_CENTER
+		# Focus would let a SPACE meant for a game press it.
+		button.focus_mode = FOCUS_NONE
+		button.pressed.connect(open.bind(entry.id, version.id))
+		_buttons["%s %s" % [entry.id, version.id]] = button
+		row.add_child(button)
+	return row
+
+
+func _label(text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override(&"font_size", font_size)
+	return label
+
+
+## A browser hands the file over as a download; anywhere else it is on disk.
+func _save_tries() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(tries.file_path()),
+				DOWNLOAD_NAME, "application/x-ndjson")
+		_save_note.text = "Saved as %s in your downloads." % DOWNLOAD_NAME
+	else:
+		_save_note.text = "Your tries are in %s" % ProjectSettings.globalize_path(tries.file_path())
