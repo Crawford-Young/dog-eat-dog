@@ -253,3 +253,57 @@ func test_the_bot_plays_day_one_through_its_lessons() -> void:
 	var closed := report.get_slice("lessons closed: ", 1).get_slice("\n", 0).split(" ")
 	for key in ["wake", "drive", "work_pm", "drive_home", "cooking_tap"]:
 		assert_has(closed, key, "its lesson came up and was closed")
+
+
+## What moved the standing (#19, #27): every change to reputation and energy by
+## its source, the reputation each league close read, and what dinner paid.
+func _moves() -> Array:
+	return [
+		{"day": 1, "source": "work_am", "watched": false, "reputation": 0.1, "energy": -12.0},
+		{"day": 2, "source": "work_am", "watched": true, "reputation": -0.2, "energy": -12.0},
+		{"day": 2, "source": "printer", "watched": false, "reputation": -0.03, "energy": 0.0},
+		{"day": 2, "source": "cooking", "watched": false, "reputation": 0.0, "energy": 11.0},
+	]
+
+
+func test_the_report_prints_what_moved_reputation() -> void:
+	var tally := _tally()
+	tally["moves"] = _moves()
+	var markdown := Report.markdown(tally)
+	assert_string_contains(markdown,
+			"- reputation moves (mean x times): work_am -0.050 x2, printer -0.030 x1\n",
+			"a source that never moved it is left out")
+	assert_string_contains(markdown, "- watched shifts: 1\n")
+	assert_eq(JSON.parse_string(Report.json(tally)).moves.size(), 4)
+
+
+func test_the_report_prints_the_reputation_the_league_read() -> void:
+	var tally := _tally()
+	tally["closes"] = [{"day": 1, "reputation": 0.4}, {"day": 2, "reputation": 0.7}]
+	assert_string_contains(Report.markdown(tally), "- reputation at the close: mean 0.55 over 2 days\n")
+
+
+func test_the_report_prints_what_each_dinner_paid_and_the_bed_it_led_to() -> void:
+	var tally := _tally()
+	tally["evenings"] = [
+		{"day": 1, "dinner": "takeout", "energy": 8.0, "bed_minute": 1340.0},
+		{"day": 2, "dinner": "cook", "energy": 11.0, "bed_minute": 1350.0},
+		{"day": 3, "dinner": "cook", "energy": 2.0, "bed_minute": 1360.0},
+	]
+	assert_string_contains(Report.markdown(tally),
+			"- dinners: cook 2 (+6.5 energy, bed 22:35), takeout 1 (+8.0 energy, bed 22:20)\n")
+
+
+func test_a_tally_without_moves_closes_or_dinners_still_prints() -> void:
+	var markdown := Report.markdown(_tally())
+	assert_string_contains(markdown, "- reputation moves (mean x times): none\n")
+	assert_string_contains(markdown, "- reputation at the close: none\n")
+	assert_string_contains(markdown, "- dinners: none\n")
+
+
+## A run under other tunables says so, so it can't pass for the shipped game.
+func test_the_report_names_the_tunables_a_run_changed() -> void:
+	assert_false(Report.markdown(_tally()).contains("- tuned:"))
+	var tally := _tally()
+	tally["tune"] = "hazard_chance:0"
+	assert_string_contains(Report.markdown(tally), "- tuned: hazard_chance:0\n")
