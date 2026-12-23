@@ -6,7 +6,7 @@ extends GutTest
 
 const KINDS := FreetimeActivities.KINDS
 const PLAY := 10.0
-## Slower than either bot profile flicks (1200 and 1800 px/sec).
+## Slower than any bot profile flicks (1200 to 1800 px/sec).
 const SLOW_FLICK := 1000.0
 
 var cfg: BalanceConfig
