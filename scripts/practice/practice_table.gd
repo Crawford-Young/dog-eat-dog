@@ -4,10 +4,12 @@ extends RefCounted
 ## needs: the list, the ?open= address, the tests and the browser check read it.
 ##   slot    where the day opens; "" plays whole days from the wake game
 ##   day     1 brings the lesson cards; any other day has none
-##   energy  what the dog has left by then. Medians over nine bot runs of 20 days
-##           (seeds 1 to 3, sharp, middling and sloppy together): 28 at morning
-##           work, 0 at the drive home, 7 at the pan, 10 at free time, 0 at a fun
-##           night, 38 on waking from day 2 on. Day 1 keeps the 65 a run starts on
+##   energy  what the dog has left by then: medians over six 30-day runs of the
+##           sharp bot (seeds 1 to 6), 73 at morning work, 35 at the drive home,
+##           34 at the pan, 44 at free time, 33 at a fun night, 55 on waking from
+##           day 2 on. A dog that plays well, because the question is whether the
+##           game is fair and the sloppier bots reach the evening with nothing
+##           left. Day 1 keeps the 65 a run starts on
 ##   clock   true opens the evening clock as late as home_by_minutes, which is
 ##           about when the sharp bot gets home (a minute earlier)
 ##   changes what a version does to a copy of the day's numbers (see config)
@@ -29,30 +31,30 @@ const DRIVE_VERSIONS := [
 
 const ENTRIES: Array[Dictionary] = [
 	{"id": "typing_mailroom", "name": "Morning typing, mailroom", "slot": "work_am", "day": 2,
-			"energy": 28.0, "rank": 0, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 0, "versions": TYPING_VERSIONS,
 			"judge": "The first job. Can you read each word and get it typed?"},
 	{"id": "typing_junior", "name": "Morning typing, junior", "slot": "work_am", "day": 2,
-			"energy": 28.0, "rank": 1, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 1, "versions": TYPING_VERSIONS,
 			"judge": "One promotion up. Does it feel like a harder job, and a fair one?"},
 	{"id": "typing_associate", "name": "Morning typing, associate", "slot": "work_am", "day": 2,
-			"energy": 28.0, "rank": 2, "versions": TYPING_VERSIONS,
+			"energy": 73.0, "rank": 2, "versions": TYPING_VERSIONS,
 			"judge": "The top job. Is it as frantic as you want it?"},
 	{"id": "drive_home", "name": "The drive home", "slot": "drive_home", "day": 2,
-			"energy": 0.0, "versions": DRIVE_VERSIONS,
+			"energy": 35.0, "versions": DRIVE_VERSIONS,
 			"judge": "Does making it home by the deadline feel close but possible?"},
-	{"id": "pan", "name": "The pan", "slot": "cooking", "day": 2, "energy": 7.0, "clock": true,
+	{"id": "pan", "name": "The pan", "slot": "cooking", "day": 2, "energy": 34.0, "clock": true,
 			"versions": [PLAY],
 			"judge": "Drop, flip, stir, plate. Is it clear what each step wants, and when?"},
-	{"id": "free_time", "name": "Free time", "slot": "freetime", "day": 2, "energy": 10.0,
+	{"id": "free_time", "name": "Free time", "slot": "freetime", "day": 2, "energy": 44.0,
 			"clock": true, "versions": [PLAY],
 			"judge": "Try each: games, book, friends, an episode, a scroll. Do they feel different?"},
 	{"id": "fun_night", "name": "A mandatory fun night", "slot": "fun_night", "day": 4,
-			"energy": 0.0, "versions": [PLAY], "changes": {"fun_night": true},
+			"energy": 33.0, "versions": [PLAY], "changes": {"fun_night": true},
 			"judge": "Three or four quick games. Do you get what each wants in time?"},
 	{"id": "lesson_cards", "name": "The day 1 lesson cards", "slot": "", "day": 1,
 			"energy": 65.0, "versions": [PLAY],
 			"judge": "A normal first day. Does each card tell you enough to play?"},
-	{"id": "full_day", "name": "A full day with sound", "slot": "", "day": 2, "energy": 38.0,
+	{"id": "full_day", "name": "A full day with sound", "slot": "", "day": 2, "energy": 55.0,
 			"versions": [PLAY],
 			"judge": "No lessons. Do the sounds help, and does the day hang together?"},
 ]
