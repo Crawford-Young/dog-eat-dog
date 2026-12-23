@@ -350,6 +350,7 @@ func _enter_evening() -> void:
 		return
 	clock = DayClock.new(cfg.evening_budget())
 	clock.set_bands(BalanceConfig.BANDS, cfg.bed_band_lines())
+	clock.last_minute = cfg.minutes_to_alarm()
 	_evening = true
 
 

@@ -7,6 +7,9 @@ extends RefCounted
 
 var budget: float
 var elapsed: float = 0.0
+## The offset this clock stops at. The evening's is the alarm: no night is
+## shorter than nothing.
+var last_minute: float = INF
 ## Offsets from this clock's start where the bands change, ascending. Empty for
 ## the morning, which has one deadline and needs none.
 var lines: PackedFloat32Array = PackedFloat32Array()
@@ -20,7 +23,7 @@ func _init(budget_minutes: float) -> void:
 
 
 func spend(minutes: float) -> void:
-	elapsed += maxf(minutes, 0.0)
+	elapsed = minf(elapsed + maxf(minutes, 0.0), last_minute)
 
 
 func remaining() -> float:
