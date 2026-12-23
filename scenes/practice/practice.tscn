@@ -41,11 +41,23 @@ custom_minimum_size = Vector2(200, 44)
 focus_mode = 0
 text = "save my tries"
 
+[node name="Folder" type="Button" parent="List/Foot"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
+focus_mode = 0
+text = "open the folder"
+
 [node name="SaveNote" type="Label" parent="List/Foot"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 16
+
+[node name="Quit" type="Button" parent="List/Foot"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+focus_mode = 0
+text = "quit"
 
 [node name="Host" type="Control" parent="."]
 unique_name_in_owner = true
