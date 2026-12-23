@@ -336,6 +336,36 @@ func test_escape_passes_a_lesson_so_a_lab_can_leave():
 	assert_true(main.is_teaching())
 
 
+## The lesson stops the evening, so it cannot hear the key itself (#11).
+func test_escape_under_a_free_time_lesson_gives_the_mouse_back():
+	var main := _main("freetime")
+	var evening: EveningMinigame = main._hosted
+	_enter()
+	evening._process(0.0)
+	evening._show_card(evening.session()._play("games"))
+	_key(KEY_ESCAPE, false)
+	assert_true(evening.has_cursor(), "a press from before the lesson, let go under it")
+	_key(KEY_ESCAPE, true)
+	assert_false(evening.has_cursor())
+	assert_false(_screen.is_input_handled(), "a lab still hears it")
+	assert_true(main.is_teaching())
+	assert_false(evening.can_process(), "and the evening is still stopped")
+	_enter()
+	evening._process(0.0)
+	assert_false(evening.has_cursor())
+	assert_eq(evening._prompt.text, EveningMinigame.AWAY_HINT)
+
+
+func test_escape_under_the_first_lesson_starts_the_evening_with_the_mouse_free():
+	var main := _main("freetime")
+	var evening: EveningMinigame = main._hosted
+	_key(KEY_ESCAPE, true)
+	_enter()
+	evening._process(0.0)
+	assert_false(evening.has_cursor())
+	assert_eq(evening._prompt.text, EveningMinigame.AWAY_HINT)
+
+
 func test_the_pans_food_is_placed_before_its_lesson_shows():
 	var main := _main("dinner")
 	_finish(main, {"choice": "cook"})

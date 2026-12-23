@@ -447,6 +447,384 @@ func test_the_scene_runs_a_whole_evening_without_a_host_rng() -> void:
 	assert_signal_emit_count(node, "activity_played", 1)
 
 
+# --- the mouse, given back (#11) --------------------------------------------
+
+
+## A display with a mouse, which headless has not got: the lock is granted or
+## lost only when a test says so.
+class MouseEvening:
+	extends EveningMinigame
+	var locked := false
+	var focused := true
+	var asks := 0
+
+	func _has_mouse() -> bool:
+		return true
+
+	func _is_window_focused() -> bool:
+		return focused
+
+	func _is_mouse_locked() -> bool:
+		return locked
+
+	## Like the engine on the web: a wish for a lock it has not got asks again.
+	func _set_mouse_locked(wanted: bool) -> void:
+		if not wanted:
+			locked = false
+		elif not locked:
+			asks += 1
+
+
+func _mouse_evening() -> Minigame:
+	var node: Minigame = EveningScene.instantiate()
+	node.set_script(MouseEvening)
+	node.props_root = NO_ART_ROOT
+	add_child_autofree(node)
+	watch_signals(node)
+	var params := Difficulty.evening_params(100.0, cfg, 0.0)
+	params["rng"] = RngSource.seeded(3).next_rng()
+	node.setup(params)
+	node.set_process(false)
+	return node
+
+
+## One that has been granted the mouse and has seen it, with one play behind it
+## and the cursor resting on log off.
+func _held_on_log_off() -> Minigame:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	node.locked = true
+	node._process(0.0)
+	_move_to(node, _centre(node, "%LogoffButton"))
+	return node
+
+
+func _escape(node: Minigame) -> void:
+	var event := InputEventAction.new()
+	event.action = &"ui_cancel"
+	event.pressed = true
+	node._input(event)
+
+
+func _push(node: Minigame) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(40.0, -40.0)
+	node._input(motion)
+
+
+func _hint(node: Minigame) -> String:
+	return (node.get_node("Prompt") as Label).text
+
+
+## A browser refuses a request with no recent click or key, a lesson closed by a
+## glide for one, and logs each refusal, so only a click asks again.
+func test_a_refused_lock_is_not_asked_for_again_until_a_click() -> void:
+	var node := _mouse_evening()
+	for i in 5:
+		node._process(0.01)
+	assert_eq(node.asks, 1)
+	assert_eq(_hint(node), "click to play on")
+	_click(node)
+	assert_eq(node.asks, 2)
+	node.locked = true
+	node._process(0.01)
+	assert_ne(_hint(node), "click to play on")
+
+
+func test_a_lock_granted_after_it_was_let_go_is_let_go_again() -> void:
+	var node := await _held_on_log_off()
+	_escape(node)
+	_click(node)
+	_escape(node)
+	node.locked = true
+	node._process(0.01)
+	assert_false(node.locked, "given back")
+	_click(node)
+	node._running = false
+	node.locked = true
+	node._process(0.01)
+	assert_false(node.locked, "asleep")
+
+
+func test_an_evening_that_starts_behind_another_window_leaves_the_mouse_alone() -> void:
+	var node := _mouse_evening()
+	node.focused = false
+	for i in 3:
+		node._process(0.01)
+	assert_eq(node.asks, 0)
+	assert_eq(_hint(node), "click to play on")
+	# The click can come before the window hears it has the focus.
+	_click(node)
+	assert_eq(node.asks, 1)
+
+
+func test_a_lock_lost_from_outside_is_not_asked_for_again() -> void:
+	var node := await _held_on_log_off()
+	var asks: int = node.asks
+	node.locked = false
+	for i in 5:
+		node._process(0.01)
+	assert_eq(node.asks, asks)
+	assert_false(node.has_cursor())
+
+
+func test_escape_gives_the_mouse_back() -> void:
+	var node := await _held_on_log_off()
+	var asks: int = node.asks
+	_escape(node)
+	assert_false(node.locked)
+	assert_false(node.has_cursor())
+	node._process(0.01)
+	assert_eq(node.asks, asks)
+	assert_true(node.is_running(), "the evening goes on")
+
+
+func test_losing_the_window_gives_the_mouse_back() -> void:
+	for what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		var node := await _held_on_log_off()
+		var asks: int = node.asks
+		node.notification(what)
+		node._process(0.01)
+		assert_false(node.locked)
+		assert_eq(node.asks, asks)
+
+
+func test_the_click_that_takes_the_mouse_back_presses_nothing() -> void:
+	var node := await _held_on_log_off()
+	var asks: int = node.asks
+	_escape(node)
+	_click(node)
+	assert_eq(node.asks, asks + 1, "asked for inside the click")
+	assert_signal_not_emitted(node, "finished")
+	# Granted late, and that is no loss.
+	node._process(0.01)
+	assert_true(node.has_cursor())
+	assert_eq(node.asks, asks + 1)
+	node.locked = true
+	node._process(0.01)
+	_click(node)
+	assert_signal_emit_count(node, "finished", 1)
+
+
+## Before the next frame has seen the loss, or before the lock was ever granted.
+func test_a_click_without_the_lock_only_asks_for_it() -> void:
+	var node := await _held_on_log_off()
+	var asks: int = node.asks
+	node.locked = false
+	_click(node)
+	assert_signal_not_emitted(node, "finished")
+	assert_eq(node.asks, asks + 1)
+	node._process(0.01)
+	_click(node)
+	assert_signal_not_emitted(node, "finished")
+	assert_eq(node.asks, asks + 2, "every click asks")
+
+
+func test_a_free_mouse_does_not_move_the_cursor() -> void:
+	var node := await _held_on_log_off()
+	var at: Vector2 = node.cursor_position()
+	_escape(node)
+	_push(node)
+	assert_eq(node.cursor_position(), at)
+	_click(node)
+	_push(node)
+	assert_eq(node.cursor_position(), at, "still waiting for the lock")
+	node.locked = true
+	_push(node)
+	assert_ne(node.cursor_position(), at)
+
+
+func test_a_click_takes_the_mouse_back_under_a_title_card() -> void:
+	cfg.freetime_card_seconds = LONG
+	var node := await _held_on_log_off()
+	node._show_card(node.session()._play("games"))
+	var asks: int = node.asks
+	_escape(node)
+	_click(node)
+	assert_eq(node.asks, asks + 1)
+
+
+func test_the_prompt_says_to_click_while_the_mouse_is_free() -> void:
+	var node := await _held_on_log_off()
+	var couch := _hint(node)
+	_escape(node)
+	node._process(0.01)
+	assert_eq(_hint(node), "click to play on")
+	_click(node)
+	node.locked = true
+	node._process(0.01)
+	assert_eq(_hint(node), couch)
+
+
+## Headless has no lock to lose, so there Esc is the only way out.
+func test_with_no_mouse_to_lock_escape_still_waits_for_a_click() -> void:
+	var node := _evening()
+	await wait_process_frames(1)
+	_move_to(node, _centre(node, "%LogoffButton"))
+	_escape(node)
+	_click(node)
+	assert_signal_not_emitted(node, "finished")
+	_click(node)
+	assert_signal_emit_count(node, "finished", 1)
+
+
+## Through a real viewport, since what the scene leaves unhandled goes on to
+## whatever hosts it.
+func test_the_click_back_goes_no_further_and_escape_does() -> void:
+	var screen := SubViewport.new()
+	add_child_autofree(screen)
+	var node := _evening()
+	node.reparent(screen)
+	node._process(0.0)
+	var esc := InputEventAction.new()
+	esc.action = &"ui_cancel"
+	esc.pressed = true
+	screen.push_input(esc)
+	assert_false(node.has_cursor())
+	assert_false(screen.is_input_handled(), "a lab still hears it")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(-10.0, -10.0)
+	screen.push_input(click)
+	assert_true(node.has_cursor())
+	assert_true(screen.is_input_handled())
+
+
+# --- where the lock never comes (#11) ----------------------------------------
+
+
+## A touch screen, or a frame the lock is not allowed in: one that has asked
+## inside a click, waited, and been clicked again.
+func _lockless_evening() -> Minigame:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	_click(node)
+	node._process(1.1)
+	_click(node)
+	node._process(0.01)
+	return node
+
+
+func test_a_click_after_a_refused_click_plays_on_without_the_lock() -> void:
+	var node := await _lockless_evening()
+	var couch := (EveningScene.instantiate().get_node("Prompt") as Label)
+	autofree(couch.get_parent())
+	assert_eq(_hint(node), couch.text)
+	var asks: int = node.asks
+	for i in 5:
+		node._process(0.01)
+	_move_to(node, _centre(node, "%LogoffButton"))
+	_click(node)
+	assert_signal_emit_count(node, "finished", 1)
+	assert_eq(node.asks, asks, "nothing asks again")
+
+
+func test_the_click_that_gives_up_on_the_lock_presses() -> void:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	_click(node)
+	node._process(1.1)
+	node._cursor_pos = _centre(node, "%LogoffButton")
+	_click(node)
+	assert_signal_emit_count(node, "finished", 1)
+
+
+func test_escape_between_the_clicks_does_not_put_off_giving_up() -> void:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	_click(node)
+	_escape(node)
+	node._process(1.1)
+	_click(node)
+	var at: Vector2 = node.cursor_position()
+	_push(node)
+	assert_ne(node.cursor_position(), at)
+
+
+func test_clicking_on_does_not_put_off_giving_up() -> void:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	_click(node)
+	node._process(0.6)
+	_click(node)
+	node._process(0.6)
+	_click(node)
+	var at: Vector2 = node.cursor_position()
+	_push(node)
+	assert_ne(node.cursor_position(), at)
+
+
+func test_a_quick_double_click_still_takes_a_late_lock() -> void:
+	await wait_process_frames(1)
+	var node := _mouse_evening()
+	await wait_process_frames(1)
+	node._process(0.0)
+	_click(node)
+	node._process(0.1)
+	_click(node)
+	var at: Vector2 = node.cursor_position()
+	_push(node)
+	assert_eq(node.cursor_position(), at, "still waiting for the lock")
+	node.locked = true
+	node._process(0.01)
+	_push(node)
+	assert_ne(node.cursor_position(), at)
+	node.locked = false
+	node._process(0.01)
+	assert_eq(_hint(node), "click to play on", "and it is a lock like any other")
+
+
+## A browser refuses a lock asked for right after Esc, so a slow grant there
+## is no sign that there is none to be had.
+func test_a_night_that_has_held_the_lock_never_plays_without_it() -> void:
+	var node := await _held_on_log_off()
+	_escape(node)
+	_click(node)
+	node._process(2.0)
+	_click(node)
+	node._process(2.0)
+	_click(node)
+	var at: Vector2 = node.cursor_position()
+	_push(node)
+	assert_eq(node.cursor_position(), at)
+	assert_signal_not_emitted(node, "finished")
+
+
+func test_without_the_lock_nothing_gives_the_mouse_back() -> void:
+	var node := await _lockless_evening()
+	var asks: int = node.asks
+	_escape(node)
+	node.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	node._process(0.01)
+	var at: Vector2 = node.cursor_position()
+	_push(node)
+	assert_ne(node.cursor_position(), at)
+	assert_eq(node.asks, asks)
+
+
+func test_a_lock_that_turns_up_later_is_used_as_usual() -> void:
+	var node := await _lockless_evening()
+	node.locked = true
+	node._process(0.01)
+	node.locked = false
+	node._process(0.01)
+	assert_eq(_hint(node), "click to play on")
+	var asks: int = node.asks
+	_click(node)
+	assert_eq(node.asks, asks + 1)
+
+
 # --- the title card (#19) ---------------------------------------------------
 
 

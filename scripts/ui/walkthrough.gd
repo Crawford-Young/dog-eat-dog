@@ -4,8 +4,8 @@ extends Control
 ## Day 1's lesson card (#29), drawn over the whole day. game.gd calls teach()
 ## as a game mounts and whenever its lesson changes: the first time a key turns
 ## up it freezes the game, before any input can reach it, and shows the row.
-## While it is up it eats every input but ESC, and it goes when the player does
-## the shown input once, or on ENTER or a click.
+## While it is up it eats every input but ESC, which it also tells the game of,
+## and it goes when the player does the shown input once, or on ENTER or a click.
 
 const SCENE := "res://scenes/ui/walkthrough.tscn"
 const TRY_HINT := "try it once, or press enter"
@@ -123,7 +123,11 @@ func _refresh_hint() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_up() or (event is InputEventKey and event.physical_keycode == KEY_ESCAPE):
+	if not is_up():
+		return
+	if event is InputEventKey and event.physical_keycode == KEY_ESCAPE:
+		if event.pressed and is_instance_valid(_game):
+			_game.escape()
 		return
 	get_viewport().set_input_as_handled()
 	if _gesture.feed(event, _beat_left <= 0.0, _read_left <= 0.0):
