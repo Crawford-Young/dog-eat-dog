@@ -14,6 +14,9 @@ extends Control
 ## real seconds into game-minutes in _process and charges the fixed skip costs
 ## in _on_finished. No minigame ever touches the clock.
 
+## The opening slot is over and its stamp has gone (one_slot_only).
+signal slot_played(slot: String, result: Dictionary)
+
 const SCENES := {
 	"wake": preload("res://scenes/minigames/wake.tscn"),
 	"brush": preload("res://scenes/minigames/brush.tscn"),
@@ -77,6 +80,14 @@ var _jump_red_left := 0.0
 ## full (the schedule invariant holds); this only skips INTO it, never
 ## reshapes it. "" starts from the morning as normal.
 var start_from_slot: String = ""
+## Minutes the evening clock has already run when start_from_slot opens on it.
+var start_minutes: float = 0.0
+## The dog's energy as start_from_slot opens; below 0 keeps the state's, which is
+## what the day is planned on (a tired one would be a sick day).
+var start_energy: float = -1.0
+## Stop once the opening slot is over, news and all the rest unplayed, and emit
+## slot_played instead of going on with the day.
+var one_slot_only: bool = false
 ## The run's randomness. Unseeded by default; assign RngSource.seeded(n) before
 ## _ready (like start_from_slot) to reproduce a whole run.
 var rng := RngSource.new()
@@ -168,9 +179,29 @@ func _ready() -> void:
 	_seat_league()
 	schedule.set_slots(DaySchedule.build(state, cfg))
 	if start_from_slot != "":
-		while schedule.current() != start_from_slot and schedule.advance():
-			pass
+		_fast_forward()
+	if start_energy >= 0.0:
+		state.energy = start_energy
 	_start_slot()
+	clock.spend(start_minutes)
+
+
+## Walks the day to start_from_slot without playing it. The pan and a fun night
+## are in no schedule at wake-up, so each is put in as the day would have: the pan
+## after dinner, a fun night (if this day rolls one) after work.
+func _fast_forward() -> void:
+	var stop: String = {"cooking": "dinner", "fun_night": "work_pm"}.get(
+			start_from_slot, start_from_slot)
+	while schedule.current() != stop and schedule.advance():
+		pass
+	if start_from_slot == "cooking":
+		schedule.insert_next("cooking")
+		schedule.advance()
+	elif start_from_slot == "fun_night":
+		_office.roll_tonight(rng, state.day, cfg)
+		if not _office.tonight().is_empty():
+			schedule.replace_rest(DaySchedule.FUN_NIGHT_EVENING)
+			schedule.advance()
 
 
 ## The HUD persists across slots, but for the clock label, which hides when no
@@ -685,6 +716,10 @@ func _release_stamp() -> void:
 ## pan, when dinner is cooked) or the summary. Effects are already applied;
 ## this only routes.
 func _continue_day(slot: String, result: Dictionary) -> void:
+	if one_slot_only:
+		_clock_running = false
+		slot_played.emit(slot, result)
+		return
 	if slot == "drive" and clock.overrun() > 0.0:
 		_show_late_stamp()
 		return
