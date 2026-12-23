@@ -187,6 +187,18 @@ func test_the_mute_key_never_reaches_the_game() -> void:
 	assert_eq(game.seen.size(), 2, "any other key is the game's")
 
 
+## An AZERTY top row types "&" there until shifted, and a browser reports that.
+func test_the_mute_key_is_the_same_key_on_any_layout() -> void:
+	var game := Game.new()
+	add_child_autofree(game)
+	for pressed: bool in [true, false]:
+		var event := _key(KEY_AMPERSAND, pressed)
+		event.physical_keycode = KEY_1
+		_send(event)
+	assert_true(box.is_muted())
+	assert_eq(game.seen, [] as Array[InputEvent])
+
+
 func test_a_shortcut_with_the_mute_key_passes_through() -> void:
 	var game := Game.new()
 	add_child_autofree(game)
