@@ -515,6 +515,23 @@ func test_the_clock_draws_on_top_of_whatever_minigame_is_up() -> void:
 	)
 
 
+## The road art scrolls white lane dashes under the clock, so its white, amber
+## and red need a dark edge. The zone colour tints the glyphs only.
+func test_the_clock_wears_a_dark_outline_in_every_zone() -> void:
+	var main := _fresh_main()
+	var clock_label: Label = main.get_node("%ClockLabel")
+	for spent in [0.0, main.cfg.morning_budget()]:
+		main.clock.spend(spent)
+		main._process(0.0)
+		assert_gte(clock_label.get_theme_constant("outline_size"), 4, "thick enough to read")
+		var outline := clock_label.get_theme_color("font_outline_color")
+		assert_lt(outline.get_luminance(), 0.1, "dark")
+		assert_eq(outline.a, 1.0, "solid")
+	assert_eq(clock_label.modulate, Color.WHITE, "a tint here would colour the outline too")
+	assert_eq(clock_label.self_modulate, Color.WHITE)
+	assert_eq(clock_label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
 func test_the_clock_runs_through_the_morning_and_stops_at_the_office() -> void:
 	# _process is the HUD's whole body and no engine frames tick inside a
 	# synchronous walk, so drive it by hand.
