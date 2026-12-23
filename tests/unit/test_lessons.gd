@@ -106,6 +106,12 @@ func test_a_card_keeps_its_emoji_until_the_game_has_a_picture():
 				cases[key], key)
 
 
+## A wrong default folder would put every card back on its emoji, unseen.
+func test_the_cards_look_for_pictures_where_the_games_do():
+	var demo: LessonDemo = autofree(LessonDemo.new())
+	assert_eq(demo.props_root, PropArt.ROOT)
+
+
 ## A renamed slot in a game would otherwise leave its card on the emoji, unseen.
 func test_every_game_slot_a_card_names_is_one_that_game_draws():
 	var named := 0
