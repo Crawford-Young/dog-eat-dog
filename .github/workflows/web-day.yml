@@ -2,7 +2,8 @@ name: Web day
 
 # Plays the web build in headless Chrome: two days and most of a third as it
 # ships, then a fun night and a sick day in exports of their own that force them,
-# then five days in a row and a restart in the whole game folded into one file
+# then the whole game folded into one file: five days in a row with a break in
+# the middle, and a restart, which needs a forced copy too
 # (tests/web/scenarios.mjs). Then opens every entry of the practice build.
 # Run it by hand on any branch; a PR runs it only when it changes the checks, the
 # packages and recipes they run on, or the practice build itself.

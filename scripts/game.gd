@@ -117,6 +117,9 @@ var _stamp_skip_at := -1.0
 ## The play probes (#18 step 12): null means none are written. Built in _ready
 ## unless one is assigned first (tests point one at a temp path).
 var probes: ProbeLog
+## Where the run is kept between sittings (#11): null means nowhere. Built in
+## _ready unless one is assigned first, as with the probes.
+var saves: RunSave
 ## The hosted game's start state for its probe line, captured at mount.
 var _probe_start := {}
 ## When the hosted slot's timer bar is low enough to tick (#11).
@@ -143,6 +146,7 @@ var _low_timer := LowTimer.new()
 ## never freed while the day runs.
 @onready var _sound: SoundBox = %SoundBox
 @onready var _walkthrough: Walkthrough = load(Walkthrough.SCENE).instantiate()
+@onready var _keeper: RunKeeper = load(RunKeeper.SCENE).instantiate()
 
 
 ## Day 1's lesson card. While it is up the day stands still (#29).
@@ -167,6 +171,7 @@ func bed_minute() -> float:
 func _ready() -> void:
 	add_child(_ending_typer)
 	add_child(_walkthrough)
+	add_child(_keeper)
 	# Over the lesson card, and so ahead of it: a lesson eats every key it hears.
 	_sound.move_to_front()
 	_office.cue.connect(_sound.play)
@@ -180,6 +185,26 @@ func _ready() -> void:
 	_bed_minute = float(cfg.bed_mid_line_minutes)
 	if probes == null and ProbeLog.should_write(cfg.probes_enabled, DisplayServer.get_name()):
 		probes = ProbeLog.new(ProbeLog.new_run_id())
+	if saves == null:
+		saves = RunKeeper.saves_for(get_tree().current_scene == self, DisplayServer.get_name())
+	_keeper.saves = saves
+	_keeper.carry_on.connect(_carry_on)
+	_keeper.start_over.connect(_open_run)
+	if not _keeper.open():
+		_open_run()
+
+
+## The saved morning, from the dice up, as the day after it would have started.
+func _carry_on() -> void:
+	var run := saves.run()
+	rng = RngSource.resumed(run.dice)
+	state = RunSave.unpack(run, cfg)
+	_walkthrough.recall(run.taught)
+	_begin_day()
+
+
+## A new run, on day 1.
+func _open_run() -> void:
 	_seat_league()
 	schedule.set_slots(DaySchedule.build(state, cfg))
 	if start_from_slot != "":
@@ -553,6 +578,7 @@ func _charge_jump(minutes: float) -> void:
 
 func _on_finished(result: Dictionary, slot: String, node: Node) -> void:
 	node.queue_free()
+	_keeper.hush()
 	_sound.hush(SoundCues.ALARM)
 	if _office.is_watched():
 		result["counts_as"] = OfficeEvents.watched_weight(cfg)
@@ -825,6 +851,7 @@ func _show_summary() -> void:
 
 func _show_ending() -> void:
 	_clock_running = false
+	_keeper.forget()
 	_office.close_shift()
 	for child in _host.get_children():
 		if child is CanvasItem:
@@ -846,6 +873,8 @@ func _on_next_day_pressed() -> void:
 		return
 	_summary.visible = false
 	state.start_next_day(cfg)
+	# Before the day draws a die, so a load plays the same day again.
+	_keeper.keep(state, rng, _walkthrough.taught())
 	_begin_day()
 
 

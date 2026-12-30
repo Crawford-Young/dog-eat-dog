@@ -30,11 +30,18 @@ export const countSounds = (page) => page.addInitScript(() => {
   }
 })
 
-/** Calls `tell` with every address the page on `file` asks for outside itself. */
-export const watchRequests = (page, file, tell) => page.on('request', (request) => {
-  const url = request.url()
-  if (!/^(blob|data):/.test(url) && url.split(/[?#]/)[0] !== file) tell(url)
-})
+/**
+ * Calls `tell` with every address the page on `file` asks for outside itself,
+ * sockets too. Chrome reports no request made inside a worklet; the checks run
+ * with the network off, so one would fail there instead.
+ */
+export const watchRequests = (page, file, tell) => {
+  page.on('request', (request) => {
+    const url = request.url()
+    if (!/^(blob|data):/.test(url) && url.split(/[?#]/)[0] !== file) tell(url)
+  })
+  page.on('websocket', (socket) => tell(socket.url()))
+}
 
 /** A new Chrome page whose console and pictures go to `out`. `beside` opens one more
  *  page of the same browser, with a console and waits of its own. */

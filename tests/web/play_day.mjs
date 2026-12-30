@@ -54,9 +54,9 @@ const address = ONE_FILE
   ? pathToFileURL(resolve(BUILD)).href
   : `http://127.0.0.1:${(await serve(BUILD)).address().port}/`
 const browser = await chromium.launch({ channel: 'chrome' })
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, offline: ONE_FILE })
-await countSounds(page)
-if (ONE_FILE) watchRequests(page, address, (url) => log('error', `asked for ${url}`))
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, offline: ONE_FILE })
+let page
+let hands
 
 const { plays, steps } = SCENARIOS[NAME]
 const probes = []
@@ -74,7 +74,12 @@ function log(kind, text) {
   if (kind === 'warning') warnings += 1
 }
 
-page.on('console', (message) => {
+let crash
+const crashed = new Promise((_, reject) => {
+  crash = () => reject(new Error(`the page crashed during ${nowPlaying}`))
+})
+
+function hear(message) {
   const text = message.text()
   log(message.type(), text)
   if (text.startsWith('Godot Engine v')) booted = true
@@ -94,15 +99,23 @@ page.on('console', (message) => {
       probes.push(probe)
     }
   }
-})
-page.on('pageerror', (error) => log('pageerror', `${error.name}: ${error.message}\n${error.stack ?? ''}`))
-page.on('dialog', (dialog) => {
-  log('dialog', `${dialog.type()}: ${dialog.message()}`)
-  dialog.dismiss().catch(() => {})
-})
-const crashed = new Promise((_, reject) => {
-  page.on('crash', () => reject(new Error(`the page crashed during ${nowPlaying}`)))
-})
+}
+
+/** A new page in the same browser, which keeps what the game saved, and closes the last one. */
+async function openPage() {
+  await page?.close()
+  page = await context.newPage()
+  await countSounds(page)
+  if (ONE_FILE) watchRequests(page, address, (url) => log('error', `asked for ${url}`))
+  page.on('console', hear)
+  page.on('pageerror', (error) => log('pageerror', `${error.name}: ${error.message}\n${error.stack ?? ''}`))
+  page.on('dialog', (dialog) => {
+    log('dialog', `${dialog.type()}: ${dialog.message()}`)
+    dialog.dismiss().catch(() => {})
+  })
+  page.on('crash', crash)
+  hands = makeHands({ page, wait, picture })
+}
 
 /** Runs `work`, giving up on a crash or after `ms`, even if the page itself hangs. */
 function within(ms, message, work) {
@@ -133,8 +146,6 @@ async function picture(name, most) {
   if (pictures <= most) await shot(name)
 }
 
-const HANDS = makeHands({ page, wait, picture })
-
 function report(probe, slot, wall) {
   const result = probe.choice && !('score' in probe) ? probe.choice
     : probe.failed ? 'MISS' : probe.skipped ? 'SKIP' : 'HIT'
@@ -155,19 +166,19 @@ async function letGo() {
 
 /**
  * Plays one step's hand until the next probe line, which has to be that step's,
- * or one of its `or`: what the game may roll in its place. `reload` loads the
- * page anew first.
+ * or one of its `or`: what the game may roll in its place. `reopen` closes the
+ * page and opens a new one first.
  */
 async function play(step) {
-  const { slot, day, choice, hand = slot, check, reload, or = [] } = step
-  if (reload) await start()
+  const { slot, day, choice, hand = slot, check, reopen, or = [] } = step
+  if (reopen) await start()
   nowPlaying = `${hand} (day ${day})`
   const from = Date.now()
   const count = probes.length
   pictures = 0
   slotOver = () => probes.length > count
   const playing = (async () => {
-    while (!slotOver()) await HANDS[hand](step)
+    while (!slotOver()) await hands[hand](step)
   })().catch((error) => {
     if (error !== SLOT_OVER) throw error
   })
@@ -190,6 +201,7 @@ async function play(step) {
 
 async function boot() {
   booted = false
+  await openPage()
   await page.goto(address)
   while (!booted) await sleep(50)
 }

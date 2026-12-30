@@ -101,6 +101,16 @@ func start(role_index: int, reputation: float, cfg: BalanceConfig,
 	_seat_in(role_index, reputation, cfg)
 
 
+## Where the coworkers' stream stands, and a table going on from there: the save
+## (RunSave) copies the rest.
+func dice() -> Array[int]:
+	return RngSource.dice_of(_rng)
+
+
+func resume(dice_were: Array[int]) -> void:
+	_rng = RngSource.stream_at(dice_were)
+
+
 func seats() -> int:
 	return ROLES[role].seats
 

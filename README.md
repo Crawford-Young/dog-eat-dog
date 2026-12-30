@@ -33,7 +33,7 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just export-practice-windows` | Export the practice build as one Windows program to `build/dog-eat-dog-practice-windows/` |
 | `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
-| `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, then `career` (five days in a row) and `restart` in the one-file game opened from disk, or just the ones you name (needs `just export-web`, `just export-game-file`, `pnpm install` and Google Chrome) |
+| `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, then in the one-file game opened from disk `career` (five days in a row, one of them closed halfway and carried on) and `restart` (the same file from a copy of the project where the first day's pay is enough to retire on), or just the ones you name (needs `just export-web`, `just export-game-file`, `pnpm install` and Google Chrome) |
 | `just web-practice` | Open every practice entry in headless Chrome (needs `just export-practice`, `pnpm install` and Google Chrome) |
 | `just web-practice-file` | Play one entry of every kind in the one-file build, opened from disk in headless Chrome (needs `just export-practice-file`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
@@ -85,6 +85,12 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 
 **The career obituary.** Every dumb way is remembered for the whole run, the day's own losses and the microgames alike. When the dog retires, the ending reads them out, most frequent first, with a count on the repeats, and names the first of them as the cause: "Here lies your dignity." The dog itself is fine. A new run starts with a clean record.
 
+## Picking up where you left off
+
+The game saves by itself each time a new day starts, and never inside a day. Close it on day 3 and the next time it opens it offers one choice: carry on from day 3, or start over, which asks once more before the old run goes. Carrying on starts that morning again, and the day rolls the same way as before. Retiring clears the save. There is one save, in the browser's own storage (or the user folder on a desktop), so another browser or a private window does not have it. With the game open twice, the last morning to start is the one that is kept.
+
+Nothing about the save ever stops the game. When the last run is damaged, comes from another version of the game, or cannot be kept in this browser, a new one starts and one line at the bottom says so.
+
 ## Sound
 
 Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm and a phone buzz. Each one only repeats something already on screen, so the game plays the same without them. The office's news stamps are silent. Press `1` to mute or unmute, anywhere in the game; the label in the bottom-right corner shows which, and the choice is remembered. In a browser nothing sounds before the first click or key press.
@@ -107,9 +113,9 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. It plays the one-file game from disk too, with the network off: five whole days in a row, and a run that retires and starts again. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets, the one-file tool or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. It plays the one-file game from disk too, with the network off: five days in a row (a day in bed counts as one), closing the page on the third or the next one at work and carrying on, then starting over; and a run that retires and starts again. Only the first of those is the file as it ships: the second is a copy where one day's pay is enough to retire on. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets, the one-file tool or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
 
-**As one file**, the whole game plays by double click, with no network, on any computer with Chrome or Edge, a mouse and a keyboard. Open **Actions**, then **CI**, then the newest green run on `main`, and download `dog-eat-dog.html` at the bottom of its page (signed in to GitHub; kept for 14 days, about 18 MB). There is no title screen: it opens on day 1's alarm. The game keeps no save, so closing or reloading the page starts a new run.
+**As one file**, the whole game plays by double click, with no network, on any computer with Chrome or Edge, a mouse and a keyboard. Open **Actions**, then **CI**, then the newest green run on `main`, and download `dog-eat-dog.html` at the bottom of its page (signed in to GitHub; kept for 14 days, about 18 MB). There is no title screen: it opens on day 1's alarm. It opens on the choice to carry on instead, once there is a saved run.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
@@ -213,6 +219,7 @@ Design specs and wave checklists live in the private planning-docs repo (`~/code
 | C (#19) | Pace and evening — text that shows whole and reads for a set time, "per my last email" office news, free-time title cards and clock jumps, one reputation stat, a league table for each of three roles, buzzword lunch talk, and a one-pan recipe rebuilt for cooking and tuned by the bot | built, ride pending |
 | D (#20) | Evening activities — five things to do in free time, each with its own pull, clock cost and outcome, carried into the next morning or the league | built, ride pending |
 | E (#27) | Losing face — office hazards, the boss, a mandatory fun night, a named MISS and the career obituary on the ending | built, ride pending |
+| F (#11) | Picking up where you left off — a save each morning, and a choice to carry on or start over | built, first use pending |
 
 ## Credits
 
