@@ -98,6 +98,44 @@ func test_todays_version_comes_first_and_changes_no_number_it_offers() -> void:
 		var cfg := Table.config(entry, entry.versions[0], SHIPPED)
 		assert_eq(cfg.burst_word_windows, SHIPPED.burst_word_windows, entry.id)
 		assert_eq(cfg.home_by_minutes, SHIPPED.home_by_minutes, entry.id)
+		assert_eq(cfg.promotion_fanfare, SHIPPED.promotion_fanfare, entry.id)
+
+
+func test_the_promotion_offers_each_fanfare_and_none() -> void:
+	var entry := _entry("promotion")
+	assert_eq(entry.name, "A promotion")
+	assert_eq(entry.versions.map(func(it: Dictionary) -> Array: return [it.id, it.name]),
+			[["today", "rising"], ["tada", "ta-da"], ["deflated", "deflated"],
+			["none", "none"]])
+	assert_eq(entry.versions.map(func(it: Dictionary) -> String:
+			return Table.config(entry, it, SHIPPED).promotion_fanfare),
+			["fanfare_rising", "fanfare_tada", "fanfare_deflated", ""])
+
+
+func test_a_promotion_try_opens_on_the_stamp_with_its_sound_and_ends_with_again() -> void:
+	var practice := _practice(Log.new("run", TMP))
+	var news := "per my last email: please welcome our newest junior. your old desk has already been reassigned."
+	for version: Dictionary in _entry("promotion").versions:
+		practice.open("promotion", version.id)
+		var day: Control = practice.day()
+		var stamp: Label = day.get_node("%StampLabel")
+		assert_true(stamp.visible, version.id)
+		assert_eq(stamp.text, news, version.id)
+		var sounding := SoundCues.names().filter(func(cue: String) -> bool:
+			return (day.get_node("%SoundBox/" + cue) as AudioStreamPlayer).playing)
+		var wanted: String = day.cfg.promotion_fanfare
+		assert_eq(sounding, [] if wanted == "" else [wanted], version.id)
+		var line: Dictionary = _lines()[-1]
+		assert_eq([line.entry, line.version, line.slot, line.news],
+				["promotion", version.id, "work_pm", news])
+		day._process(60.0)
+		assert_true(practice.get_node("%Result").visible, version.id)
+		assert_eq((practice.get_node("%Verdict") as Label).text, "PROMOTED")
+		(practice.get_node("%Again") as Button).pressed.emit()
+		assert_eq(practice.opened(), ["promotion", version.id])
+		assert_true((practice.day().get_node("%StampLabel") as Control).visible)
+		practice.back()
+	assert_eq(_lines().size(), 8, "one line a go, however it was left")
 
 
 func test_gentler_typing_only_holds_the_words_longer() -> void:
@@ -288,6 +326,11 @@ func test_the_whole_list_fits_on_the_screen() -> void:
 	var screen := practice.get_viewport_rect()
 	assert_true(screen.encloses((practice.get_node("%Rows") as Control).get_global_rect()))
 	assert_true(screen.encloses((practice.get_node("%Save") as Control).get_global_rect()))
+	var rows := practice.get_node("%Rows") as Control
+	assert_eq(rows.get_child_count(), 12)
+	var last := rows.get_child(-1) as Control
+	assert_lt(last.get_global_rect().end.y,
+			(practice.get_node("%Save") as Control).get_global_rect().position.y, "clear of the save row")
 
 
 func test_escape_goes_back_and_writes_down_the_try_it_cut_short() -> void:
@@ -317,7 +360,9 @@ func test_closing_the_window_writes_down_the_try_it_cut_short() -> void:
 
 func test_a_try_left_early_says_how_far_it_got() -> void:
 	var practice := _practice(Log.new("run", TMP))
-	for entry: Dictionary in Table.ENTRIES:
+	var games := Table.ENTRIES.filter(
+			func(entry: Dictionary) -> bool: return not entry.get("news", false))
+	for entry: Dictionary in games:
 		practice.open(entry.id, "today")
 		await wait_process_frames(3)
 		var detail: Dictionary = _game(practice).probe_detail()
@@ -325,7 +370,7 @@ func test_a_try_left_early_says_how_far_it_got() -> void:
 		var line: Dictionary = _lines()[-1]
 		assert_eq([line.entry, line.left, line.start_energy], [entry.id, true, entry.energy])
 		assert_eq(line.detail, JSON.parse_string(JSON.stringify(detail)), entry.id)
-	assert_eq(_lines().size(), Table.ENTRIES.size())
+	assert_eq(_lines().size(), games.size())
 
 
 func test_a_day_left_on_its_lesson_counts_no_reading_as_play() -> void:
@@ -477,11 +522,11 @@ func test_a_browser_sees_neither_new_button_and_nothing_moved() -> void:
 		assert_true((here.get_node(unique_name) as Control).is_visible_in_tree(), unique_name)
 		assert_false((there.get_node(unique_name) as Control).is_visible_in_tree(), unique_name)
 	var save := (there.get_node("%Save") as Control).get_global_rect()
-	assert_true(save.has_point(Vector2(164, 683)), str(save))
+	assert_true(save.has_point(Vector2(164, 686)), str(save))
 	assert_true((there.button_for("free_time", "today") as Control).get_global_rect().has_point(
-			Vector2(1140, 463)))
+			Vector2(1140, 432)))
 	assert_true((there.button_for("full_day", "today") as Control).get_global_rect().has_point(
-			Vector2(1140, 619)))
+			Vector2(1140, 579)))
 	var note := (there.get_node("%SaveNote") as Control).get_global_rect()
 	assert_eq([note.position.x, note.end.x], [save.end.x + 16.0, 1216.0], "the note has the whole row")
 

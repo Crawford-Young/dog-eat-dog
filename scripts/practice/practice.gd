@@ -17,6 +17,8 @@ const JUDGE_FONT_SIZE := 14
 const JUDGE_TINT := Color(1.0, 1.0, 1.0, 0.7)
 ## The result of a whole day, which has no hit or miss of its own.
 const DAY_OVER := "DAY OVER"
+## Nor has a promotion, which is only its news.
+const PROMOTED := "PROMOTED"
 const DOWNLOAD_NAME := "dog-eat-dog-practice.jsonl"
 ## The same on a desktop, where each save is a new file: the date and the time.
 const COPY_NAME := "dog-eat-dog-practice-%04d-%02d-%02d-%02d%02d%02d.jsonl"
@@ -91,6 +93,8 @@ func open(entry_id: String, version_id: String, clicked := true) -> bool:
 	_day.start_minutes = Table.start_minutes(entry, _day.cfg)
 	_day.one_slot_only = entry.slot != ""
 	_day.one_day_only = entry.slot == ""
+	_day.close_only = entry.get("news", false)
+	_day.close_played.connect(_finish_try.bind(PROMOTED))
 	_day.slot_played.connect(func(slot: String, result: Dictionary) -> void:
 		_finish_try(Verdict.of(slot, result)))
 	_day.day_played.connect(_finish_try.bind(DAY_OVER))
@@ -102,6 +106,11 @@ func open(entry_id: String, version_id: String, clicked := true) -> bool:
 		_day.probes = tries
 	_show(_host)
 	_host.add_child(_day)
+	# No game is played, so no game writes the try down. A close with no news is
+	# over, and its day dropped, before this.
+	if _day and _day.close_only and tries:
+		tries.record({"slot": entry.slot,
+				"news": (_day.get_node("%StampLabel") as Label).text})
 	print(OPEN_LINE % _opened)
 	return true
 

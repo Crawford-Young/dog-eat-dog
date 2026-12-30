@@ -1,11 +1,12 @@
 // Opens the one-file practice build (tools/practice/one_file.mjs) from disk in
 // Chrome, the way a double click does, with the network off. Plays the first
-// entry of every kind to its end (a whole day only to the end of its first game),
-// then clicks the list for a sound and saves the record. Last, two pages leave
-// many tries at once beside a record from an older build, and one page leaves a
-// try in a browser that refuses to store anything for it. Exits non-zero on an
-// error, a crash, a game that never ends, a first click that starts no sound, a
-// record that lacks a try, or anything asked for outside the file.
+// entry of every kind to its end (a whole day only to the end of its first game,
+// a promotion only to its stamp), then clicks the list for a sound and saves the
+// record. Last, two pages leave many tries at once beside a record from an older
+// build, and one page leaves a try in a browser that refuses to store anything
+// for it. Exits non-zero on an error, a crash, a game that never ends, a first
+// click that starts no sound, a record that lacks a try, or anything asked for
+// outside the file.
 //
 //   node tests/web/practice_file.mjs [file]
 import { readFileSync, statSync } from 'node:fs'
@@ -63,9 +64,9 @@ async function play({ id, slot, versions }) {
   }
   await page.mouse.up()
   await page.keyboard.up('Space')
-  const { left, failed } = JSON.parse(ended)
+  const { left, failed, news } = JSON.parse(ended)
   if (left) throw new Error(`${build.doing}: it was left, not ended`)
-  console.log(`played ${id}: ${failed ? 'MISS' : 'HIT'} after ${((Date.now() - from) / 1000).toFixed(0)} s`)
+  console.log(`played ${id}: ${news ? 'NEWS' : failed ? 'MISS' : 'HIT'} after ${((Date.now() - from) / 1000).toFixed(0)} s`)
   return ended
 }
 

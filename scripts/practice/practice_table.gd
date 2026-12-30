@@ -13,6 +13,8 @@ extends RefCounted
 ##   clock   true opens the evening clock as late as home_by_minutes, which is
 ##           about when the sharp bot gets home (a minute earlier)
 ##   coffee  true means the dog had one, as those 73 did: the words are easier
+##   news    true opens on the league close after the slot, not on the slot: no
+##           game, only the news stamp. reputation 1 makes it a promotion
 ##   savings what a first day of work leaves, so day 2 can buy a coffee
 ##   road    the seed of a drive home that is the same cars every time. Both came
 ##           from a search over every lane change on 1,000 roads at this energy.
@@ -36,6 +38,13 @@ const DRIVE_VERSIONS := [
 	TODAY,
 	{"id": "gentler", "name": "a bit gentler", "changes": {"home_later": 1}},
 	{"id": "gentlest", "name": "gentler still", "changes": {"home_later": 2}},
+]
+
+const FANFARE_VERSIONS := [
+	{"id": "today", "name": "rising"},
+	{"id": "tada", "name": "ta-da", "changes": {"fanfare": SoundCues.FANFARE_TADA}},
+	{"id": "deflated", "name": "deflated", "changes": {"fanfare": SoundCues.FANFARE_DEFLATED}},
+	{"id": "none", "name": "none", "changes": {"fanfare": ""}},
 ]
 
 const ENTRIES: Array[Dictionary] = [
@@ -75,6 +84,9 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": "full_day", "name": "A full day with sound", "slot": "", "day": 2, "energy": 55.0,
 			"savings": 15, "versions": [PLAY],
 			"judge": "No lessons. Do the sounds help, and does the day hang together?"},
+	{"id": "promotion", "name": "A promotion", "slot": "work_pm", "day": 2, "energy": 55.0,
+			"news": true, "reputation": 1.0, "versions": FANFARE_VERSIONS,
+			"judge": "Which sound suits a promotion, or should it stay silent?"},
 ]
 
 
@@ -111,6 +123,7 @@ static func config(entry: Dictionary, version: Dictionary, shipped: BalanceConfi
 	for seconds in shipped.burst_word_windows:
 		windows.append(seconds * changes.get("windows", 1.0))
 	cfg.burst_word_windows = windows
+	cfg.promotion_fanfare = changes.get("fanfare", shipped.promotion_fanfare)
 	cfg.home_by_minutes += changes.get("home_later", 0)
 	if changes.has("fun_night"):
 		cfg.fun_night_chance = 1.0
@@ -126,6 +139,7 @@ static func new_state(entry: Dictionary, cfg: BalanceConfig) -> GameState:
 	var state := GameState.new()
 	state.day = maxi(entry.day, cfg.fun_night_first_day) if entry.slot == "fun_night" else entry.day
 	state.rank = entry.get("rank", 0)
+	state.reputation = entry.get("reputation", state.reputation)
 	state.coffee_today = entry.get("coffee", false)
 	state.wallet.credit(entry.get("savings", 0))
 	return state

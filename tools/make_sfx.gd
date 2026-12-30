@@ -12,6 +12,7 @@ const PEAK := 0.5
 const FADE_IN := 0.004
 const FADE_OUT := 0.012
 
+## The fanfare_ rows are a promotion's: tunes, not blips, and wry ones.
 ## A note: `at` and `for` in seconds, `hz` from and to, `parts` the strength of
 ## each harmonic, `fall` how fast it dies away (0 holds it). `noise` mixes in
 ## that much dull hiss, dying at `noise_fall`. A row's `level` scales RMS.
@@ -40,6 +41,29 @@ const CUES := {
 				"fall": 0.0},
 		{"at": 0.23, "for": 0.17, "hz": [155.0, 155.0], "parts": [0.6, 0.7, 0.8, 0.7, 0.5],
 				"fall": 0.0},
+	]},
+	# Up the chord one note at a time, the top one left to ring.
+	"fanfare_rising": {"notes": [
+		{"at": 0.0, "for": 0.14, "hz": [523.3, 523.3], "parts": [1.0, 0.3, 0.1], "fall": 7.0},
+		{"at": 0.13, "for": 0.14, "hz": [659.3, 659.3], "parts": [1.0, 0.3, 0.1], "fall": 7.0},
+		{"at": 0.26, "for": 0.14, "hz": [784.0, 784.0], "parts": [1.0, 0.3, 0.1], "fall": 7.0},
+		{"at": 0.39, "for": 0.46, "hz": [1046.5, 1046.5], "parts": [1.0, 0.3, 0.1], "fall": 4.0},
+	]},
+	# A small brass "ta-da": a short note, then the chord, both scooped up into.
+	"fanfare_tada": {"notes": [
+		{"at": 0.0, "for": 0.11, "hz": [377.0, 392.0], "parts": [1.0, 0.8, 0.7, 0.5, 0.35],
+				"fall": 3.0},
+		{"at": 0.17, "for": 0.58, "hz": [508.0, 523.3], "parts": [1.0, 0.8, 0.7, 0.5, 0.35],
+				"fall": 2.5},
+		{"at": 0.17, "for": 0.58, "hz": [640.0, 659.3], "parts": [0.8, 0.6, 0.5, 0.3], "fall": 2.5},
+		{"at": 0.17, "for": 0.58, "hz": [761.0, 784.0], "parts": [0.7, 0.5, 0.3, 0.2], "fall": 2.5},
+	]},
+	# Two hopeful notes, then the third sags.
+	"fanfare_deflated": {"notes": [
+		{"at": 0.0, "for": 0.11, "hz": [392.0, 392.0], "parts": [1.0, 0.6, 0.4, 0.25], "fall": 3.0},
+		{"at": 0.13, "for": 0.11, "hz": [523.3, 523.3], "parts": [1.0, 0.6, 0.4, 0.25], "fall": 3.0},
+		{"at": 0.26, "for": 0.22, "hz": [659.3, 652.0], "parts": [1.0, 0.6, 0.4, 0.25], "fall": 1.0},
+		{"at": 0.47, "for": 0.53, "hz": [622.3, 370.0], "parts": [1.0, 0.6, 0.4, 0.25], "fall": 2.0},
 	]},
 }
 

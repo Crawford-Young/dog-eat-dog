@@ -86,18 +86,42 @@ func test_a_picture_of_one_colour_is_blank() -> void:
 
 
 func test_it_opens_plays_and_records_a_few_tries() -> void:
-	var check := _check(["drive_home", "lesson_cards", "fun_night"])
+	var check := _check(["drive_home", "lesson_cards", "fun_night", "promotion"])
 	assert_true(await wait_for_signal(check.finished, 40.0))
 	assert_eq(_codes, [0], "\n".join(check.said))
-	assert_eq(check.said.size(), 3 + 2 + 2, "a line per try, one for the buttons and a total")
+	assert_eq(check.said.size(), 3 + 2 + 4 + 2, "a line per try, one for the buttons and a total")
 	assert_string_contains(check.said[0], "drive_home today")
-	assert_string_contains(check.said[-1], "passed=5 of 5")
+	assert_string_contains(check.said[-1], "passed=9 of 9")
 	var kept := []
 	for line in FileAccess.get_file_as_string(FOLDER.path_join("tries.jsonl")).split("\n", false):
 		var try: Dictionary = JSON.parse_string(line)
 		kept.append("%s %s" % [try.entry, try.version])
 	assert_eq(kept, ["drive_home today", "drive_home gentler", "drive_home gentlest",
-			"fun_night today", "lesson_cards today"])
+			"fun_night today", "lesson_cards today", "promotion today", "promotion tada",
+			"promotion deflated", "promotion none"])
+
+
+## A promotion has no time bar: what it shows is the news stamp, then the result.
+func test_a_promotion_that_goes_wrong_fails_it() -> void:
+	var cases := {
+		# Over as it opened, or never opened: no stamp either way.
+		"no news was stamped": func(_check_run: Check, practice: Control) -> void:
+			var button: Button = practice.button_for("promotion", "today")
+			button.pressed.disconnect(button.pressed.get_connections()[0].callable),
+		"its news is not on screen": func(_check_run: Check, practice: Control) -> void:
+			practice.button_for("promotion", "today").pressed.connect(func() -> void:
+				(practice.day().get_node("%StampLabel") as Label).hide()),
+		# The stamp reads for longer than this.
+		"no result came up": func(check: Check, _practice: Control) -> void:
+			check.patience = 0.5,
+	}
+	for problem: String in cases:
+		_codes.clear()
+		var check := _check(["promotion"])
+		cases[problem].call(check, check.get_parent())
+		assert_true(await wait_for_signal(check.finished, 40.0), problem)
+		assert_eq(_codes, [1], problem)
+		assert_string_contains(check.said[0], problem)
 
 
 func test_an_entry_with_no_button_fails_it() -> void:

@@ -7,8 +7,8 @@ extends Control
 ## score.
 ## Each game ends on a HIT/MISS/SKIP stamp that holds the next slot back, and
 ## the day's verdicts line up as a strip under the day label (issue #17). The
-## office's news (the warning, rank news, a late arrival) is a silent stamp on
-## the same label, held for its reading time (#19).
+## office's news (the warning, rank news, a late arrival) is a stamp on the same
+## label, held for its reading time (#19) and silent but for a promotion.
 ##
 ## Wave 3a: this script is the ONLY spender of the morning DayClock — it turns
 ## real seconds into game-minutes in _process and charges the fixed skip costs
@@ -18,6 +18,8 @@ extends Control
 signal slot_played(slot: String, result: Dictionary)
 ## The day was put to bed from its summary (one_day_only).
 signal day_played
+## The league close's news has gone, or there was none (close_only).
+signal close_played
 
 const SCENES := {
 	"wake": preload("res://scenes/minigames/wake.tscn"),
@@ -51,6 +53,8 @@ const EVENT_COPY := {
 	"title_inflation": "per my last email: your title is now %s. a modest raise has been approved. congratulations.",
 	"title_stripped": "per my last email: following a review, your title is now %s. the raise has been reversed. no further action is needed.",
 }
+## The season's ends that are a promotion, and so sound the fanfare.
+const PROMOTIONS: Array[String] = ["promoted", "title_inflation"]
 const SENIOR_TEASE := "word is, senior roles go to dogs the office knows. maybe eat lunch with people more."
 const LATE_COPY := "you slink in at %s. the cat checks the clock. says nothing. writes nothing down. probably."
 const ZONE_COLORS := {
@@ -92,6 +96,10 @@ var start_energy: float = -1.0
 var one_slot_only: bool = false
 ## Stop at the first summary's button and emit day_played, with no next day.
 var one_day_only: bool = false
+## Open on the league close that follows start_from_slot instead of on the slot,
+## as if it had just been played: its news is stamped, close_played is emitted as
+## that goes, and the day goes no further.
+var close_only: bool = false
 ## The run's randomness. Unseeded by default; assign RngSource.seeded(n) before
 ## _ready (like start_from_slot) to reproduce a whole run.
 var rng := RngSource.new()
@@ -366,6 +374,9 @@ func _start_slot() -> void:
 	_dog_label.text = "dog is %s" % DOG_STATES[Difficulty.clarity_tier(state.energy)]
 	_update_rank_label()
 	_update_score()
+	if close_only:
+		_close_league(slot, close_played.emit)
+		return
 	if slot == "warning":
 		# Every slot draws one RNG, used or not, so the stream never depends
 		# on which slots host a scene.
@@ -689,13 +700,14 @@ func _show_stamp(text: String, color: Color, font_size: int) -> void:
 	_stamp_label.visible = true
 
 
-## The office's news as a silent stamp (#19's "stamp gag"): no scene, the
-## copy whole at once, held for its reading time, then the day walks on. A
-## click or SPACE lets it go early once read_grace_seconds have passed.
-func _stamp_news(text: String) -> void:
+## The office's news as a stamp (#19's "stamp gag"): no scene, the copy whole at
+## once, held for its reading time, then `next` (the day walks on). A click or
+## SPACE lets it go early once read_grace_seconds have passed. It sounds nothing:
+## a promotion's fanfare is _close_league's.
+func _stamp_news(text: String, next := _advance) -> void:
 	_show_stamp(text, NEWS_STAMP_COLOR, NEWS_STAMP_FONT_SIZE)
 	var seconds := TextBeat.read_seconds(text, cfg.read_base_seconds, cfg.read_seconds_per_word)
-	_hold_stamp(_advance, seconds, seconds - cfg.read_grace_seconds)
+	_hold_stamp(next, seconds, seconds - cfg.read_grace_seconds)
 
 
 ## The one place the stamp holds the day: `next` (whatever the finished game
@@ -749,11 +761,8 @@ func _continue_day(slot: String, result: Dictionary) -> void:
 		# QA ruling (issue #10 / finding 1): rank news lands right after
 		# afternoon work, same day, at the office — not as morning-in-bed news
 		# in the close-of-day summary. A sick day's lands after its beat.
-		var news := _league_news(state.league.close_day(state, cfg))
-		_update_rank_label()
-		if news != "":
-			_show_rank_news(news, slot)
-			return
+		_close_league(slot, _advance)
+		return
 	_advance()
 
 
@@ -765,13 +774,27 @@ func _advance() -> void:
 		_show_summary()
 
 
+## Closes the league day after `slot`, stamps the season's news if there is any
+## (a promotion's with its fanfare), and then runs `next`.
+func _close_league(slot: String, next: Callable) -> void:
+	var close := state.league.close_day(state, cfg)
+	var news := _league_news(close)
+	_update_rank_label()
+	if news == "":
+		next.call()
+		return
+	if close.events[0] in PROMOTIONS:
+		_sound.play(cfg.promotion_fanfare)
+	_show_rank_news(news, slot, next)
+
+
 ## A news stamp OUTSIDE the normal slot schedule: schedule.advance() runs only
 ## once it lets go, so schedule.current() stays `slot` while it's up. After
 ## work it lands at the office; after a sick beat, in bed.
-func _show_rank_news(news: String, slot: String) -> void:
+func _show_rank_news(news: String, slot: String, next: Callable) -> void:
 	if slot == "work_pm":
 		_day_label.text = "day %d — the office" % state.day
-	_stamp_news(news)
+	_stamp_news(news, next)
 
 
 ## A league close's season end as the office's news, "" when it settled

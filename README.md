@@ -87,7 +87,7 @@ From the second day on, the office can go wrong in the middle of a shift. What i
 
 ## Sound
 
-Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm and a phone buzz. Each one only repeats something already on screen, so the game plays the same without them. The office's news stamps are silent. Press `1` to mute or unmute, anywhere in the game; the label in the bottom-right corner shows which, and the choice is remembered. In a browser nothing sounds before the first click or key press.
+Short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an alarm, a phone buzz and a promotion fanfare. Each one only repeats something already on screen, so the game plays the same without them. The office's other news stamps are silent. Press `1` to mute or unmute, anywhere in the game; the label in the bottom-right corner shows which, and the choice is remembered. In a browser nothing sounds before the first click or key press.
 
 | Sound | When |
 |---|---|
@@ -95,6 +95,9 @@ Six short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick
 | Low timer | Up to three ticks as the timer bar along the bottom runs low, wherever running out ends or loses the slot (so not over a fun night, and never on a microgame's own bar) |
 | Alarm | Once, as the wake game starts |
 | Phone buzz | Once, as a quick scroll's card comes up in free time |
+| Promotion fanfare | Once, with the news stamp of a role up or a new title word |
+
+There are three fanfares. `promotion_fanfare` in the balance config picks one: `fanfare_rising` (the one in use), `fanfare_tada`, `fanfare_deflated`, or `""` for none. The practice list's **A promotion** plays each.
 
 The sounds are made by a script, `tools/make_sfx.gd`, not recorded or downloaded. To change one, edit its row there and run `just sfx`, which rewrites `assets/sfx/`. A test fails when the files and the script disagree.
 
@@ -120,7 +123,7 @@ just serve        # http://localhost:8060
 
 ## Practice Build
 
-The same game, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day.
+The same game, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards, a full day or a promotion with each of its sounds.
 
 **As one file**, on any computer with Chrome or Edge, a mouse and a keyboard:
 
@@ -128,7 +131,7 @@ The same game, opening on a list of single things to try: morning typing in each
 2. Double-click it. The game and everything it needs are inside, so it plays with no network.
 3. When you are done, click **save my tries**. The browser downloads the record.
 
-CI opens that same file from disk in Chrome with the network off and plays one entry of every kind to its end, a whole day only to the end of its first game.
+CI opens that same file from disk in Chrome with the network off and plays one entry of every kind to its end, a whole day only to the end of its first game and a promotion only to its stamp.
 
 **On Windows**, it is also one program with nothing to install:
 
@@ -145,7 +148,7 @@ just serve-practice
 
 `ESC` goes back to the list; in free time the browser uses the first press to free the mouse, so press it twice there. A day played to its end stops at its summary. Every game played is recorded, even one left early, except a quick game cut off midway; in a browser **save my tries** downloads the record. Adding `?open=pan` to its address opens that entry straight away, and `&version=gentler` picks a version; the ids are in `scripts/practice/practice_table.gd`.
 
-CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, watches its time run for a few seconds, looks for its line in the record and takes a picture. It does not play them. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
+CI starts the Windows program on real Windows with `-- --check-practice`: it opens every version of every entry from its own list, watches its time run for a few seconds, looks for its line in the record and takes a picture. The promotion has no time bar, so there it waits for the news stamp to give way to the result. It does not play them. The pictures are the `practice-windows-check` artifact. It does not listen to the sound.
 
 ## The Morning Clock
 

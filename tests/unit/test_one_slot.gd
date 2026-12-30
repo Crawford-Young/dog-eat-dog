@@ -83,3 +83,38 @@ func test_the_slot_can_open_on_less_energy_than_the_day_was_planned_on() -> void
 	assert_eq(main.schedule.current(), "drive_home")
 	assert_eq(main.state.energy, 0.0)
 	assert_eq(_main("drive_home").state.energy, GameState.new().energy)
+
+
+## The practice build's promotion: the league close after the slot, with no
+## shift to play first.
+func test_it_can_open_on_the_news_of_the_close_after_the_slot() -> void:
+	var main := _main("work_pm", func(it: Control) -> void:
+		it.close_only = true
+		it.state.reputation = 1.0)
+	watch_signals(main)
+	assert_null(_hosted(main), "no game is mounted")
+	assert_eq(main.state.rank, 1)
+	var stamp: Label = main.get_node("%StampLabel")
+	assert_true(stamp.visible)
+	assert_eq(stamp.text, main.EVENT_COPY["promoted"] % "junior")
+	assert_eq((main.get_node("%DayLabel") as Label).text, "day 2 — the office")
+	assert_string_contains((main.get_node("%RankLabel") as Label).text, "junior")
+	assert_signal_not_emitted(main, "close_played")
+	main._process(60.0)
+	assert_signal_emit_count(main, "close_played", 1)
+	assert_signal_not_emitted(main, "slot_played")
+	assert_false(stamp.visible)
+	assert_null(_hosted(main), "and the day goes no further")
+
+
+func test_a_close_with_no_news_is_over_at_once() -> void:
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	main.cfg = main.cfg.duplicate()
+	main.state.day = 2
+	main.state.rank = 1
+	main.start_from_slot = "work_pm"
+	main.close_only = true
+	watch_signals(main)
+	add_child_autofree(main)
+	assert_signal_emit_count(main, "close_played", 1, "day 1 of a two-day season settles nothing")
+	assert_false((main.get_node("%StampLabel") as Control).visible)
