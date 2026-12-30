@@ -6,7 +6,8 @@
 //
 // A scenario with a `force` gets its own export, made from a temporary copy of
 // the project with those overrides in balance_default.tres. The project itself
-// and build/web, the build that ships, are only read.
+// and build/web, the build that ships, are only read. A scenario with a `file`
+// plays the game folded into one .html, a forced export folded the same way.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,6 +17,7 @@ import { SCENARIOS } from './scenarios.mjs'
 
 const PROJECT = fileURLToPath(new URL('../..', import.meta.url))
 const GODOT = process.env.GODOT ?? 'godot'
+const GAME_FILE = join(PROJECT, 'build/game-file/dog-eat-dog.html')
 const NOT_COPIED = ['.git', 'build', 'node_modules']
 const EXPORT_LIMIT_MS = 180_000
 
@@ -58,13 +60,26 @@ function exportForced(force, build) {
   }
 }
 
+/** Folds the export in `build` into one .html, as just export-game-file does. */
+function fold(build) {
+  const file = `${build}.html`
+  const { status } = spawnSync(
+    process.execPath,
+    [join(PROJECT, 'tools/practice/one_file.mjs'), build, join(PROJECT, 'build/game-file/GODOT LICENCE.txt'), file],
+    { stdio: 'inherit' },
+  )
+  if (status !== 0) throw new Error('the forced export would not fold into one file')
+  return file
+}
+
 function run(name) {
-  const { force } = SCENARIOS[name]
-  let build = join(PROJECT, 'build/web')
+  const { force, file } = SCENARIOS[name]
+  let build = file ? GAME_FILE : join(PROJECT, 'build/web')
   if (force) {
     console.log(`forcing ${name}: ${Object.entries(force).map((pair) => pair.join(' = ')).join(', ')}`)
     build = join(PROJECT, 'build/web-forced', name)
     exportForced(force, build)
+    if (file) build = fold(build)
   }
   const script = join(PROJECT, 'tests/web/play_day.mjs')
   const { status } = spawnSync(process.execPath, [script, build, resolve(PROJECT, 'build/web-day', name), name], { stdio: 'inherit' })

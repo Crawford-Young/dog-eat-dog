@@ -10,7 +10,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { makeHands } from './hands.mjs'
-import { BOOT_LIMIT_MS, FULL_DAY, openPage, opens, SAVE, sleep } from './practice_page.mjs'
+import { BOOT_LIMIT_MS, FULL_DAY, openPage, opens, SAVE, sleep, watchRequests } from './practice_page.mjs'
 
 const FILE = process.argv[2] ?? 'build/practice-file/dog-eat-dog-practice.html'
 const OUT = 'build/web-practice-file'
@@ -30,10 +30,7 @@ const address = pathToFileURL(resolve(FILE)).href
 const build = await openPage(OUT, { offline: true })
 const { page, line } = build
 
-page.on('request', (request) => {
-  const url = request.url()
-  if (!/^(blob|data):/.test(url) && url.split(/[?#]/)[0] !== address) build.problems.add(`${build.doing}: asked for ${url}`)
-})
+watchRequests(page, address, (url) => build.problems.add(`${build.doing}: asked for ${url}`))
 
 const OVER = Symbol('over')
 
@@ -78,10 +75,16 @@ function stored(line) {
     const open = indexedDB.open('/userfs')
     open.onerror = () => failed(open.error)
     open.onsuccess = () => {
-      const file = open.result.transaction('FILE_DATA').objectStore('FILE_DATA').get('/userfs/godot/app_userdata/Dog Eat Dog/practice.jsonl')
-      open.result.close()
-      file.onerror = () => failed(file.error)
-      file.onsuccess = () => done(new TextDecoder().decode(file.result?.contents).split('\n').includes(line))
+      try {
+        const file = open.result.transaction('FILE_DATA').objectStore('FILE_DATA').get('/userfs/godot/app_userdata/Dog Eat Dog/practice.jsonl')
+        file.onerror = () => failed(file.error)
+        file.onsuccess = () => done(new TextDecoder().decode(file.result?.contents).split('\n').includes(line))
+      } catch (error) {
+        // Thrown in here, it would reach nobody and leave the check waiting for good.
+        failed(error)
+      } finally {
+        open.result.close()
+      }
     }
   })
 }
@@ -106,7 +109,7 @@ async function clickAndSave(played) {
   // The page has loaded anew for every entry, so this also shows the browser kept them.
   const missing = played.filter((ended) => !tries.includes(ended))
   if (missing.length) throw new Error(`the saved record lacks ${missing.map((ended) => JSON.parse(ended).entry).join(', ')}`)
-  console.log(`a click on the list brings sound, and the record of ${tries.length} tries saved`)
+  console.log(`a click on the list brings sound, and the record saved with all ${played.length} tries in it`)
 }
 
 try {

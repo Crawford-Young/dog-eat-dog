@@ -4,6 +4,10 @@
 // `force` is for days too rare to wait for: BalanceConfig overrides that go into
 // a second export (web_day.mjs), never into the game. A scenario without it
 // plays the build as it ships.
+//
+// `file` plays the whole game folded into one .html (just export-game-file).
+// Steps written as a function follow what the game rolls: each is asked for once
+// the one before it has ended.
 
 /** A work day up to the evening, in play order (scripts/core/day_schedule.gd). */
 function atWork(day, cart) {
@@ -50,6 +54,43 @@ function gamesWerePlayed(night, seen) {
 
 const SICK_RECOVERY = 80
 
+const CAREER_DAYS = 5
+
+/** Whole days in a row, whatever they bring: a fun night, a sick day, neither. */
+function* career(seen) {
+  let day = 1
+  while (day <= CAREER_DAYS) {
+    const [wake, ...work] = atWork(day, 'water')
+    // A sick day prints no line of its own, so the next wake may be a day later.
+    yield day === 1 ? { ...wake, check: soundCame } : { ...wake, or: [{ slot: 'wake', day: day + 1 }] }
+    if (seen.last().day !== day) {
+      day = seen.last().day
+      continue
+    }
+    yield* work
+    yield { slot: 'drive_home', day, hand: 'evening', or: [{ slot: 'fun_night', day }] }
+    if (seen.last().slot === 'drive_home') {
+      yield { slot: 'dinner', day, choice: 'cook' }
+      yield { slot: 'cooking', day }
+      yield { slot: 'freetime', day }
+    }
+    day += 1
+  }
+  yield { slot: 'wake', day, hand: 'night', or: [{ slot: 'wake', day: day + 1 }] }
+  yield { slot: 'wake', day: 1, reload: true, check: isNewRun }
+}
+
+/** A key counts as the browser's first press, and the alarm it lets out is a sound. */
+async function soundCame(_wake, seen) {
+  return (await seen.sounds()) > 0 ? '' : 'the first press brought no sound'
+}
+
+function isNewRun(wake, seen) {
+  const first = seen('wake', 1)
+  if (wake.run === first.run) return `day 1 came again, but still in run ${wake.run}`
+  return wake.start_energy === first.start_energy ? '' : `the new run started on ${wake.start_energy} energy, not ${first.start_energy}`
+}
+
 export const SCENARIOS = {
   // A first day earns too little for both, so takeout is day 2's and coffee day 3's.
   days: {
@@ -92,5 +133,26 @@ export const SCENARIOS = {
       slot: 'wake', day: 2, hand: 'sick',
       check: (wake) => (wake.start_energy === SICK_RECOVERY ? '' : `day 2 woke with ${wake.start_energy} energy, not a sick day's ${SICK_RECOVERY}`),
     }],
+  },
+  career: {
+    plays: `${CAREER_DAYS} whole days in a row and the night after, then the page loaded anew`,
+    file: true,
+    steps: career,
+  },
+  // Retiring takes months of pay, so here the first day's is enough.
+  restart: {
+    plays: "day 1, retiring on day 2, the ending's button, then the new run's first two games",
+    file: true,
+    force: { retirement_target: 1 },
+    steps: [
+      ...atWork(1, 'water'),
+      { slot: 'drive_home', day: 1 },
+      { slot: 'dinner', day: 1, choice: 'cook' },
+      { slot: 'cooking', day: 1 },
+      { slot: 'freetime', day: 1 },
+      { slot: 'wake', day: 2, hand: 'night' },
+      { slot: 'wake', day: 1, hand: 'retire', check: isNewRun },
+      { slot: 'brush', day: 1 },
+    ],
   },
 }

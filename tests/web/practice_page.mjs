@@ -1,5 +1,6 @@
 // What the two checks of the practice build share (practice.mjs, practice_file.mjs):
 // a Chrome page on it that collects every error, and waits that read its console.
+// play_day.mjs borrows the sound count and the watch on what leaves a file.
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -19,6 +20,22 @@ const REFUSED = 'A user gesture is required to request Pointer Lock.'
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export const opens = (entry, version) => (text) => text === `[practice] open ${entry} ${version}`
 
+/** Counts the sounds the page starts: Godot plays each cue as an audio buffer of its own. */
+export const countSounds = (page) => page.addInitScript(() => {
+  window.soundsStarted = 0
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (...when) {
+    window.soundsStarted++
+    return start.apply(this, when)
+  }
+})
+
+/** Calls `tell` with every address the page on `file` asks for outside itself. */
+export const watchRequests = (page, file, tell) => page.on('request', (request) => {
+  const url = request.url()
+  if (!/^(blob|data):/.test(url) && url.split(/[?#]/)[0] !== file) tell(url)
+})
+
 /** A new Chrome page whose console and pictures go to `out`. */
 export async function openPage(out, options = {}) {
   rmSync(out, { recursive: true, force: true })
@@ -26,15 +43,7 @@ export async function openPage(out, options = {}) {
   const started = Date.now()
   const browser = await chromium.launch({ channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...options })
-  // Godot plays each cue as an audio buffer of its own, so a start is a sound.
-  await page.addInitScript(() => {
-    window.soundsStarted = 0
-    const start = AudioBufferSourceNode.prototype.start
-    AudioBufferSourceNode.prototype.start = function (...when) {
-      window.soundsStarted++
-      return start.apply(this, when)
-    }
-  })
+  await countSounds(page)
   const problems = new Set()
   /** `doing` names what every problem is blamed on; `lines` is the console since `load`. */
   const build = { page, problems, doing: 'the list', lines: [] }

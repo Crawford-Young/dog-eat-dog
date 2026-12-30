@@ -4,20 +4,27 @@
 // a step whose own check fails. Losing a game is fine; this checks that the
 // days flow. `just web-day` runs them all (web_day.mjs).
 //
-//   node tests/web/play_day.mjs [build dir] [output dir] [scenario]
+//   node tests/web/play_day.mjs [build dir or .html] [output dir] [scenario]
+//
+// A build folder is served. An .html is the whole game in one file: it is opened
+// from disk, as a double click does, with the network off, and asking for
+// anything outside itself is an error.
 //
 // It follows the day by the `[probe] {json}` line the build prints as each game
 // and choice card ends (scripts/core/probe_log.gd), and never calls into it.
 import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { makeHands } from './hands.mjs'
+import { countSounds, watchRequests } from './practice_page.mjs'
 import { SCENARIOS } from './scenarios.mjs'
 import { serve } from './serve.mjs'
 
 const BUILD = process.argv[2] ?? 'build/web'
 const OUT = process.argv[3] ?? 'build/web-day'
 const NAME = process.argv[4] ?? 'days'
+const ONE_FILE = BUILD.endsWith('.html')
 const BOOT_LIMIT_MS = 90_000
 /** Longer than any slot can last: the longest is a 25 s shift, plus its lesson. */
 const SLOT_LIMIT_MS = 90_000
@@ -34,8 +41,8 @@ if (!SCENARIOS[NAME]) {
   console.log(`FAIL: no scenario called ${NAME}, only ${Object.keys(SCENARIOS).join(', ')}`)
   process.exit(1)
 }
-if (!statSync(join(BUILD, 'index.html'), { throwIfNoEntry: false })) {
-  console.log(`FAIL: no web build in ${BUILD}, run just export-web first`)
+if (!statSync(ONE_FILE ? BUILD : join(BUILD, 'index.html'), { throwIfNoEntry: false })) {
+  console.log(`FAIL: no web build in ${BUILD}, run just ${ONE_FILE ? 'export-game-file' : 'export-web'} first`)
   process.exit(1)
 }
 mkdirSync(OUT, { recursive: true })
@@ -43,9 +50,13 @@ for (const old of readdirSync(OUT)) {
   if (old === 'console.log' || /^\d\d_\w+\.png$/.test(old)) unlinkSync(join(OUT, old))
 }
 const started = Date.now()
-const server = await serve(BUILD)
+const address = ONE_FILE
+  ? pathToFileURL(resolve(BUILD)).href
+  : `http://127.0.0.1:${(await serve(BUILD)).address().port}/`
 const browser = await chromium.launch({ channel: 'chrome' })
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, offline: ONE_FILE })
+await countSounds(page)
+if (ONE_FILE) watchRequests(page, address, (url) => log('error', `asked for ${url}`))
 
 const { plays, steps } = SCENARIOS[NAME]
 const probes = []
@@ -134,15 +145,22 @@ function report(probe, slot, wall) {
 /** What a step's check may read of the lines before its own. */
 const seen = (slot, day) => probes.find((probe) => probe.slot === slot && probe.day === day)
 seen.microgames = (day, slot) => microgames.filter((game) => game.day === day && game.slot === slot)
+seen.last = () => probes.at(-1)
+seen.sounds = () => page.evaluate(() => window.soundsStarted)
 
 async function letGo() {
   await page.mouse.up()
   await page.keyboard.up('Space')
 }
 
-/** Plays one step's hand until the next probe line, which has to be that step's. */
+/**
+ * Plays one step's hand until the next probe line, which has to be that step's,
+ * or one of its `or`: what the game may roll in its place. `reload` loads the
+ * page anew first.
+ */
 async function play(step) {
-  const { slot, day, choice, hand = slot, check } = step
+  const { slot, day, choice, hand = slot, check, reload, or = [] } = step
+  if (reload) await start()
   nowPlaying = `${hand} (day ${day})`
   const from = Date.now()
   const count = probes.length
@@ -161,25 +179,37 @@ async function play(step) {
   report(probe, probe.slot, seconds(from).toFixed(1))
   // A wrong turn ends the run, but a failed check does not: the days after it still tell.
   if (choice && probe.slot === slot && probe.choice !== choice) failures.push(`${slot} on day ${day} took ${probe.choice}, not ${choice}`)
-  if (probe.slot !== slot || probe.day !== day) {
-    throw new Error(`expected ${slot} on day ${day} to end, but ${probe.slot} on day ${probe.day} did`)
+  const ends = [{ slot, day }, ...or]
+  if (!ends.some((end) => end.slot === probe.slot && end.day === probe.day)) {
+    const expected = ends.map((end) => `${end.slot} on day ${end.day}`).join(' or ')
+    throw new Error(`expected ${expected} to end, but ${probe.slot} on day ${probe.day} did`)
   }
-  const problem = check?.(probe, seen)
+  const problem = await check?.(probe, seen)
   if (problem) failures.push(problem)
 }
 
 async function boot() {
-  await page.goto(`http://127.0.0.1:${server.address().port}/`)
+  booted = false
+  await page.goto(address)
   while (!booted) await sleep(50)
+}
+
+function start() {
+  nowPlaying = 'boot'
+  return within(BOOT_LIMIT_MS, `the build never started in ${BOOT_LIMIT_MS / 1000} s`, boot())
 }
 
 const failures = []
 try {
-  await within(BOOT_LIMIT_MS, `the build never started in ${BOOT_LIMIT_MS / 1000} s`, boot())
-  for (const step of steps) await play(step)
+  await start()
+  let played = 0
+  for (const step of typeof steps === 'function' ? steps(seen) : steps) {
+    await play(step)
+    played += 1
+  }
   await within(SETTLE_MS * 2, 'the page froze after the last slot', sleep(SETTLE_MS).then(() => page.evaluate(() => 0)))
-  if (probes.length !== steps.length) {
-    throw new Error(`${probes.length} slots reported an end, not ${steps.length}: ${probes.map((probe) => probe.slot).join(' ')}`)
+  if (probes.length !== played) {
+    throw new Error(`${probes.length} slots reported an end, not ${played}: ${probes.map((probe) => probe.slot).join(' ')}`)
   }
 } catch (error) {
   failures.push(error.message)
