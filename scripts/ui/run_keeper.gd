@@ -50,12 +50,11 @@ static func saves_for(is_main_scene: bool, display_name: String) -> RunSave:
 	return RunSave.new() if is_main_scene and display_name != "headless" else null
 
 
-## True when there is a run to choose about, and the card is up. `can_store` is
-## false in a browser that keeps no files for this page.
-func open(can_store := true) -> bool:
+## True when there is a run to choose about, and the card is up.
+func open() -> bool:
 	if saves == null:
 		return false
-	if not can_store:
+	if not saves.lasts():
 		saves = null
 		_say(SHUT_NOTE)
 		return false

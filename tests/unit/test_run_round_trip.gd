@@ -18,12 +18,12 @@ var _whole := {}
 
 
 func before_each() -> void:
-	_saves = RunSave.new(PATH)
+	_saves = RunSave.new(SaveSlot.new(PATH))
 	_saves.clear()
 
 
 func after_all() -> void:
-	RunSave.new(PATH).clear()
+	RunSave.new(SaveSlot.new(PATH)).clear()
 
 
 func test_a_run_with_breaks_is_the_run_without_them() -> void:

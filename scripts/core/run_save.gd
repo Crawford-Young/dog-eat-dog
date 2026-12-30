@@ -5,9 +5,9 @@ extends RefCounted
 ## starts and read when the game opens. It holds where the dice stand, so a day
 ## played again after a load rolls the same.
 ##
-## The file is JSON around the run: its format, a checksum, and the run as
+## The text is JSON around the run: its format, a checksum, and the run as
 ## Godot's own binary in base64, which keeps every float and seed exact. The
-## checksum is read first, so a damaged file never reaches the decoder.
+## checksum is read first, so a damaged one never reaches the decoder.
 
 enum Found { NOTHING, RUN, BROKEN, OTHER_VERSION }
 
@@ -29,12 +29,16 @@ const KEYS: Array[String] = [
 	"state", "savings", "debt_minutes", "league", "league_dice", "obituary", "dice", "taught",
 ]
 
-var _path: String
+var _slot: SaveSlot
 var _run := {}
 
 
-func _init(path := PATH) -> void:
-	_path = path
+func _init(slot := SaveSlot.here(PATH)) -> void:
+	_slot = slot
+
+
+func lasts() -> bool:
+	return _slot.lasts()
 
 
 ## The run as plain data. `taught` is the lessons already shown.
@@ -64,13 +68,14 @@ static func unpack(run: Dictionary, cfg: BalanceConfig) -> GameState:
 	return state
 
 
-## Reads the file. run() holds the run after Found.RUN and is empty after
+## Reads the save. run() holds the run after Found.RUN and is empty after
 ## anything else. Never logs an error: a bad file is an answer.
 func look() -> Found:
 	_run = {}
-	if not FileAccess.file_exists(_path):
+	var saved: Variant = _slot.read()
+	if saved == null:
 		return Found.NOTHING
-	var bytes := FileAccess.get_file_as_bytes(_path)
+	var bytes: PackedByteArray = saved
 	var json := JSON.new()
 	# Text with a byte outside ASCII is damaged, and decoding it would log.
 	if bytes.has(0) or not _is_ascii(bytes) \
@@ -96,24 +101,15 @@ func run() -> Dictionary:
 	return _run
 
 
-## Writes the run beside the old one and then takes its place, so closing the
-## game halfway leaves the old one whole. False when it could not be written.
+## False when it could not be written, which leaves the last one whole.
 func keep(new_run: Dictionary) -> bool:
 	var text := Marshalls.variant_to_base64(new_run)
-	var draft := _path + ".new"
-	var file := FileAccess.open(draft, FileAccess.WRITE)
-	if file == null:
-		return false
-	var written := file.store_string(
-			JSON.stringify({"format": FORMAT, "sum": text.md5_text(), "run": text}))
-	file.close()
-	return written and DirAccess.rename_absolute(draft, _path) == OK
+	return _slot.write(JSON.stringify({"format": FORMAT, "sum": text.md5_text(), "run": text}))
 
 
 func clear() -> void:
 	_run = {}
-	if FileAccess.file_exists(_path):
-		DirAccess.remove_absolute(_path)
+	_slot.clear()
 
 
 static func _is_ascii(bytes: PackedByteArray) -> bool:

@@ -190,7 +190,7 @@ func _ready() -> void:
 	_keeper.saves = saves
 	_keeper.carry_on.connect(_carry_on)
 	_keeper.start_over.connect(_open_run)
-	if not _keeper.open(OS.is_userfs_persistent()):
+	if not _keeper.open():
 		_open_run()
 
 

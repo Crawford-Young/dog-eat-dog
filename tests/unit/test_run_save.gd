@@ -10,13 +10,33 @@ const NOWHERE := "user://no_such_folder/run.save"
 var _saves: RunSave
 
 
+## A disk with no room left takes the text and has nothing of it afterwards.
+class FullDisk:
+	extends SaveSlot
+
+	func _put(path: String, _text: String) -> void:
+		super(path, "")
+
+
+## A browser that refuses to store anything for the page.
+class ShutBrowser:
+	extends SaveSlot
+
+	func lasts() -> bool:
+		return false
+
+
 func before_each() -> void:
-	_saves = RunSave.new(PATH)
+	_saves = _at(PATH)
 	_saves.clear()
 
 
 func after_all() -> void:
-	RunSave.new(PATH).clear()
+	_at(PATH).clear()
+
+
+func _at(path: String) -> RunSave:
+	return RunSave.new(SaveSlot.new(path))
 
 
 func _a_run(day := 4) -> Dictionary:
@@ -45,7 +65,7 @@ func _rewrite(change: Callable) -> void:
 func test_a_run_comes_back_exactly() -> void:
 	var run := _a_run()
 	assert_true(_saves.keep(run))
-	var later := RunSave.new(PATH)
+	var later := _at(PATH)
 	assert_eq(later.look(), RunSave.Found.RUN)
 	assert_eq(JSON.stringify(later.run(), "", true, true), JSON.stringify(run, "", true, true))
 	assert_eq(later.run().state.energy, 0.1 + 0.2, "to the last bit")
@@ -136,9 +156,27 @@ func test_a_half_written_save_leaves_the_last_one() -> void:
 	assert_false(FileAccess.file_exists(PATH + ".new"))
 
 
+## Windows takes the old save away before the new one moves in.
+func test_a_game_killed_between_the_two_still_has_its_run() -> void:
+	_saves.keep(_a_run(3))
+	DirAccess.rename_absolute(PATH, PATH + ".new")
+	assert_eq(_saves.look(), RunSave.Found.RUN)
+	assert_eq(_saves.run().state.day, 3)
+	_saves.clear()
+	assert_eq(_saves.look(), RunSave.Found.NOTHING, "an ending leaves no draft to come back to")
+
+
+func test_a_full_disk_leaves_the_last_one() -> void:
+	_saves.keep(_a_run(3))
+	assert_false(RunSave.new(FullDisk.new(PATH)).keep(_a_run(4)))
+	assert_eq(_saves.look(), RunSave.Found.RUN)
+	assert_eq(_saves.run().state.day, 3)
+	assert_false(FileAccess.file_exists(PATH + ".new"))
+
+
 func test_a_folder_that_is_not_there_keeps_nothing() -> void:
-	assert_false(RunSave.new(NOWHERE).keep(_a_run()))
-	assert_eq(RunSave.new(NOWHERE).look(), RunSave.Found.NOTHING)
+	assert_false(_at(NOWHERE).keep(_a_run()))
+	assert_eq(_at(NOWHERE).look(), RunSave.Found.NOTHING)
 
 
 ## The labs, the practice list, the tests and the bot all host the game inside
@@ -268,8 +306,8 @@ func test_a_run_from_another_version_says_so_over_day_1() -> void:
 func test_a_browser_that_keeps_no_files_says_so_and_plays_on() -> void:
 	var keeper: RunKeeper = load(RunKeeper.SCENE).instantiate()
 	add_child_autofree(keeper)
-	keeper.saves = _saves
-	assert_false(keeper.open(false))
+	keeper.saves = RunSave.new(ShutBrowser.new(PATH))
+	assert_false(keeper.open())
 	assert_eq(keeper.get_node("%Note").text, RunKeeper.SHUT_NOTE)
 	assert_true(keeper.get_node("%Note").visible)
 	keeper.keep(GameState.new(), RngSource.seeded(1), [])
@@ -278,7 +316,7 @@ func test_a_browser_that_keeps_no_files_says_so_and_plays_on() -> void:
 
 
 func test_a_morning_that_cannot_be_saved_says_so_and_plays_on() -> void:
-	var main := _open(RunSave.new(NOWHERE))
+	var main := _open(_at(NOWHERE))
 	assert_eq(_note(main), "", "nothing was tried yet")
 	main._show_summary()
 	main._on_next_day_pressed()
