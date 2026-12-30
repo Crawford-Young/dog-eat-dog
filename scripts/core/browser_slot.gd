@@ -15,8 +15,9 @@ func lasts() -> bool:
 	return _does("s.setItem(k + '.try', '1'); s.removeItem(k + '.try')")
 
 
+## Anything but plain text is damage, and Godot would log an error decoding it.
 func read() -> Variant:
-	var text: Variant = _ask("return s.getItem(k)")
+	var text: Variant = _ask("return s.getItem(k)?.replace(/[^ -~]/g, '?') ?? null")
 	return (text as String).to_utf8_buffer() if text is String else null
 
 

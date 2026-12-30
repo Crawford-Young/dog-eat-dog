@@ -32,14 +32,18 @@ func read() -> Variant:
 
 
 ## The draft is read back before it replaces anything: a full disk refuses only
-## as the file closes, and closing reports nothing.
+## as the file closes, and closing reports nothing. Whichever file is the only
+## good one is never written over or removed.
 func write(text: String) -> bool:
+	if not FileAccess.file_exists(_path) and FileAccess.file_exists(_draft()):
+		_move(_draft(), _path)
 	_put(_draft(), text)
-	if FileAccess.file_exists(_draft()) \
-			and FileAccess.get_file_as_bytes(_draft()) == text.to_utf8_buffer() \
-			and DirAccess.rename_absolute(_draft(), _path) == OK:
+	var whole := FileAccess.file_exists(_draft()) \
+			and FileAccess.get_file_as_bytes(_draft()) == text.to_utf8_buffer()
+	if whole and _move(_draft(), _path):
 		return true
-	_remove(_draft())
+	if not whole or FileAccess.file_exists(_path):
+		_remove(_draft())
 	return false
 
 
@@ -57,6 +61,10 @@ func _put(path: String, text: String) -> void:
 	if file != null:
 		file.store_string(text)
 		file.close()
+
+
+func _move(from: String, to: String) -> bool:
+	return DirAccess.rename_absolute(from, to) == OK
 
 
 func _remove(path: String) -> void:

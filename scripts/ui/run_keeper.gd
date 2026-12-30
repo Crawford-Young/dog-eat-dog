@@ -54,11 +54,12 @@ static func saves_for(is_main_scene: bool, display_name: String) -> RunSave:
 func open() -> bool:
 	if saves == null:
 		return false
-	if not saves.lasts():
+	var found := saves.look()
+	# A run that is there is offered even where a new one would find no room.
+	if found != RunSave.Found.RUN and not saves.lasts():
 		saves = null
 		_say(SHUT_NOTE)
 		return false
-	var found := saves.look()
 	if found != RunSave.Found.RUN:
 		_say(NOTES.get(found, ""))
 		return false

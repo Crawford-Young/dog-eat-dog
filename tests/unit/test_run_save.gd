@@ -14,8 +14,17 @@ var _saves: RunSave
 class FullDisk:
 	extends SaveSlot
 
-	func _put(path: String, _text: String) -> void:
-		super(path, "")
+	func _put(path: String, text: String) -> void:
+		super(path, text.left(40))
+
+
+## Windows can take the old file away and then fail to move the new one in.
+class LostMove:
+	extends SaveSlot
+
+	func _move(_from: String, to: String) -> bool:
+		_remove(to)
+		return false
 
 
 ## A browser that refuses to store anything for the page.
@@ -172,6 +181,35 @@ func test_a_full_disk_leaves_the_last_one() -> void:
 	assert_eq(_saves.look(), RunSave.Found.RUN)
 	assert_eq(_saves.run().state.day, 3)
 	assert_false(FileAccess.file_exists(PATH + ".new"))
+
+
+func test_a_full_disk_leaves_the_last_one_even_as_a_draft() -> void:
+	_saves.keep(_a_run(3))
+	DirAccess.rename_absolute(PATH, PATH + ".new")
+	assert_false(RunSave.new(FullDisk.new(PATH)).keep(_a_run(4)))
+	assert_eq(_saves.look(), RunSave.Found.RUN)
+	assert_eq(_saves.run().state.day, 3)
+
+
+func test_a_move_that_fails_leaves_the_new_one() -> void:
+	_saves.keep(_a_run(3))
+	assert_false(RunSave.new(LostMove.new(PATH)).keep(_a_run(4)))
+	assert_eq(_saves.look(), RunSave.Found.RUN)
+	assert_eq(_saves.run().state.day, 4)
+
+
+func test_a_first_save_that_fails_leaves_nothing() -> void:
+	assert_false(RunSave.new(FullDisk.new(PATH)).keep(_a_run(2)))
+	assert_eq(_saves.look(), RunSave.Found.NOTHING)
+
+
+func test_a_browser_with_no_room_still_offers_the_run_it_has() -> void:
+	_saves.keep(_a_run(3))
+	var keeper: RunKeeper = load(RunKeeper.SCENE).instantiate()
+	add_child_autofree(keeper)
+	keeper.saves = RunSave.new(ShutBrowser.new(PATH))
+	assert_true(keeper.open())
+	assert_true(keeper.is_asking())
 
 
 func test_a_folder_that_is_not_there_keeps_nothing() -> void:

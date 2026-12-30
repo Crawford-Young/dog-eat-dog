@@ -13,7 +13,7 @@ enum Found { NOTHING, RUN, BROKEN, OTHER_VERSION }
 
 const PATH := "user://run.save"
 ## Up by one whenever what pack() returns changes shape or meaning. An older or
-## newer file is then left unread, never guessed at.
+## newer save is then left unread, never guessed at.
 const FORMAT := 1
 
 ## Copied across as they are. The day's own fields are not here, because a new
