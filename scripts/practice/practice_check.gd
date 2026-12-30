@@ -211,6 +211,8 @@ func _watch(problems: Array[String]) -> float:
 ## An entry that is only news has no time bar: its stamp is up as it opens, and
 ## gives way to the result screen by itself.
 func _watch_news(picture: String, problems: Array[String]) -> String:
+	if not (_practice.day().get_node("%StampLabel") as Label).is_visible_in_tree():
+		problems.append("its news is not on screen")
 	await _picture(picture, problems)
 	var result: Control = _practice.get_node("%Result")
 	if not await _until(func() -> bool: return result.visible):

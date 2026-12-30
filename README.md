@@ -96,7 +96,7 @@ Short cues and no music: a hit, a miss, a stamp for a skip, a low-timer tick, an
 | Phone buzz | Once, as a quick scroll's card comes up in free time |
 | Promotion fanfare | Once, with the news stamp of a role up or a new title word |
 
-There are three fanfares, `rising` (the one in use), `ta-da` and `deflated`; `promotion_fanfare` in the balance config picks one, or `""` for none. The practice list's **A promotion** plays each.
+There are three fanfares. `promotion_fanfare` in the balance config picks one: `fanfare_rising` (the one in use), `fanfare_tada`, `fanfare_deflated`, or `""` for none. The practice list's **A promotion** plays each.
 
 The sounds are made by a script, `tools/make_sfx.gd`, not recorded or downloaded. To change one, edit its row there and run `just sfx`, which rewrites `assets/sfx/`. A test fails when the files and the script disagree.
 

@@ -1,9 +1,10 @@
 // Opens the one-file practice build (tools/practice/one_file.mjs) from disk in
 // Chrome, the way a double click does, with the network off. Plays the first
 // entry of every kind to its end (a whole day only to the end of its first game,
-// a promotion only to its stamp), // then clicks the list for a sound and saves the record. Exits non-zero on an
-// error, a crash, a game that never ends, a first click that starts no sound, a
-// record that lacks a try, or anything asked for outside the file.
+// a promotion only to its stamp), then clicks the list for a sound and saves the
+// record. Exits non-zero on an error, a crash, a game that never ends, a first
+// click that starts no sound, a record that lacks a try, or anything asked for
+// outside the file.
 //
 //   node tests/web/practice_file.mjs [file]
 import { readFileSync, statSync } from 'node:fs'

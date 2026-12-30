@@ -108,6 +108,9 @@ func test_a_promotion_that_goes_wrong_fails_it() -> void:
 		"no news was stamped": func(_check_run: Check, practice: Control) -> void:
 			var button: Button = practice.button_for("promotion", "today")
 			button.pressed.disconnect(button.pressed.get_connections()[0].callable),
+		"its news is not on screen": func(_check_run: Check, practice: Control) -> void:
+			practice.button_for("promotion", "today").pressed.connect(func() -> void:
+				(practice.day().get_node("%StampLabel") as Label).hide()),
 		# The stamp reads for longer than this.
 		"no result came up": func(check: Check, _practice: Control) -> void:
 			check.patience = 0.5,
