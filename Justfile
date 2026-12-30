@@ -72,6 +72,7 @@ export-practice-file:
 export-game-file:
     mkdir -p build/game-file
     "{{godot}}" --headless --path . -s res://tools/practice/write_texts.gd -- build/game-file
+    rm "build/game-file/READ ME.txt" # it explains the practice build
     node tools/practice/one_file.mjs build/web "build/game-file/GODOT LICENCE.txt" build/game-file/dog-eat-dog.html
 
 # export the practice build as one Windows program with its texts (needs the 4.7.1 Windows template; CI installs it)

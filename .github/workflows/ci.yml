@@ -233,7 +233,7 @@ jobs:
           retention-days: 14
 
       - name: The whole game as one file
-        # The web build folded the same way. web-day.yml plays it.
+        # The web build folded the same way. web-day.yml builds its own and plays it.
         run: just export-game-file
 
       - name: Upload the game's one file
