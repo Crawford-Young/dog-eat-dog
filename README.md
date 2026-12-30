@@ -29,10 +29,11 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just export-web` | Export the web build to `build/web/` |
 | `just export-practice` | Export the practice build to `build/practice/` |
 | `just export-practice-file` | Fold that build into one page that plays by double click, `build/practice-file/dog-eat-dog-practice.html` (needs `just export-practice` and Node) |
+| `just export-game-file` | Fold the web build, the whole game, into one page the same way, `build/game-file/dog-eat-dog.html` (needs `just export-web` and Node) |
 | `just export-practice-windows` | Export the practice build as one Windows program to `build/dog-eat-dog-practice-windows/` |
 | `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
-| `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
+| `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, then `career` (five days in a row) and `restart` in the one-file game opened from disk, or just the ones you name (needs `just export-web`, `just export-game-file`, `pnpm install` and Google Chrome) |
 | `just web-practice` | Open every practice entry in headless Chrome (needs `just export-practice`, `pnpm install` and Google Chrome) |
 | `just web-practice-file` | Play one entry of every kind in the one-file build, opened from disk in headless Chrome (needs `just export-practice-file`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
@@ -106,7 +107,9 @@ gh run download <run-id> -n web-build -D build/web
 just serve        # http://localhost:8060
 ```
 
-The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
+The **Web day** workflow (`.github/workflows/web-day.yml`) exports the same preset and runs `just web-day` on it: it fails on a console error, a page error, a slot that never ends or comes out of turn, or a purchase that takes no money, and uploads the console log and screenshots as `web-day`. It plays the one-file game from disk too, with the network off: five whole days in a row, and a run that retires and starts again. Start it by hand from the Actions tab; a PR runs it only when it changes the checks, the packages, the Justfile, the export presets, the one-file tool or the practice build. It also runs `just web-practice`, which opens every practice entry, saves a record, and checks that a click on the list brings sound.
+
+**As one file**, the whole game plays by double click, with no network, on any computer with Chrome or Edge, a mouse and a keyboard. Open **Actions**, then **CI**, then the newest green run on `main`, and download `dog-eat-dog.html` at the bottom of its page (signed in to GitHub; kept for 14 days, about 18 MB). There is no title screen: it opens on day 1's alarm. The game keeps no save, so closing or reloading the page starts a new run.
 
 To export locally instead, one-time setup: install the 4.7.1 export templates (`Godot_v4.7.1-stable_export_templates.tpz` from the GitHub release) — extract the `templates/web_*` files to `%APPDATA%\Godot\export_templates\4.7.1.stable\`. The committed `export_presets.cfg` uses the nothreads template (`thread_support=false`), so the build runs without COOP/COEP headers. Then:
 
