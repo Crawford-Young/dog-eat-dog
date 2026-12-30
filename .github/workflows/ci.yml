@@ -220,6 +220,18 @@ jobs:
           path: build/practice
           retention-days: 14
 
+      - name: Practice build as one file
+        # The build above folded into one page that plays by double click (#11).
+        run: just export-practice-file
+
+      - name: Upload the one file
+        # Not zipped, so the download is the .html itself, under its own name.
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/practice-file/dog-eat-dog-practice.html
+          archive: false
+          retention-days: 14
+
       - name: Upload run output
         uses: actions/upload-artifact@v7
         if: failure()
@@ -231,6 +243,48 @@ jobs:
             export.txt
             export-practice.txt
           retention-days: 7
+
+  practice-file:
+    name: Practice File (Chrome)
+    # Plays the very file uploaded above, opened from disk with the network off.
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the one file
+        uses: actions/download-artifact@v8
+        with:
+          name: dog-eat-dog-practice.html
+          path: build/practice-file
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Play one entry of every kind
+        run: |
+          google-chrome --version
+          node tests/web/practice_file.mjs
+
+      - name: Upload the console log and screenshots
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: practice-file-check
+          path: build/web-practice-file
+          if-no-files-found: ignore
+          retention-days: 14
 
   commitlint:
     name: Commit Messages
