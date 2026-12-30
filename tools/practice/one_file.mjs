@@ -1,5 +1,6 @@
-// just export-practice-file: folds the exported practice build into one .html
-// that plays by double click (issue #11): no server, no unzip, no network.
+// just export-practice-file and export-game-file: fold an exported web build, the
+// practice list's or the whole game's, into one .html that plays by double click
+// (issue #11): no server, no unzip, no network.
 //
 //   node tools/practice/one_file.mjs <export folder> <licences file> <output.html>
 //

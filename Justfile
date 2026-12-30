@@ -68,6 +68,13 @@ export-practice-file:
     "{{godot}}" --headless --path . -s res://tools/practice/write_texts.gd -- build/practice-file
     node tools/practice/one_file.mjs build/practice "build/practice-file/GODOT LICENCE.txt" build/practice-file/dog-eat-dog-practice.html
 
+# fold the web build, the whole game, into one .html that plays by double click (needs just export-web, Node)
+export-game-file:
+    mkdir -p build/game-file
+    "{{godot}}" --headless --path . -s res://tools/practice/write_texts.gd -- build/game-file
+    rm "build/game-file/READ ME.txt" # it explains the practice build
+    node tools/practice/one_file.mjs build/web "build/game-file/GODOT LICENCE.txt" build/game-file/dog-eat-dog.html
+
 # export the practice build as one Windows program with its texts (needs the 4.7.1 Windows template; CI installs it)
 export-practice-windows:
     GODOT="{{godot}}" sh tools/practice/export.sh
@@ -80,7 +87,7 @@ serve:
 serve-practice:
     npx serve build/practice -p 8060
 
-# play the web build in Chrome: ordinary days, a fun night, a sick day, or just the ones named (needs just export-web, pnpm install, Google Chrome)
+# play the web build in Chrome: ordinary days, a fun night, a sick day, a career and a restart in the one file, or just the ones named (needs just export-web, just export-game-file, pnpm install, Google Chrome)
 web-day *scenarios:
     GODOT="{{godot}}" node tests/web/web_day.mjs {{scenarios}}
 

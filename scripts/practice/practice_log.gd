@@ -22,4 +22,4 @@ func file_path() -> String:
 
 
 func has_tries() -> bool:
-	return FileAccess.file_exists(_path)
+	return not bytes().is_empty()

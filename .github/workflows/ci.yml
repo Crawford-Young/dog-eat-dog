@@ -232,6 +232,17 @@ jobs:
           archive: false
           retention-days: 14
 
+      - name: The whole game as one file
+        # The web build folded the same way. web-day.yml builds its own and plays it.
+        run: just export-game-file
+
+      - name: Upload the game's one file
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/game-file/dog-eat-dog.html
+          archive: false
+          retention-days: 14
+
       - name: Upload run output
         uses: actions/upload-artifact@v7
         if: failure()

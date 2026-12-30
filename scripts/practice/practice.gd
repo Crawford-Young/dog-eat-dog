@@ -219,8 +219,7 @@ func _label(text: String, font_size: int) -> Label:
 ## to it and shows that marked in its folder, ready to drag into a message.
 func _save_tries() -> void:
 	if in_browser:
-		JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(tries.file_path()),
-				DOWNLOAD_NAME, "application/x-ndjson")
+		JavaScriptBridge.download_buffer(tries.bytes(), DOWNLOAD_NAME, "application/x-ndjson")
 		_save_note.text = "Saved as %s in your downloads." % DOWNLOAD_NAME
 		return
 	var now := Time.get_datetime_dict_from_system()

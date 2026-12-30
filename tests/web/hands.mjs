@@ -3,7 +3,7 @@
 // line lands, so a hand only has to end its game, not win it.
 
 /** The choice cards' buttons, by the choice each one reports. */
-const BUTTONS = { coffee: [516, 338], water: [756, 338], cook: [590, 342], takeout: [706, 342] }
+const BUTTONS = { coffee: [516, 338], water: [756, 338], cook: [590, 342], takeout: [706, 342], retire: [582, 338] }
 
 /**
  * Every hand, by the name a scenario's step gives it. `wait(ms)` throws once the
@@ -122,6 +122,20 @@ export function makeHands({ page, wait, picture }) {
       await page.mouse.down()
       await wait(900)
       await page.mouse.up()
+    },
+    // Whichever evening it is: the keys drive home, the mouse plays a fun night.
+    async evening() {
+      await weave()
+      await this.fun_night()
+    },
+    // Retire, then the ending's button, then the new run's alarm.
+    async retire() {
+      await wait(1600)
+      await picture('retire', 4)
+      await click(...BUTTONS.retire, 1600)
+      await picture('retire', 4)
+      await click(1107, 655, 600)
+      for (let i = 0; i < 10; i++) await press('Space')
     },
     async night() {
       await picture('night', 6)

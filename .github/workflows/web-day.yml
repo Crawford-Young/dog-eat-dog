@@ -1,7 +1,8 @@
 name: Web day
 
 # Plays the web build in headless Chrome: two days and most of a third as it
-# ships, then a fun night and a sick day in exports of their own that force them
+# ships, then a fun night and a sick day in exports of their own that force them,
+# then five days in a row and a restart in the whole game folded into one file
 # (tests/web/scenarios.mjs). Then opens every entry of the practice build.
 # Run it by hand on any branch; a PR runs it only when it changes the checks, the
 # packages and recipes they run on, or the practice build itself.
@@ -13,6 +14,8 @@ on:
       - tests/web/**
       - scenes/practice/**
       - scripts/practice/**
+      - tools/practice/one_file.mjs
+      - tools/practice/write_texts.gd
       - export_presets.cfg
       - package.json
       - pnpm-lock.yaml
@@ -33,7 +36,7 @@ jobs:
   web-day:
     name: Play the days in Chrome
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -98,6 +101,7 @@ jobs:
           just import
           just export-web --verbose 2>&1 | tee export.txt
           just export-practice --verbose 2>&1 | tee -a export.txt
+          just export-game-file 2>&1 | tee -a export.txt
           if grep -Eq "ERROR:|SCRIPT ERROR" export.txt; then
             echo "::error::An export emitted errors."
             grep -E "ERROR:|SCRIPT ERROR" export.txt
