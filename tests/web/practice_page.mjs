@@ -43,54 +43,21 @@ export const watchRequests = (page, file, tell) => {
   page.on('websocket', (socket) => tell(socket.url()))
 }
 
-/** A new Chrome page whose console and pictures go to `out`. */
+/** A new Chrome page whose console and pictures go to `out`. `beside` opens one more
+ *  page of the same browser, with a console and waits of its own. */
 export async function openPage(out, options = {}) {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   const started = Date.now()
   const browser = await chromium.launch({ channel: 'chrome' })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...options })
-  await countSounds(page)
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options })
   const problems = new Set()
-  /** `doing` names what every problem is blamed on; `lines` is the console since `load`. */
-  const build = { page, problems, doing: 'the list', lines: [] }
+  /** What every problem is blamed on. */
+  const build = { problems, doing: 'the list' }
+  await openInto(build)
+  build.beside = () => openInto({ get doing() { return build.doing } })
 
-  page.on('console', (message) => {
-    const text = message.text()
-    build.lines.push(text)
-    appendFileSync(join(out, 'console.log'), `${build.doing} [${message.type()}] ${text}\n`)
-    if (['error', 'assert'].includes(message.type())) problems.add(`${build.doing}: ${text.split('\n')[0]}`)
-  })
-  page.on('pageerror', (error) => {
-    if (!error.message.includes(REFUSED)) problems.add(`${build.doing}: ${error.name}: ${error.message}`)
-  })
-  page.on('crash', () => problems.add(`${build.doing}: the page crashed`))
-
-  build.load = async (address) => {
-    build.lines = []
-    await page.goto(address)
-  }
-  /** The first console line since the page last loaded that `wanted` accepts. */
-  build.line = async (what, wanted, ms) => {
-    for (const from = Date.now(); Date.now() - from < ms; await sleep(50)) {
-      const found = build.lines.find(wanted)
-      if (found) return found
-    }
-    throw new Error(`${build.doing}: ${what} never came in ${ms / 1000} s`)
-  }
-  /** Waits until `script` is true in the page. */
-  build.until = async (what, script, ms) => {
-    for (const from = Date.now(); Date.now() - from < ms; await sleep(50)) {
-      if (await page.evaluate(script)) return
-    }
-    throw new Error(`${build.doing}: ${what} never happened in ${ms / 1000} s`)
-  }
-  /** The entries, off the table the build prints on its list. */
-  build.entries = async () => {
-    const start = '[practice] entries '
-    return JSON.parse((await build.line('the table', (text) => text.startsWith(start), BOOT_LIMIT_MS)).slice(start.length))
-  }
-  build.shot = (name) => page.screenshot({ path: join(out, `${name}.png`), timeout: 10_000 })
+  build.shot = (name) => build.page.screenshot({ path: join(out, `${name}.png`), timeout: 10_000 })
   /** Prints the verdict and ends the process with it. */
   build.finish = async (name, passed) => {
     await browser.close()
@@ -104,4 +71,49 @@ export async function openPage(out, options = {}) {
     process.exit(problems.size ? 1 : 0)
   }
   return build
+
+  async function openInto(build) {
+    const page = await context.newPage()
+    await countSounds(page)
+    build.page = page
+    /** The console since `load`. */
+    build.lines = []
+
+    page.on('console', (message) => {
+      const text = message.text()
+      build.lines.push(text)
+      appendFileSync(join(out, 'console.log'), `${build.doing} [${message.type()}] ${text}\n`)
+      if (['error', 'assert'].includes(message.type())) problems.add(`${build.doing}: ${text.split('\n')[0]}`)
+    })
+    page.on('pageerror', (error) => {
+      if (!error.message.includes(REFUSED)) problems.add(`${build.doing}: ${error.name}: ${error.message}`)
+    })
+    page.on('crash', () => problems.add(`${build.doing}: the page crashed`))
+
+    build.load = async (address) => {
+      build.lines = []
+      await page.goto(address)
+    }
+    /** The first console line since the page last loaded that `wanted` accepts. */
+    build.line = async (what, wanted, ms) => {
+      for (const from = Date.now(); Date.now() - from < ms; await sleep(50)) {
+        const found = build.lines.find(wanted)
+        if (found) return found
+      }
+      throw new Error(`${build.doing}: ${what} never came in ${ms / 1000} s`)
+    }
+    /** Waits until `script` is true in the page. */
+    build.until = async (what, script, ms) => {
+      for (const from = Date.now(); Date.now() - from < ms; await sleep(50)) {
+        if (await page.evaluate(script)) return
+      }
+      throw new Error(`${build.doing}: ${what} never happened in ${ms / 1000} s`)
+    }
+    /** The entries, off the table the build prints on its list. */
+    build.entries = async () => {
+      const start = '[practice] entries '
+      return JSON.parse((await build.line('the table', (text) => text.startsWith(start), BOOT_LIMIT_MS)).slice(start.length))
+    }
+    return build
+  }
 }
