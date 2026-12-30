@@ -56,7 +56,7 @@ const SICK_RECOVERY = 80
 
 const CAREER_DAYS = 5
 
-/** Whole days in a row, whatever they bring: a fun night, a sick day, neither. */
+/** Days in a row, whatever they bring: a fun night, a day in bed, neither. A day in bed counts as one. */
 function* career(seen) {
   for (let day = 1; ; day += 1) {
     const [wake, ...work] = atWork(day, 'water')
@@ -75,7 +75,7 @@ function* career(seen) {
   yield { slot: 'wake', day: 1, reload: true, check: isNewRun }
 }
 
-/** A key counts as the browser's first press, and the alarm it lets out is a sound. */
+/** A key counts as the browser's first press, so the first game is no longer silent. */
 async function soundCame(_wake, seen) {
   return (await seen.sounds()) > 0 ? '' : 'the first press brought no sound'
 }

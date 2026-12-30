@@ -15,6 +15,7 @@ on:
       - scenes/practice/**
       - scripts/practice/**
       - tools/practice/one_file.mjs
+      - tools/practice/write_texts.gd
       - export_presets.cfg
       - package.json
       - pnpm-lock.yaml
