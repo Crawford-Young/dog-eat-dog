@@ -18,7 +18,7 @@ const FORMAT := 1
 
 ## Copied across as they are. The day's own fields are not here, because a new
 ## morning resets them, and energy_ceiling follows from the sleep debt.
-## test_run_save fails on a field that is in neither place.
+## test_run_round_trip fails on a new field that a run needs and this forgets.
 const STATE_FIELDS: Array[String] = [
 	"energy", "reputation", "day", "bedtime", "rank", "warning", "sick_recovery",
 ]

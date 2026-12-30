@@ -16,8 +16,9 @@ Click "save my tries". A folder opens with the saved file marked: drag that
 file into a message. "open the folder" shows where all of it is kept:
 %APPDATA%\Godot\app_userdata\Dog Eat Dog
 
-Every game you play is written down there, also one you leave early: how it
-went and how long it took.
+Every game you play is written down there, also one you leave early (but not
+one of the quick little games, cut off halfway): how it went and how long it
+took.
 It holds no name, and nothing is sent anywhere.
 
 Emoji: Twemoji, copyright Twitter, Inc and other contributors, CC-BY 4.0
