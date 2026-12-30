@@ -24,7 +24,7 @@ func test_the_committed_sounds_are_what_the_generator_makes() -> void:
 				"%s.wav is stale: run just sfx" % cue)
 
 
-func test_the_files_are_16_bit_mono_wavs_under_150_kb_together() -> void:
+func test_the_files_are_16_bit_mono_wavs_under_200_kb_together() -> void:
 	var total := 0
 	for cue in SoundCues.names():
 		var wav: PackedByteArray = MakeSfx.wav(cue)
@@ -37,7 +37,7 @@ func test_the_files_are_16_bit_mono_wavs_under_150_kb_together() -> void:
 		assert_eq(wav.decode_u32(24), 22050, cue)
 		assert_eq(wav.decode_u16(34), 16, cue)
 		assert_eq(wav.decode_u32(40), wav.size() - HEADER, cue)
-	assert_lt(total, 150 * 1024)
+	assert_lt(total, 200 * 1024)
 
 
 func test_every_sound_is_short_soft_and_clean() -> void:
@@ -48,7 +48,10 @@ func test_every_sound_is_short_soft_and_clean() -> void:
 		for sample in samples:
 			peak = maxf(peak, absf(sample))
 			sum += sample
-		assert_between(samples.size() / 22050.0, 0.05, 0.65, "%s seconds" % cue)
+		# A fanfare is a short tune; every other cue is a blip.
+		var fanfare := cue.begins_with("fanfare_")
+		assert_between(samples.size() / 22050.0, 0.6 if fanfare else 0.05,
+				1.2 if fanfare else 0.65, "%s seconds" % cue)
 		assert_between(peak, 0.1, 0.502, "%s peaks at or under -6 dBFS" % cue)
 		assert_almost_eq(sum / samples.size(), 0.0, 0.002, "%s has no DC" % cue)
 		assert_almost_eq(samples[0], 0.0, 0.002, "%s starts at rest" % cue)

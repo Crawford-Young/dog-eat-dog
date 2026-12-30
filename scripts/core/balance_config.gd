@@ -50,6 +50,11 @@ const BANDS: PackedStringArray = ["early", "mid", "late"]
 ## it 1-2 s), and what the loss costs in the slots that pay it — StatEffects
 ## owns the slot list.
 @export var fail_gag_seconds: float = 1.5
+## The sound a promotion's news stamp plays, a SoundCues name: up a role, or a
+## new title word with its raise. "fanfare_rising" (an arpeggio),
+## "fanfare_tada", "fanfare_deflated", or "" for none. The practice list's
+## "A promotion" plays each.
+@export var promotion_fanfare: String = "fanfare_rising"
 ## How long a game's HIT/MISS/SKIP stamp holds before the next slot mounts, in
 ## real seconds. The DayClock holds still through it, as it does for the gag.
 @export var stamp_hold_seconds: float = 0.8

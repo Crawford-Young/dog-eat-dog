@@ -3,7 +3,8 @@ extends Node
 ## The practice download's check of itself (issue #11):
 ## `DogEatDogPractice.exe -- --check-practice`. From the real list, with real
 ## clicks and keys, it opens every version of every entry, closes the lesson a
-## day 1 opens on, sees the slot's time run, takes a picture, comes back and looks
+## day 1 opens on, sees the slot's time run (or, for an entry that is only news,
+## the stamp give way to the result), takes a picture, comes back and looks
 ## for the try's line in the record. It watches and never plays: a game that
 ## ignored its keys would still pass here. Then it presses the list's own buttons. One
 ## line per try and a total; it passes only when all of them did and nothing
@@ -145,11 +146,17 @@ func _try(entry: Dictionary, version: Dictionary, problems: Array[String]) -> St
 	_click(button)
 	var day: Control = _practice.day()
 	if day == null or _practice.opened() != [entry.id, version.id]:
-		problems.append("did not open")
+		# A news entry with nothing to stamp is over as it opens.
+		problems.append("no news was stamped" if entry.get("news", false) else "did not open")
 		return "-"
 	var lesson := await _close_the_lesson(entry, day, problems)
-	var ran := await _watch(problems)
-	await _picture("%s_%s" % [entry.id, version.id], problems)
+	var seen := ""
+	var picture := "%s_%s" % [entry.id, version.id]
+	if entry.get("news", false):
+		seen = await _watch_news(picture, problems)
+	else:
+		seen = "ran=%.2f" % await _watch(problems)
+		await _picture(picture, problems)
 
 	_press(KEY_ESCAPE)
 	if not await _until(func() -> bool:
@@ -163,7 +170,7 @@ func _try(entry: Dictionary, version: Dictionary, problems: Array[String]) -> St
 		return line.get("entry") == entry.id and line.get("version") == version.id)
 	if kept.is_empty():
 		problems.append("no line in the record")
-	return "lesson=%s ran=%.2f lines=%d" % [lesson, ran, kept.size()]
+	return "lesson=%s %s lines=%d" % [lesson, seen, kept.size()]
 
 
 ## Closes the lesson a day 1 opens on with ENTER. Returns "closed" or "none".
@@ -199,6 +206,16 @@ func _watch(problems: Array[String]) -> float:
 	elif _practice.day() == null:
 		problems.append("ended by itself")
 	return maxf(seen.most - seen.least, 0.0)
+
+
+## An entry that is only news has no time bar: its stamp is up as it opens, and
+## gives way to the result screen by itself.
+func _watch_news(picture: String, problems: Array[String]) -> String:
+	await _picture(picture, problems)
+	var result: Control = _practice.get_node("%Result")
+	if not await _until(func() -> bool: return result.visible):
+		problems.append("no result came up")
+	return "news=stamped"
 
 
 ## The list's own buttons. What they would open or close is noted instead.

@@ -30,13 +30,13 @@ func after_each() -> void:
 
 
 ## The real game waiting at `slot`, on a day past the lessons unless told.
-func _main(slot := "", day := 9) -> Control:
+func _main(slot := "", day := 9, energy := 65.0) -> Control:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	main.cfg = _cfg
 	main.rng = RngSource.seeded(1)
 	main.start_from_slot = slot
 	main.state.day = day
-	main.state.energy = 65.0
+	main.state.energy = energy
 	(main.get_node("%SoundBox") as SoundBox).played.connect(
 			func(cue: String) -> void: _heard.append(cue))
 	_hand.screen.add_child(main)
@@ -123,33 +123,113 @@ func test_a_breather_and_a_beat_are_silent() -> void:
 	assert_eq(_heard, [] as Array[String])
 
 
-## Issue #19 calls them silent stamps: the miss is the drive's own verdict.
-func test_the_offices_news_makes_no_sound_of_its_own() -> void:
+## The office's news is a silent stamp (#19), but for a promotion's fanfare.
+func test_the_late_stamp_and_the_warning_make_no_sound_of_their_own() -> void:
 	_cfg.read_base_seconds = 5.0
-	var stamp := func(main: Control) -> String:
-		return (main.get_node("%StampLabel") as Label).text
 	var late := _main("drive")
 	late.clock.spend(late.clock.budget + 5.0)
 	_finish(late, DONE)
-	assert_string_contains(stamp.call(late), "slink in")
+	assert_string_contains(_stamp_text(late), "slink in")
 	assert_eq(_heard, ["miss"] as Array[String], "the late commute, not the news of it")
-
-	_heard = []
-	var promoted := _main("work_pm")
-	for coworker in promoted.state.league.coworkers:
-		coworker.skill = 0.0
-		coworker.reputation = 0.0
-	promoted.state.reputation = 1.0
-	_finish(promoted, DONE)
-	assert_eq(stamp.call(promoted), promoted.EVENT_COPY["promoted"] % "junior")
-	assert_eq(_heard, ["hit"] as Array[String], "the shift, not the promotion")
 
 	_heard = []
 	var news := _main("coffee")
 	for copy: String in [news.REVIEW_COPY] + news.EVENT_COPY.values():
 		news._stamp_news(copy)
-		assert_eq(stamp.call(news), copy)
-	assert_eq(_heard, [] as Array[String], "nor the warning, nor any season's end")
+		assert_eq(_stamp_text(news), copy)
+	assert_eq(_heard, [] as Array[String], "the copy alone sounds nothing")
+
+
+# --- the promotion's fanfare ---
+
+func _stamp_text(main: Control) -> String:
+	return (main.get_node("%StampLabel") as Label).text
+
+
+## Puts `top` coworkers over any reputation short of 1 and the rest at nothing.
+func _rank_coworkers(main: Control, top: int) -> void:
+	var coworkers: Array = main.state.league.coworkers
+	for i in coworkers.size():
+		var at := 1.0 if i < top else 0.0
+		coworkers[i].skill = at
+		coworkers[i].reputation = at
+
+
+## The day at its afternoon work with a season's end to come out as `event`.
+func _season_end(event: String) -> Control:
+	_cfg.read_base_seconds = 5.0
+	var main := _main("work_pm")
+	var league: League = main.state.league
+	match event:
+		"promoted":
+			_rank_coworkers(main, 0)
+			main.state.reputation = 1.0
+		"title_inflation":
+			_rank_coworkers(main, 3)
+			main.state.reputation = 0.5
+		"title_stripped":
+			_rank_coworkers(main, 7)
+			league.title_words = 1
+			main.state.reputation = 0.0
+		"relegated":
+			main.state.rank = 1
+			league.start(1, 0.0, _cfg, RngSource.seeded(2).derived("league"))
+			league.day = league.season_days()
+			_rank_coworkers(main, 5)
+			main.state.reputation = 0.0
+	return main
+
+
+func test_a_promotion_or_a_new_title_word_sounds_the_fanfare_once_with_its_stamp() -> void:
+	for event: String in ["promoted", "title_inflation"]:
+		_heard = []
+		var main := _season_end(event)
+		_finish(main, LOST)
+		assert_eq(main.state.league.last_close.events, [event] as Array[String])
+		assert_true((main.get_node("%StampLabel") as Control).visible, event)
+		assert_eq(_heard, ["miss", "fanfare_rising"] as Array[String], event)
+		main._process(10.0)
+		assert_eq(main.schedule.current(), "drive_home", event)
+		assert_eq(_heard.size(), 2, "and never as it comes down")
+
+
+func test_the_fanfare_is_the_configs_and_none_is_silent() -> void:
+	for fanfare: String in ["fanfare_tada", "fanfare_deflated", ""]:
+		_heard = []
+		_cfg.promotion_fanfare = fanfare
+		var main := _season_end("promoted")
+		_finish(main, DONE)
+		assert_eq(_stamp_text(main), main.EVENT_COPY["promoted"] % "junior")
+		assert_eq(_heard, (["hit"] if fanfare == "" else ["hit", fanfare]) as Array[String])
+
+
+func test_a_strip_and_a_relegation_sound_nothing() -> void:
+	for event: String in ["title_stripped", "relegated"]:
+		_heard = []
+		var main := _season_end(event)
+		_finish(main, DONE)
+		assert_eq(main.state.league.last_close.events, [event] as Array[String])
+		assert_true((main.get_node("%StampLabel") as Control).visible, event)
+		assert_eq(_heard, ["hit"] as Array[String], event)
+
+
+func test_a_promotion_on_a_sick_day_sounds_the_fanfare_too() -> void:
+	_cfg.read_base_seconds = 5.0
+	var main := _main("sick", 9, 0.0)
+	assert_eq(main.schedule.current(), "sick")
+	_rank_coworkers(main, 0)
+	main.state.reputation = 1.0
+	_heard = []
+	_finish(main, DONE)
+	assert_eq(main.state.league.last_close.events, ["promoted"] as Array[String])
+	assert_eq(_heard, ["fanfare_rising"] as Array[String])
+
+
+func test_a_muted_promotion_is_silent() -> void:
+	var main := _season_end("promoted")
+	_key(KEY_1)
+	_finish(main, DONE)
+	assert_eq(_heard, [] as Array[String])
 
 
 # --- microgames ---

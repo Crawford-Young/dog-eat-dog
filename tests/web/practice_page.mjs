@@ -7,9 +7,9 @@ import { chromium } from 'playwright-core'
 export const BOOT_LIMIT_MS = 90_000
 /** Where practice.tscn puts these on the 1280x720 canvas. */
 export const AGAIN = [640, 420]
-export const SAVE = [164, 683]
-export const FREE_TIME = [1140, 463]
-export const FULL_DAY = [1140, 619]
+export const SAVE = [164, 686]
+export const FREE_TIME = [1140, 432]
+export const FULL_DAY = [1140, 579]
 
 /** An address opens free time with no click behind it, so the browser refuses the
  *  mouse once and the next click gets it (evening_minigame.gd). A list click never
