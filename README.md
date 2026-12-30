@@ -28,11 +28,13 @@ A cute chibi dog climbs the corporate ladder in a pastel all-animal office. The 
 | `just practice` | Open the practice list: one part of the game at a time, without playing up to it |
 | `just export-web` | Export the web build to `build/web/` |
 | `just export-practice` | Export the practice build to `build/practice/` |
+| `just export-practice-file` | Fold that build into one page that plays by double click, `build/practice-file/dog-eat-dog-practice.html` (needs `just export-practice` and Node) |
 | `just export-practice-windows` | Export the practice build as one Windows program to `build/dog-eat-dog-practice-windows/` |
 | `just serve-practice` | Serve the practice build on http://localhost:8060 |
 | `just serve` | Serve the web build on `:8060` |
 | `just web-day` | Play the web build in headless Chrome, with real mouse and keys: `days` (day 1, takeout on day 2, a coffee on day 3), `fun_night` and `sick`, or just the ones you name (needs `just export-web`, `pnpm install` and Google Chrome) |
 | `just web-practice` | Open every practice entry in headless Chrome (needs `just export-practice`, `pnpm install` and Google Chrome) |
+| `just web-practice-file` | Play one entry of every kind in the one-file build, opened from disk in headless Chrome (needs `just export-practice-file`, `pnpm install` and Google Chrome) |
 | `just autoplay days=N seed=S profile=sharp\|sloppy\|middling [out=C:/fwd/slashes.json] [tune=key:value,...]` | Headless bot plays N days and prints a per-slot report |
 
 Override the Godot binary with the `GODOT` env var.
@@ -117,7 +119,15 @@ just serve        # http://localhost:8060
 
 The same game, opening on a list of single things to try: morning typing in each role, the drive home (and two with the same cars every try, one that cannot be won and one that is hard), the pan, free time, a fun night, the lesson cards or a full day.
 
-**On Windows**, it is one program with nothing to install:
+**As one file**, on any computer with Chrome or Edge, a mouse and a keyboard:
+
+1. Open **Actions**, then **CI**, then the newest green run on `main`. Download `dog-eat-dog-practice.html` at the bottom of its page (you have to be signed in to GitHub; it is kept for 14 days). It is about 18 MB and not zipped.
+2. Double-click it. The game and everything it needs are inside, so it plays with no network.
+3. When you are done, click **save my tries**. The browser downloads the record.
+
+CI opens that same file from disk in Chrome with the network off and plays one entry of every kind to its end.
+
+**On Windows**, it is also one program with nothing to install:
 
 1. Open **Actions**, then **Practice Windows**, then the newest green run on `main`. Download `practice-windows` at the bottom of its page (you have to be signed in to GitHub; it is kept for 90 days).
 2. Unpack it and run `DogEatDogPractice.exe`. Windows warns the first time because the program is not signed: click **More info**, then **Run anyway**.

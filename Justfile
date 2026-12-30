@@ -62,6 +62,12 @@ export-practice *flags:
     touch build/.gdignore
     "{{godot}}" --headless --path . {{flags}} --export-release "Practice" build/practice/index.html
 
+# fold the practice build into one .html that plays by double click, with no network (needs just export-practice, Node)
+export-practice-file:
+    mkdir -p build/practice-file
+    "{{godot}}" --headless --path . -s res://tools/practice/write_texts.gd -- build/practice-file
+    node tools/practice/one_file.mjs build/practice "build/practice-file/GODOT LICENCE.txt" build/practice-file/dog-eat-dog-practice.html
+
 # export the practice build as one Windows program with its texts (needs the 4.7.1 Windows template; CI installs it)
 export-practice-windows:
     GODOT="{{godot}}" sh tools/practice/export.sh
@@ -81,3 +87,7 @@ web-day *scenarios:
 # open every entry of the practice build in Chrome (needs just export-practice, pnpm install, Google Chrome)
 web-practice *entries:
     node tests/web/practice.mjs {{entries}}
+
+# play one entry of every kind in the one-file practice build, opened from disk (needs just export-practice-file, pnpm install, Google Chrome)
+web-practice-file:
+    node tests/web/practice_file.mjs
