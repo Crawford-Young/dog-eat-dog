@@ -55,15 +55,27 @@ function gamesWerePlayed(night, seen) {
 const SICK_RECOVERY = 80
 
 const CAREER_DAYS = 5
+/** The first day at work from here on is broken off after breakfast. */
+const BREAK_FROM_DAY = 3
 
-/** Days in a row, whatever they bring: a fun night, a day in bed, neither. A day in bed counts as one. */
+/**
+ * Days in a row, whatever they bring: a fun night, a day in bed, neither. A day
+ * in bed counts as one of them. One is left halfway by closing the page, and
+ * has to be that same day again in the next.
+ */
 function* career(seen) {
+  let broken = false
   for (let day = 1; ; day += 1) {
     const [wake, ...work] = atWork(day, 'water')
     // A sick day prints no line of its own, so the next wake may be a day later.
     yield day === 1 ? { ...wake, check: soundCame } : { ...wake, or: [{ slot: 'wake', day: day + 1 }] }
     day = seen.last().day
     if (day > CAREER_DAYS) break
+    if (day >= BREAK_FROM_DAY && !broken) {
+      broken = true
+      yield* work.slice(0, 4).map((step) => ({ ...step, day }))
+      yield { slot: 'wake', day, reopen: true, hand: 'carry_on', check: isThatMorning }
+    }
     yield* work.map((step) => ({ ...step, day }))
     yield { slot: 'drive_home', day, hand: 'evening', or: [{ slot: 'fun_night', day }] }
     if (seen.last().slot === 'drive_home') {
@@ -72,12 +84,20 @@ function* career(seen) {
       yield { slot: 'freetime', day }
     }
   }
-  yield { slot: 'wake', day: 1, reload: true, check: isNewRun }
+  yield { slot: 'wake', day: 1, reopen: true, hand: 'start_over', check: isNewRun }
 }
 
 /** A key counts as the browser's first press, so the first game is no longer silent. */
 async function soundCame(_wake, seen) {
   return (await seen.sounds()) > 0 ? '' : 'the first press brought no sound'
+}
+
+/** What a wake's line shows of the run. Its dice are test_run_round_trip's. */
+function isThatMorning(wake, seen) {
+  const before = seen('wake', wake.day)
+  if (wake.run === before.run) return `the page never closed: still run ${wake.run}`
+  const changed = ['start_energy', 'rank', 'day_progress'].filter((key) => wake[key] !== before[key])
+  return changed.map((key) => `day ${wake.day} came back with ${key} ${wake[key]}, not ${before[key]}`).join(', ')
 }
 
 function isNewRun(wake, seen) {
@@ -130,13 +150,13 @@ export const SCENARIOS = {
     }],
   },
   career: {
-    plays: `${CAREER_DAYS} whole days in a row and the night after, then the page loaded anew`,
+    plays: `${CAREER_DAYS} days in a row, one of them closed halfway and carried on, then starting over`,
     file: true,
     steps: career,
   },
   // Retiring takes months of pay, so here the first day's is enough.
   restart: {
-    plays: "day 1, retiring on day 2, the ending's button, then the new run's first two games",
+    plays: "day 1, retiring on day 2, the ending's button, then the new run's first two games, twice",
     file: true,
     force: { retirement_target: 1 },
     steps: [
@@ -147,6 +167,9 @@ export const SCENARIOS = {
       { slot: 'freetime', day: 1 },
       { slot: 'wake', day: 2, hand: 'night' },
       { slot: 'wake', day: 1, hand: 'retire', check: isNewRun },
+      { slot: 'brush', day: 1 },
+      // The ending dropped the run, or this would open on a choice and carry on.
+      { slot: 'wake', day: 1, reopen: true, check: isNewRun },
       { slot: 'brush', day: 1 },
     ],
   },

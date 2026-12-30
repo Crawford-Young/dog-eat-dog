@@ -53,6 +53,20 @@ export function makeHands({ page, wait, picture }) {
 
   return {
     wake: () => press('Space'),
+    // The save's card (scripts/ui/run_keeper.gd), then the alarm behind it.
+    async carry_on() {
+      await wait(1000)
+      await picture('left_off', 1)
+      await click(640, 348, 300)
+      for (let i = 0; i < 40; i++) await press('Space')
+    },
+    async start_over() {
+      await wait(1000)
+      await click(640, 424, 500)
+      await picture('are_you_sure', 1)
+      await click(640, 348, 300)
+      for (let i = 0; i < 40; i++) await press('Space')
+    },
     async brush() {
       await move(780, 360, 3)
       await move(500, 360, 3)
@@ -114,8 +128,8 @@ export function makeHands({ page, wait, picture }) {
     },
     // The microgames take the mouse only. Mash, sweep and hold: whichever is up
     // answers to one of them, or runs out of time.
-    async fun_night() {
-      await picture('fun_night', 12)
+    async fun_night({ hand = 'fun_night' }) {
+      await picture(hand, 12)
       for (let i = 0; i < 8; i++) await click(640, 420, 40)
       await move(300, 420, 6)
       await move(980, 420, 6)
@@ -124,9 +138,9 @@ export function makeHands({ page, wait, picture }) {
       await page.mouse.up()
     },
     // Whichever evening it is: the keys drive home, the mouse plays a fun night.
-    async evening() {
+    async evening(step) {
       await weave()
-      await this.fun_night()
+      await this.fun_night(step)
     },
     // Retire, then the ending's button, then the new run's alarm.
     async retire() {

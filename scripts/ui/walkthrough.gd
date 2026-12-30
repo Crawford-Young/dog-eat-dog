@@ -49,6 +49,17 @@ func reset() -> void:
 	_seen.clear()
 
 
+## The lessons already shown, for the save, and taking them back from one.
+func taught() -> Array:
+	return _seen.keys()
+
+
+func recall(lessons: Array) -> void:
+	reset()
+	for lesson: String in lessons:
+		_seen[lesson] = true
+
+
 ## Shows the lesson `game` has come to, if it is new.
 func teach(game: Minigame, slot: String, day: int, cfg: BalanceConfig) -> void:
 	if day > cfg.walkthrough_days or not game.is_running():
