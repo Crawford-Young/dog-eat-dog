@@ -58,25 +58,20 @@ const CAREER_DAYS = 5
 
 /** Whole days in a row, whatever they bring: a fun night, a sick day, neither. */
 function* career(seen) {
-  let day = 1
-  while (day <= CAREER_DAYS) {
+  for (let day = 1; ; day += 1) {
     const [wake, ...work] = atWork(day, 'water')
     // A sick day prints no line of its own, so the next wake may be a day later.
     yield day === 1 ? { ...wake, check: soundCame } : { ...wake, or: [{ slot: 'wake', day: day + 1 }] }
-    if (seen.last().day !== day) {
-      day = seen.last().day
-      continue
-    }
-    yield* work
+    day = seen.last().day
+    if (day > CAREER_DAYS) break
+    yield* work.map((step) => ({ ...step, day }))
     yield { slot: 'drive_home', day, hand: 'evening', or: [{ slot: 'fun_night', day }] }
     if (seen.last().slot === 'drive_home') {
       yield { slot: 'dinner', day, choice: 'cook' }
       yield { slot: 'cooking', day }
       yield { slot: 'freetime', day }
     }
-    day += 1
   }
-  yield { slot: 'wake', day, hand: 'night', or: [{ slot: 'wake', day: day + 1 }] }
   yield { slot: 'wake', day: 1, reload: true, check: isNewRun }
 }
 
