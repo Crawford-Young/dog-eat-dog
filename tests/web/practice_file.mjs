@@ -3,7 +3,8 @@
 // entry of every kind to its end (a whole day only to the end of its first game),
 // then clicks the list for a sound and saves the record. Last, two pages leave
 // many tries at once beside a record from an older build, and one page leaves a
-// try in a browser that refuses to store anything for it. Exits non-zero on an
+// try in a browser that refuses to store anything for it, then in one with
+// little storage left. Exits non-zero on an
 // error, a crash, a game that never ends, a first click that starts no sound, a
 // record that lacks a try, or anything asked for outside the file.
 //
@@ -22,6 +23,8 @@ const PROBE = '[probe] '
 const TRIES_EACH = 25
 /** An entry with no slot of its own opens a day, which starts with the alarm. */
 const DAY_STARTS_WITH = 'wake'
+/** Characters left in the browser's storage: enough for a try, not for a save beside it. */
+const SMALL_ROOM = 20_000
 
 if (!statSync(FILE, { throwIfNoEntry: false })) {
   console.log(`FAIL: no ${FILE}, run just export-practice-file first`)
@@ -146,6 +149,26 @@ async function refusedStorage() {
   console.log('a browser that refuses storage still saves its own tries')
 }
 
+/** The save lives in the same storage, so a line may not take the last of it (ProbeLog.ROOM_LEFT). */
+async function nearlyFullStorage() {
+  build.doing = 'a browser with little storage left'
+  await page.evaluate((room) => {
+    let size = 4 << 20
+    let filler = ''
+    for (; size >= 64; size = size >> 1) {
+      try { localStorage.setItem('filler', filler + 'x'.repeat(size)); filler += 'x'.repeat(size) } catch {}
+    }
+    localStorage.setItem('filler', filler.slice(room))
+  }, SMALL_ROOM)
+  const lines = () => page.evaluate(() => Object.keys(localStorage).filter((it) => it !== 'filler').length)
+  const before = await lines()
+  const [mine] = await leaveTries(build, 1)
+  if (await lines() !== before) throw new Error(`${build.doing}: the try took room the save needs`)
+  const tries = await saveTries(build, 'nearly_full.jsonl')
+  if (!tries.includes(mine)) throw new Error(`${build.doing}: the saved record lacks its try`)
+  console.log('a browser with little storage left keeps it for the save, and the try too')
+}
+
 async function clickAndSave(played) {
   build.doing = 'a full day clicked on the list'
   await build.load(address)
@@ -177,6 +200,7 @@ try {
   for (const entry of kinds.values()) played.push(await play(entry))
   await twoPagesAtOnce(await clickAndSave(played))
   await refusedStorage()
+  await nearlyFullStorage()
 } catch (error) {
   build.problems.add(error.message)
 }

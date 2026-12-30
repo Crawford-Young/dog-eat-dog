@@ -14,11 +14,14 @@ extends RefCounted
 ## never a file: every open page holds its own copy of `user://` and writes the
 ## whole of it back, so of two pages the last to write would drop the other's
 ## lines. A file an older build left there is still read, and takes the lines a
-## browser refuses to keep.
+## browser refuses to keep or has little room for.
 
 const PATH := "user://probes.jsonl"
 const PREFIX := "[probe] "
 const BROWSER_KEYS := "dog-eat-dog/%s/"
+## Characters a line has to leave free. The run's save (BrowserSlot) lives in the
+## same storage, and lines pile up there for good.
+const ROOM_LEFT := 100_000
 
 var run_id: String
 var _path: String
@@ -64,14 +67,16 @@ func bytes() -> PackedByteArray:
 	return file + kept.to_utf8_buffer() if kept is String else file
 
 
-## False outside a browser, and where the browser refuses. A key already taken is
-## another page's line, so it gets a longer one.
+## False outside a browser, where the browser refuses, and where the line would
+## not leave ROOM_LEFT, which it holds taken while it writes. A key already taken
+## is another page's line, so it gets a longer one.
 func _keep_in_browser(json: String) -> bool:
 	_kept += 1
 	return _ask_browser("""let key = k + %s
 			while (s.getItem(key) !== null) key += "+"
-			s.setItem(key, %s)
-			return 'kept'""" % [JSON.stringify("%s/%06d" % [run_id, _kept]), JSON.stringify(json)]) == "kept"
+			try { s.setItem('dog-eat-dog/room', 'x'.repeat(%d)); s.setItem(key, %s) }
+			finally { s.removeItem('dog-eat-dog/room') }
+			return 'kept'""" % [JSON.stringify("%s/%06d" % [run_id, _kept]), ROOM_LEFT, JSON.stringify(json)]) == "kept"
 
 
 ## Runs `what` in the page, with `s` its storage and `k` what this record's keys
