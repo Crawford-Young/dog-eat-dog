@@ -125,7 +125,7 @@ The same game, opening on a list of single things to try: morning typing in each
 2. Double-click it. The game and everything it needs are inside, so it plays with no network.
 3. When you are done, click **save my tries**. The browser downloads the record.
 
-CI opens that same file from disk in Chrome with the network off and plays one entry of every kind to its end.
+CI opens that same file from disk in Chrome with the network off and plays one entry of every kind to its end, a whole day only to the end of its first game.
 
 **On Windows**, it is also one program with nothing to install:
 
